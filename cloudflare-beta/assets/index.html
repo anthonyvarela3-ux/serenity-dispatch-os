@@ -174,7 +174,10 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .ride-timing tbody th{font-size:.82rem;border-radius:6px 0 0 6px}
 .ride-timing td{font-weight:800}
 .ride-timing td:last-child{border-radius:0 6px 6px 0}
-.timing-now{background:#dcf3e2;color:#134529}.timing-plan{background:#fff0bd;color:#533c08}
+.ride-timing .timing-now > :is(th,td){background:#d9f3df;color:#134529}
+.ride-timing .timing-plan > :is(th,td){background:#ffe16b;color:#342500;border-block:1px solid #b88b15}
+.ride-timing .timing-plan > th{border-inline-start:3px solid #9a7000}
+.ride-timing .timing-plan > td:last-child{border-inline-end:1px solid #b88b15}
 .timing-detail{display:block;font-size:.75rem;font-weight:600}
 .ride-office-time{font-size:.84rem;color:var(--muted);margin-top:.25rem}
 </style></head><body><div class="quickdock" role="group" aria-label="Display theme">
