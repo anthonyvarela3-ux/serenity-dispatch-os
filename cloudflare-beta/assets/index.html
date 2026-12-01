@@ -690,8 +690,8 @@ function pendingTiming(t,p,compare){
   const cell=(time,label,note)=>'<td title="'+esc(label+' · '+fmt(time)+(note?' · '+note:''))+'">'+fmt(time)+
     (time>=1440?' (+'+Math.floor(time/1440)+'d)':'')+(note?'<span class="timing-detail">'+esc(note)+'</span>':'')+'</td>';
   const planned='<tr class="timing-plan"><th scope="row">As planned</th>'+
-    cell(p.pickup,'Estimated Pickup Time',detail||(p.pickupRough?'Rough':''))+
-    cell(p.drop,'Estimated Drop-Off Time',detail||(p.dropRough?'Rough':''))+'</tr>';
+    cell(p.pickup,'Estimated Pickup Time',detail||(p.pickupRough?'Rough':p.pickupGoogle?'Google traffic':''))+
+    cell(p.drop,'Estimated Drop-Off Time',detail||(p.dropRough?'Rough':p.dropGoogle?'Google traffic':''))+'</tr>';
   const basis=p.afterHandoff?'After handoff':p.afterRide?'After current ride':'Leave now';
   const alternate=compare&&Number.isFinite(p.earliest)?'<tr class="timing-now"><th scope="row">'+basis+'</th>'+
     cell(p.earliest,'Pickup if this ride is next',[p.earliestOverdue?'Current drop-off overdue':p.earliestRough?'Rough':'',p.earliestOrigin].filter(Boolean).join(' · '))+

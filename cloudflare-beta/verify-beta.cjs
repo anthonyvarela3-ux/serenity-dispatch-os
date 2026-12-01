@@ -470,7 +470,7 @@ run(`{
 assert.equal(ids.updateRideEta,undefined);
 check('project()["F-001"].drop',575);
 check('project()["F-002"].earliest',590);
-assert.match(ids.roster.innerHTML,/Estimated Drop-Off Time · 9:35 AM[\s\S]*Scheduled drop-off 10:00 AM/);
+assert.match(ids.roster.innerHTML,/<strong>10:00 AM<\/strong>[\s\S]*Estimated Drop-Off Time · 9:35 AM/);
 assert.match(ids.roster.innerHTML,/class="ride-timing"[\s\S]*Estimated Drop-Off Time/);
 run('deviceTime=()=>"09:12"');
 onInterval();
