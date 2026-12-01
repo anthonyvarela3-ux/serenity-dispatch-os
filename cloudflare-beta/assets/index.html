@@ -160,11 +160,14 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .gas-dialog-header h2{margin:0 0 6px}
 .gas-dialog-header p{margin:0 0 10px}
 .gas-dialog-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 15px 15px}
+#etaFreshness{flex:1 0 100%;padding:.55rem .75rem;border:1px solid var(--accent);border-radius:.6rem;background:var(--panel);color:var(--text);font-size:1rem;font-weight:750}
+#leaveNowToggle[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.leave-now-comparison{margin-top:.35rem;font-weight:750}
 </style></head><body><div class="quickdock" role="group" aria-label="Display theme">
 
 <button class="btn" id="themeToggle" type="button">☾ Night</button>
 </div><div class="shell"><header class="top"><div><div class="brand">SERENITY <span class="brand-name">DISPATCH OS</span></div><div class="sub">Cloudflare Demo 003 · Pickup-anchored planning · Public-landmark simulation · NO REAL PATIENT DATA</div></div><div class="header-info"><div class="flex"><span class="pill" id="modeBadge">DEVICE TIME · AUTO</span><strong id="clockTop">—</strong></div></div></header>
-<nav class="mainnav"><a class="btn" id="serenityHome" href="https://serenity-fleet-dispatch.trustworthybiscuit.chatgpt.site/">← Serenity Home</a><button class="btn" data-tab="overview">Overview</button><button class="btn active" data-tab="dispatch">Dispatch</button><button class="btn" data-tab="customer">Customer</button><button class="btn" data-tab="settings">Settings</button><button class="btn primary" id="updateEtas" title="Use available device location and refresh all remaining routes">Update ETAs</button><button class="btn" id="openAskDispatch">Ask Dispatch</button><button class="btn" id="findGas" type="button" aria-haspopup="dialog">Find Gas</button><span id="etaFreshness" class="micro muted" style="flex-basis:100%">Traffic last updated: —</span><aside id="pickupReminder" class="pickup-reminder" style="flex-basis:100%;margin:0" hidden aria-label="Pickup message reminder"><div role="status" aria-live="polite"><strong id="pickupReminderTitle"></strong><div id="pickupReminderDetail" class="small"></div></div><div class="actions"><button class="btn primary" id="pickupReminderReview">Review Draft</button><button class="btn" id="pickupReminderDismiss">Skip</button></div></aside></nav><div id="routingBrief" class="micro muted" role="status" style="margin:8px 0">Saved travel estimates · Google routing not active</div>
+<nav class="mainnav"><a class="btn" id="serenityHome" href="https://serenity-fleet-dispatch.trustworthybiscuit.chatgpt.site/">← Serenity Home</a><button class="btn" data-tab="overview">Overview</button><button class="btn active" data-tab="dispatch">Dispatch</button><button class="btn" data-tab="customer">Customer</button><button class="btn" data-tab="settings">Settings</button><button class="btn primary" id="updateEtas" title="Use available device location and refresh all remaining routes">Update ETAs</button><button class="btn" id="openAskDispatch">Ask Dispatch</button><button class="btn" id="findGas" type="button" aria-haspopup="dialog">Find Gas</button><span id="etaFreshness" role="status">Traffic last updated: —</span><aside id="pickupReminder" class="pickup-reminder" style="flex-basis:100%;margin:0" hidden aria-label="Pickup message reminder"><div role="status" aria-live="polite"><strong id="pickupReminderTitle"></strong><div id="pickupReminderDetail" class="small"></div></div><div class="actions"><button class="btn primary" id="pickupReminderReview">Review Draft</button><button class="btn" id="pickupReminderDismiss">Skip</button></div></aside></nav><div id="routingBrief" class="micro muted" role="status" style="margin:8px 0">Saved travel estimates · Google routing not active</div>
 <div class="toolbar" id="workSessionActions">
   <a class="btn" id="workSignIn" href="https://serenity-fleet-dispatch.trustworthybiscuit.chatgpt.site/work/start">Sign In to Work</a>
   <span class="pill" id="workSignedIn" hidden>Work session recording</span>
@@ -175,7 +178,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 <main id="overview" class="page"><div class="section-heading"><div><h1>Day overview</h1><p class="small muted">Your daily totals, forecast and progress.</p></div><div class="actions"><button class="btn warn" id="shift">Start Shift</button><button class="btn" id="exportPayrollHours" type="button">Export Payroll Hours</button></div></div><p id="payrollExportStatus" class="small muted" role="status"></p>
 <div class="metrics"><div class="metric"><div class="m-title">Progress</div><div class="m-value" id="mProgress">0 / 8</div></div><div class="metric"><div class="m-title">Next pickup variance</div><div class="m-value" id="mVariance">—</div></div><div class="metric"><div class="m-title">Remaining trips</div><div class="m-value" id="mRemaining">8</div></div><div class="metric"><div class="m-title">Shift duration</div><div class="m-value" id="mShift">—</div></div><div class="metric"><div class="m-title">Projected home</div><div class="m-value" id="mHome">—</div></div></div><section class="panel"><div class="paneltitle">DAILY TIMING · ESTIMATED</div><div class="checkpoints" id="checkpoints"></div></section>
 <div class="grid overview-grid"><div><div class="panel" id="activePanel"></div><div class="panel" id="revenuePanel"><div class="revenuehead"><div><div class="paneltitle" style="margin-bottom:2px">REVENUE</div><div class="small muted">Driver income · Vehicle revenue</div></div><button type="button" class="btn" id="revenueToggle" aria-expanded="false" aria-controls="revenueBody">Show ▾</button></div><div id="revenueBody" hidden></div><div class="micro muted" style="margin-top:9px">Hold for details.</div></div><div class="panel"><div class="paneltitle">COMPLETIONS</div><div id="dayCounts" class="actions"></div></div></div><div><section class="weather-card" aria-label="Bay Shore weather forecast"><div class="weather-head"><strong>Bay Shore weather</strong><button class="btn" id="weatherRefresh" type="button">Refresh</button></div><div id="weatherBody"><span class="small muted">Loading forecast…</span></div><div id="weatherAlerts" class="weather-alerts"></div><div id="weatherUpdated" class="weather-updated"></div></section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
-<main id="dispatch" class="page hidden"><section class="panel dispatch-panel"><div class="section-heading"><div><h1>Dispatch</h1><p class="small muted">Full-day schedule · Tap a rider for Customer · Hold ◇ for corrections</p></div></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><div class="notice" id="pickupConflicts" role="status" hidden></div><div class="rosthead"><span>Trip</span><span>Rider</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div><div id="roster"></div></div></section></main>
+<main id="dispatch" class="page hidden"><section class="panel dispatch-panel"><div class="section-heading"><div><h1>Dispatch</h1><p class="small muted">Full-day schedule · Tap a rider for Customer · Hold ◇ for corrections</p></div></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><div class="notice" id="pickupConflicts" role="status" hidden></div><div class="rosthead"><span>Trip</span><span>Rider</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Leave-now ETAs</button></div><p id="leaveNowNote" class="small muted"></p><div id="roster"></div></div></section></main>
 <main id="customer" class="page hidden"><div class="grid"><div class="panel"><div id="customerMain"></div><div class="actions" style="margin-top:14px"><button class="btn" id="reportAddress">Report Wrong Address</button><button class="btn" id="pickupGuidanceButton">Pickup Guidance</button></div><p id="addressReportHint" class="small muted" role="status"></p></div><div class="panel"><div class="paneltitle">DRIVER NOTES <span class="muted small">· Fictional test data only</span></div><div class="field"><label>Customer / facility instructions</label><textarea id="notes" placeholder="Door, pickup point, call preference…"></textarea></div><button class="btn primary" id="saveNotes">Save Notes</button><div class="field"><label for="phone">Verified phone</label><input id="phone" type="tel" autocomplete="off" placeholder="Phone number"></div><div class="actions"><button class="btn" id="copyPhone" type="button">Copy Phone Number</button><button class="btn" id="savePhone">Save Verified Number</button></div><p id="copyPhoneFeedback" class="small muted" role="status"></p><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
 <div class="actions" aria-label="Message language"><button class="btn" id="messageEn" aria-pressed="true">English</button><button class="btn" id="messageEs" aria-pressed="false">Español</button></div>
 <div class="actions" style="margin-top:10px" aria-label="Message templates">
@@ -522,7 +525,7 @@ function planningDeparture(){
   const drive=approach.google?approach.minutes:Math.max(0,state.settings.firstDrive??0,approach.minutes);
   return Math.max(0,first.scheduled-pickupLeadMinutes(first)-drive);
 }
-function project(clock=forecastTime()){
+function project(clock=forecastTime(), leaveNowClock=clock){
   const riding=currentRide();
   const result={};
   const live=usesDeviceTime();
@@ -596,7 +599,7 @@ function project(clock=forecastTime()){
     previousDeparture=activeRide?ready-drive:anchor;
     previousDepartureRough=activeRide?cursorRough:projectedPickupRough;
   }
-  addEarliestPickups(result,trips,origins,clock,riding);
+  addEarliestPickups(result,trips,origins,leaveNowClock,riding);
   return result;
 }
 // Every alternative starts from the same latest known stop or the active rider's drop-off.
@@ -611,17 +614,22 @@ function addEarliestPickups(projected,trips,origins,clock,riding){
     if(!Number.isFinite(time)||time<latest.time)return latest;
     return {time,origin:atDoor||atPickup?t.id+':pickup':t.id};
   },{time:0,origin:null});
-  const origin=riding?.id??lastStop.origin;
-  const release=riding?projected[riding.id]:null;
-  const ready=release?.ready??Math.max(clock,lastStop.time);
+  const approach=trips.find(t=>!t.outcome&&t.status===1);
+  const active=riding??approach;
+
+  // Each pending pickup is an independent option from the current stop or active run's release.
+  const release=active?projected[active.id]:null;
 
   for(const trip of trips){
     if(trip.outcome||trip.status>=3)continue;
+    const afterRun=active&&active!==trip;
+    const origin=afterRun?active.id:lastStop.origin;
+    const ready=afterRun?Math.max(clock,release?.ready??clock):Math.max(clock,lastStop.time);
     const useSaved=origins.get(trip.id)===origin;
     const leg=connectionTo(trip,origin,useSaved);
     const alreadyThere=origin===trip.id+':pickup'||leg.sameStop;
     let eta=ready+(alreadyThere?0:leg.minutes);
-    let rough=!alreadyThere&&leg.rough;
+    let rough=!alreadyThere&&(leg.rough||(!origin&&!leg.google));
     const departed=trip.actual['En Route to Pickup'];
     if(!alreadyThere&&useSaved&&riding&&Number.isFinite(trip.combinedApproach)&&
       legMinutes(trip.reposition,trip.repositionMiles)==null){
@@ -629,26 +637,30 @@ function addEarliestPickups(projected,trips,origins,clock,riding){
       eta=ready+Math.max(0,trip.combinedApproach-rideMinutes);
       rough=true;
     }else if(!riding&&!alreadyThere&&trip.status===1&&Number.isFinite(departed)&&departed>=lastStop.time){
-      eta=Math.max(ready,departed+leg.minutes);
+      eta=Math.max(ready,leg.remaining?leg.asOfMinute+leg.minutes:departed+leg.minutes);
     }
     const projection=projected[trip.id];
     const rideMinutes=rideLeg(trip).minutes;
+    projection.enRoute=trip.status===1;
     projection.earliest=eta;
     projection.earliestDrop=eta+boardingMinutes+rideMinutes;
-    projection.afterRide=!!riding;
-    projection.earliestRough=rough||!!release?.readyRough;
+    projection.afterRide=!!afterRun;
+    projection.earliestRough=rough||!!(afterRun&&release?.readyRough);
     projection.earliestDropRough=projection.earliestRough||rideLeg(trip).rough;
-    projection.earliestOverdue=release?.overdueSince!=null;
-    projection.afterHandoff=!!release?.handoff;
+    projection.earliestOverdue=afterRun&&release?.overdueSince!=null;
+    projection.afterHandoff=!!(afterRun&&release?.handoff);
   }
 }
-function earliestPickupText(p){
+function earliestPickupText(p, scheduled){
   if(!Number.isFinite(p.earliest))return '';
   const label=p.earliestOverdue?'Earliest possible':p.afterHandoff?'After handoff':
-    p.afterRide?'After current ride':'Leave now';
+    p.afterRide?'After current ride':p.enRoute?'En route':'Leave now';
   const detail=p.earliestOverdue?' · Drop-off overdue':p.afterHandoff?' · Earliest possible':
     p.earliestRough?' · Rough':'';
-  return '<div class="info earliest-pickup'+(p.earliestOverdue?' overdue':'')+'">'+label+' · '+fmt(p.earliest)+detail+'</div>';
+  const delta=Number.isFinite(scheduled)?Math.round(p.earliest-scheduled):null;
+  const offset=delta==null?'':delta===0?' · On schedule':' · '+duration(Math.abs(delta))+(delta>0?' late':' early');
+  const day=p.earliest>=1440?' (+1 day)':'';
+  return '<div class="info earliest-pickup leave-now-comparison'+(p.earliestOverdue?' overdue':'')+'">'+label+' · '+fmt(p.earliest)+day+offset+detail+'</div>';
 }
 function chainedPickupText(t,p){
   if(!p||!Number.isFinite(p.pickup)||t.outcome||t.status===6)return '';
@@ -981,11 +993,12 @@ async function updateWeather(force=false){
   finally{weatherBusy=false;renderWeather();}
 }
 
+let showLeaveNow=true;
 function render(refreshOnly=false){
 const now=currentTime(),clock=forecastTime(now);
 lastRenderedTime=now;lastRenderedDate=localServiceDate();
 const focus=refreshOnly?document.activeElement:null;
-const proj=project(clock),unfinished=state.trips.filter(t=>!t.outcome&&t.status<6),finished=state.trips.filter(t=>t.outcome||t.status===6),next=unfinished[0];
+const proj=project(clock,now),unfinished=state.trips.filter(t=>!t.outcome&&t.status<6),finished=state.trips.filter(t=>t.outcome||t.status===6),next=unfinished[0];
 const dropTrip=lastFinishedRun();
 const finalDrop=unfinished.length===0?dropTrip?.actual.Finished:
   unfinished.some(t=>proj[t.id].drop==null)?null:Math.max(clock,...unfinished.map(t=>proj[t.id].drop));
@@ -1001,7 +1014,11 @@ $('clockMode').setAttribute('aria-pressed',String(deviceMode));
 $('modeBadge').textContent=previewingServiceDay()?'DAY PREVIEW · '+state.serviceDate:deviceMode?'DEVICE TIME · AUTO':'SIMULATION · LOCAL';
 $('clockTop').textContent=fmt(now);renderWeather();$('mProgress').textContent=finished.length+' / '+state.trips.length;$('mRemaining').textContent=unfinished.length;$('mVariance').textContent=next&&proj[next.id].pickup!=null?((proj[next.id].pickup-next.scheduled)>0?'+':'')+(proj[next.id].pickup-next.scheduled)+' min':'—';$('mHome').textContent=fmt(home);$('mShift').textContent=state.shift.start===null?'—':duration(Math.max(0,(state.shift.end??now)-state.shift.start));$('shift').textContent=state.shift.start===null?'Start Shift':state.shift.end===null?'End Shift · Hold to Correct':'Reopen Shift · Hold to Correct';
 const gapOrigins=approachOrigins();
-document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===rosterFilter);const count=state.trips.filter(t=>filterStatus(t)===b.dataset.filter).length;b.textContent=b.dataset.filter+(b.dataset.filter==='All'?'':(' · '+count))});$('roster').innerHTML=state.trips.filter(t=>rosterFilter==='All'||filterStatus(t)===rosterFilter).map((t,i)=>{const p=proj[t.id],b=badge(t,p),variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-t.scheduled>0?'+':'')+(p.pickup-t.scheduled)+' min';return gapBar(availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(t.outcome||t.status===6?'done':'')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div><div class="name">'+esc(t.who)+'</div><div class="info">'+esc(t.kind)+'</div>'+pickupGuidance(t)+'</div><div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div><div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+'</div><div><span class="tag '+b[1]+'">'+esc(variance)+'</span></div><div>'+dispatchStatus(t)+'</div></div>'}).join('');
+$('leaveNowToggle').setAttribute('aria-pressed',String(showLeaveNow));
+$('leaveNowNote').hidden=!showLeaveNow;
+$('leaveNowNote').textContent=previewingServiceDay()?'Leave-now estimates are available on the service day.':
+  'Each estimate assumes that pickup is next. Uses your active run or last known stop when available.';
+document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===rosterFilter);const count=state.trips.filter(t=>filterStatus(t)===b.dataset.filter).length;b.textContent=b.dataset.filter+(b.dataset.filter==='All'?'':(' · '+count))});$('roster').innerHTML=state.trips.filter(t=>rosterFilter==='All'||filterStatus(t)===rosterFilter).map((t,i)=>{const p=proj[t.id],b=badge(t,p),variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-t.scheduled>0?'+':'')+(p.pickup-t.scheduled)+' min';return gapBar(availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(t.outcome||t.status===6?'done':'')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div><div class="name">'+esc(t.who)+'</div><div class="info">'+esc(t.kind)+'</div>'+pickupGuidance(t)+'</div><div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div><div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+(showLeaveNow&&!previewingServiceDay()&&t.status<2&&!t.outcome?earliestPickupText(p,t.scheduled):'')+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+'</div><div><span class="tag '+b[1]+'">'+esc(variance)+'</span></div><div>'+dispatchStatus(t)+'</div></div>'}).join('');
 const sel=selected(),sp=sel&&proj[sel.id],handoff=sel&&state.handoff===sel.id;$('activePanel').innerHTML=sel?'<div class="paneltitle">'+(handoff?'NEXT RUN':'ACTIVE TRIP')+' <span class="muted small">· ◇ Hold for options</span></div><div class="statusline"><div><div style="font-weight:900">'+esc(sel.id)+' · '+esc(sel.who)+'</div><div class="small muted">'+esc(sel.kind)+' · '+rideStatus(sel)+'</div></div><span class="tag '+badge(sel,sp)[1]+'">'+badge(sel,sp)[0]+'</span></div><div class="two cockpit-time-summary"><div class="summary-pickup"><div class="muted micro">PICKUP</div>'+cockpitTownLabel(sel,'pickup')+'<strong>'+fmt(sel.scheduled)+'</strong><div class="micro muted">'+pickupText(sel,sp)+'</div>'+chainedPickupText(sel,sp)+connectionLabel(sp)+'</div><div class="summary-dropoff"><div class="muted micro">SCHEDULED DROP-OFF</div>'+cockpitTownLabel(sel,'drop')+dropoffTimes(sel,sp)+'<div class="micro muted">Drive '+(rideLeg(sel).google?rideLeg(sel).minutes+'m · Google traffic':sel.drive!=null?sel.drive+'m planned':sel.driveMiles!=null?legMinutes(null,sel.driveMiles)+'m rough at 30 mph':defaultRideMinutes+'m assumed')+'</div></div></div><div class="actions" style="margin-top:13px"><button class="btn primary big" id="openActiveTrip">Open Active Trip →</button></div>':'<div class="paneltitle">'+(unfinished.length?'Select a trip after confirming order':'No runs remaining')+'</div>';
 $('openActiveTrip')?.addEventListener('click',()=>{selectedTab='customer';render()});
 const warnings=[];
@@ -1349,6 +1366,7 @@ function refreshLiveClock(){
   if(currentTime()!==lastRenderedTime||localServiceDate()!==lastRenderedDate)render(true);
   else pickupReminderController?.offerDraft();
 }
+$('leaveNowToggle').onclick=()=>{showLeaveNow=!showLeaveNow;render();};
 $('clockMode').onclick=()=>{
   const device=!usesDeviceTime();
   change(device?'Use device time':'Use simulation time',()=>{
