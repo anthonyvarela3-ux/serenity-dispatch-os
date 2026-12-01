@@ -640,8 +640,9 @@ function addEarliestPickups(projected,trips,origins,clock,riding){
     const origin=afterRun?active.id:lastStop.origin;
     const ready=afterRun?Math.max(clock,release?.ready??clock):Math.max(clock,lastStop.time);
     const useSaved=origins.get(trip.id)===origin;
-    const leg=connectionTo(trip,origin,useSaved);
-    const alreadyThere=origin===trip.id+':pickup'||leg.sameStop;
+    const deviceQuote=!afterRun&&trip.status===0?routingProvider?.leaveNow?.(trip):null;
+    const leg=deviceQuote??connectionTo(trip,origin,useSaved);
+    const alreadyThere=!deviceQuote&&(origin===trip.id+':pickup'||leg.sameStop);
     let eta=ready+(alreadyThere?0:leg.minutes);
     let rough=!alreadyThere&&(leg.rough||(!origin&&!leg.google));
     const departed=trip.actual['En Route to Pickup'];
@@ -655,6 +656,7 @@ function addEarliestPickups(projected,trips,origins,clock,riding){
     }
     const projection=projected[trip.id];
     const rideMinutes=rideLeg(trip).minutes;
+    projection.earliestOrigin=afterRun?'':deviceQuote?'iPad location':origin?'Last logged stop':'Garage-based estimate';
     projection.enRoute=trip.status===1;
     projection.earliest=eta;
     projection.earliestDrop=eta+boardingMinutes+rideMinutes;
@@ -689,7 +691,7 @@ function pendingTiming(t,p,compare){
     cell(p.drop,'Estimated Drop-Off Time',detail||(p.dropRough?'Rough':''))+'</tr>';
   const basis=p.afterHandoff?'After handoff':p.afterRide?'After current ride':'Leave now';
   const alternate=compare&&Number.isFinite(p.earliest)?'<tr class="timing-now"><th scope="row">'+basis+'</th>'+
-    cell(p.earliest,'Pickup if this ride is next',p.earliestOverdue?'Current drop-off overdue':p.earliestRough?'Rough':'')+
+    cell(p.earliest,'Pickup if this ride is next',[p.earliestOverdue?'Current drop-off overdue':p.earliestRough?'Rough':'',p.earliestOrigin].filter(Boolean).join(' · '))+
     cell(p.earliestDrop,'Drop-off if this ride is next',p.earliestDropRough?'Rough':'')+'</tr>':'';
   const officeDrop=Number.isInteger(t.scheduledDrop)&&t.scheduledDrop>=0&&t.scheduledDrop<1440?
     '<div class="ride-office-time">Scheduled drop-off '+fmt(t.scheduledDrop)+'</div>':'';
@@ -1493,7 +1495,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=remember-browser-1"></script><script src="/manifest-core.js"></script><script src="/manifest-import.js?v=upload-2"></script><script src="/pickup-reminder.js?v=pickup-draft-4"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
+</script><script src="/routing.js?v=leave-now-location-1"></script><script src="/manifest-core.js"></script><script src="/manifest-import.js?v=upload-2"></script><script src="/pickup-reminder.js?v=pickup-draft-4"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
 <div class="gas-dialog-header">
 <h2 id="gasTitle">Find Gas</h2>
 <p class="small muted">Closest stations within 10 miles · straight-line distance</p>

@@ -180,7 +180,7 @@
     }
     return selected;
   }
-  async function cycle(eventId=null) {
+  async function cycle(eventId=null, includeLeaveNow=false) {
     if(busy||forgetting||!enabled||!unlocked||document.visibilityState==='hidden')return;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date())||date()<localServiceDate()) {
       message='This manifest is for an earlier date. Google routing is paused.';status();return;
@@ -217,6 +217,14 @@
           await requestQuote('ride:'+t.id,ride.from,t.dropArea,departure,ride.remaining,eventId?'status':true);
         }
       }
+      const leaveNowOrigin=includeLeaveNow&&date()===localServiceDate()&&
+        !trips.some(t=>t.status===1||t.status>=3)?locationNow():null;
+      if(leaveNowOrigin){
+        for(const trip of trips.filter(t=>t.status===0)){
+          if(version!==manifestVersion)return;
+          await requestQuote('leave-now:'+trip.id,leaveNowOrigin,trip.pickupArea,currentTime(),false);
+        }
+      }
       if(version!==manifestVersion)return;
       lastCheckedAt=Date.now();
       lastChecked=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}).format(new Date(lastCheckedAt));
@@ -238,6 +246,12 @@
   routingProvider={
     ride:t=>{const from=rideFrom(t);return quote('ride:'+t.id,from.from,t.dropArea,from.remaining);},
     connection:(t,origin)=>{const from=originFor(t,origin);return quote('connection:'+t.id,from.from,t.pickupArea,from.remaining);},
+    leaveNow:t=>{
+      const from=locationNow();
+      if(!from)return null;
+      const result=quote('leave-now:'+t.id,from,t.pickupArea,false);
+      return result&&Date.now()-result.fetchedAt<=10*60000?result:null;
+    },
     tick(){status();},
     invalidate(){manifestVersion++;pendingStatus=null;},
     statusChanged(id){
@@ -248,7 +262,7 @@
       if(busy){pendingStatus=id;return;}
       return cycle(id);
     },
-    refresh:()=>{enabled=true;try{localStorage.setItem(FLAG,'true');}catch{}return cycle();},
+    refresh:(includeLeaveNow=false)=>{enabled=true;try{localStorage.setItem(FLAG,'true');}catch{}return cycle(null,includeLeaveNow);},
     manifestChanged(){manifestVersion++;pendingStatus=null;latestTraffic=null;needsRefresh=true;message='Manifest changed. ETAs have recalculated; tap Refresh Traffic when you want updated Google travel times.';status();},
   };
   $('routingConnect').onclick=async()=>{
@@ -295,8 +309,8 @@
     if(busy||locating||forgetting)return;
     if(!unlocked)return $('routingConnect').onclick();
     const today=date()===localServiceDate();
-    const underway=routeOrder().some(t=>!t.outcome&&[1,3,4].includes(t.status));
-    if(today&&usesDeviceTime()&&underway&&!locationNow()&&navigator.geolocation){
+    const needsLocation=routeOrder().some(t=>!t.outcome&&[0,1,3,4].includes(t.status));
+    if(today&&usesDeviceTime()&&needsLocation&&!locationNow()&&navigator.geolocation){
       const version=manifestVersion;
       locating=true;status();
       try{
@@ -314,7 +328,7 @@
       }
       if(version!==manifestVersion)return;
     }
-    await routingProvider.refresh();
+    await routingProvider.refresh(true);
   };
   $('routingLocation').onclick=()=>{
     if(gpsWatch!=null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;gps=null;message='Location off. Active estimates use logged departure times.';status();render(true);return;}
