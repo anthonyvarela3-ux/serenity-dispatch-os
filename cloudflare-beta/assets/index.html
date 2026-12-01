@@ -166,6 +166,17 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .leave-now-time{font-weight:800;color:var(--text);white-space:nowrap}
 .leave-now-label,.leave-now-detail{font-size:.875rem;color:var(--muted)}
 .leave-now-label{font-weight:650}
+.trip > .ride-timing{grid-column:3 / span 2;min-width:0}
+.ride-timing table{width:100%;border-collapse:separate;border-spacing:0 4px;table-layout:fixed;font-variant-numeric:tabular-nums}
+.ride-timing th,.ride-timing td{padding:.32rem .45rem;text-align:left;line-height:1.25}
+.ride-timing thead th{color:var(--muted);font-size:.82rem}
+.ride-timing thead th:first-child{width:32%}
+.ride-timing tbody th{font-size:.82rem;border-radius:6px 0 0 6px}
+.ride-timing td{font-weight:800}
+.ride-timing td:last-child{border-radius:0 6px 6px 0}
+.timing-now{background:#dcf3e2;color:#134529}.timing-plan{background:#fff0bd;color:#533c08}
+.timing-detail{display:block;font-size:.75rem;font-weight:600}
+.ride-office-time{font-size:.84rem;color:var(--muted);margin-top:.25rem}
 </style></head><body><div class="quickdock" role="group" aria-label="Display theme">
 
 <button class="btn" id="themeToggle" type="button">☾ Night</button>
@@ -669,6 +680,23 @@ function leaveNowComparison(p, trip, dropoff=false){
     '<span class="leave-now-time">'+fmt(eta)+day+'</span>'+
     (detail?' <span class="leave-now-detail">'+detail+'</span>':'')+'</div>';
 }
+function pendingTiming(t,p,compare){
+  const detail=p.conflict?'If first':p.orderPending?'Order pending':'';
+  const cell=(time,label,note)=>'<td title="'+esc(label+' · '+fmt(time)+(note?' · '+note:''))+'">'+fmt(time)+
+    (time>=1440?' (+'+Math.floor(time/1440)+'d)':'')+(note?'<span class="timing-detail">'+esc(note)+'</span>':'')+'</td>';
+  const planned='<tr class="timing-plan"><th scope="row">As planned</th>'+
+    cell(p.pickup,'Estimated Pickup Time',detail||(p.pickupRough?'Rough':''))+
+    cell(p.drop,'Estimated Drop-Off Time',detail||(p.dropRough?'Rough':''))+'</tr>';
+  const basis=p.afterHandoff?'After handoff':p.afterRide?'After current ride':'Leave now';
+  const alternate=compare&&Number.isFinite(p.earliest)?'<tr class="timing-now"><th scope="row">'+basis+'</th>'+
+    cell(p.earliest,'Pickup if this ride is next',p.earliestOverdue?'Current drop-off overdue':p.earliestRough?'Rough':'')+
+    cell(p.earliestDrop,'Drop-off if this ride is next',p.earliestDropRough?'Rough':'')+'</tr>':'';
+  const officeDrop=Number.isInteger(t.scheduledDrop)&&t.scheduledDrop>=0&&t.scheduledDrop<1440?
+    '<div class="ride-office-time">Scheduled drop-off '+fmt(t.scheduledDrop)+'</div>':'';
+  return '<div class="ride-timing"><table aria-label="Pickup and drop-off forecasts"><thead><tr><th scope="col">Forecast</th>'+
+    '<th scope="col">Pickup'+cockpitTownLabel(t,'pickup')+'</th><th scope="col">Drop-off'+cockpitTownLabel(t,'drop')+
+    '</th></tr></thead><tbody>'+alternate+planned+'</tbody></table>'+officeDrop+connectionLabel(p)+'</div>';
+}
 function chainedPickupText(t,p){
   if(!p||!Number.isFinite(p.pickup)||t.outcome||t.status===6)return '';
   const label=t.actual['Arrived at Pickup']!=null?'Arrived at Pickup':t.actual['On Board']!=null?'On Board':t.status===1?'Estimated Arrival at Pickup':'Estimated Pickup Time';
@@ -1025,7 +1053,7 @@ $('leaveNowToggle').setAttribute('aria-pressed',String(showLeaveNow));
 $('leaveNowNote').hidden=!showLeaveNow;
 $('leaveNowNote').textContent=previewingServiceDay()?'Leave-now estimates are available on the service day.':
   'Each row assumes that ride is next. Drop-off includes boarding and drive time.';
-document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===rosterFilter);const count=state.trips.filter(t=>filterStatus(t)===b.dataset.filter).length;b.textContent=b.dataset.filter+(b.dataset.filter==='All'?'':(' · '+count))});$('roster').innerHTML=state.trips.filter(t=>rosterFilter==='All'||filterStatus(t)===rosterFilter).map((t,i)=>{const p=proj[t.id],b=badge(t,p),compare=showLeaveNow&&!previewingServiceDay()&&!t.outcome&&t.status<2,variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-t.scheduled>0?'+':'')+(p.pickup-t.scheduled)+' min';return gapBar(availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(t.outcome||t.status===6?'done':'')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div><div class="name">'+esc(t.who)+'</div><div class="info">'+esc(t.kind)+'</div>'+pickupGuidance(t)+'</div><div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div><div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+(compare?leaveNowComparison(p,t):'')+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+(compare?leaveNowComparison(p,t,true):'')+'</div><div><span class="tag '+b[1]+'">'+esc(variance)+'</span></div><div>'+dispatchStatus(t)+'</div></div>'}).join('');
+document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===rosterFilter);const count=state.trips.filter(t=>filterStatus(t)===b.dataset.filter).length;b.textContent=b.dataset.filter+(b.dataset.filter==='All'?'':(' · '+count))});$('roster').innerHTML=state.trips.filter(t=>rosterFilter==='All'||filterStatus(t)===rosterFilter).map((t,i)=>{const p=proj[t.id],b=badge(t,p),compare=showLeaveNow&&!previewingServiceDay()&&!t.outcome&&t.status<2,variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-t.scheduled>0?'+':'')+(p.pickup-t.scheduled)+' min';return gapBar(availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(t.outcome||t.status===6?'done':'')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div><div class="name">'+esc(t.who)+'</div><div class="info">'+esc(t.kind)+'</div>'+pickupGuidance(t)+(!t.outcome&&t.status===0?'<div class="ride-office-time">Scheduled pickup '+fmt(t.scheduled)+'</div>':'')+'</div>'+(!t.outcome&&t.status===0?pendingTiming(t,p,compare):'<div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div><div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+(compare?leaveNowComparison(p,t):'')+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+(compare?leaveNowComparison(p,t,true):'')+'</div>')+'<div>'+(!t.outcome&&t.status===0&&Number.isFinite(p.pickup)&&p.pickup<=t.scheduled&&!p.conflict?'':'<span class="tag '+b[1]+'">'+esc(variance)+'</span>')+'</div><div>'+dispatchStatus(t)+'</div></div>'}).join('');
 const sel=selected(),sp=sel&&proj[sel.id],handoff=sel&&state.handoff===sel.id;$('activePanel').innerHTML=sel?'<div class="paneltitle">'+(handoff?'NEXT RUN':'ACTIVE TRIP')+' <span class="muted small">· ◇ Hold for options</span></div><div class="statusline"><div><div style="font-weight:900">'+esc(sel.id)+' · '+esc(sel.who)+'</div><div class="small muted">'+esc(sel.kind)+' · '+rideStatus(sel)+'</div></div><span class="tag '+badge(sel,sp)[1]+'">'+badge(sel,sp)[0]+'</span></div><div class="two cockpit-time-summary"><div class="summary-pickup"><div class="muted micro">PICKUP</div>'+cockpitTownLabel(sel,'pickup')+'<strong>'+fmt(sel.scheduled)+'</strong><div class="micro muted">'+pickupText(sel,sp)+'</div>'+chainedPickupText(sel,sp)+connectionLabel(sp)+'</div><div class="summary-dropoff"><div class="muted micro">SCHEDULED DROP-OFF</div>'+cockpitTownLabel(sel,'drop')+dropoffTimes(sel,sp)+'<div class="micro muted">Drive '+(rideLeg(sel).google?rideLeg(sel).minutes+'m · Google traffic':sel.drive!=null?sel.drive+'m planned':sel.driveMiles!=null?legMinutes(null,sel.driveMiles)+'m rough at 30 mph':defaultRideMinutes+'m assumed')+'</div></div></div><div class="actions" style="margin-top:13px"><button class="btn primary big" id="openActiveTrip">Open Active Trip →</button></div>':'<div class="paneltitle">'+(unfinished.length?'Select a trip after confirming order':'No runs remaining')+'</div>';
 $('openActiveTrip')?.addEventListener('click',()=>{selectedTab='customer';render()});
 const warnings=[];
