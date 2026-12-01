@@ -191,11 +191,16 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .revenue-at-a-glance > div{padding:.6rem .75rem;background:var(--surface);border:1px solid var(--border);border-radius:.6rem}
 .revenue-at-a-glance strong{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums}
 .ride-timing .timing-context{margin:.15rem 0 .3rem;color:var(--muted);font-size:.82rem}
+.mainnav .eta-toolbar{flex:1 0 100%;min-width:0;display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;padding:.35rem .45rem;border:1px solid var(--accent);border-radius:.65rem;background:var(--surface)}
+.mainnav .eta-toolbar #updateEtas{flex:0 0 auto;min-height:44px;white-space:nowrap}
+.mainnav .eta-toolbar #etaFreshness{flex:1 1 14rem;min-width:0;border:0;background:none;padding:.25rem .35rem}
+.gap-row .gap-leave-by{order:-2;display:inline-block;padding:.35rem .65rem;border-radius:.45rem;background:#3c2900;color:#fff3be;font-size:1.15rem;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gap-row .gap-basis{order:1}
 </style></head><body><div class="quickdock" role="group" aria-label="Display theme">
 
 <button class="btn" id="themeToggle" type="button">☾ Night</button>
 </div><div class="shell"><header class="top"><div><div class="brand">SERENITY <span class="brand-name">DISPATCH OS</span></div><div class="sub">Cloudflare Demo 003 · Pickup-anchored planning · Public-landmark simulation · NO REAL PATIENT DATA</div></div><div class="header-info"><div class="flex"><span class="pill" id="modeBadge">DEVICE TIME · AUTO</span><strong id="clockTop">—</strong></div></div></header>
-<nav class="mainnav"><a class="btn" id="serenityHome" href="https://serenity-fleet-dispatch.trustworthybiscuit.chatgpt.site/">← Serenity Home</a><button class="btn" data-tab="overview">Overview</button><button class="btn active" data-tab="dispatch">Dispatch</button><button class="btn" data-tab="customer">Customer</button><button class="btn" data-tab="settings">Settings</button><button class="btn primary" id="updateEtas" title="Use available device location and refresh all remaining routes">Update ETAs</button><button class="btn" id="openAskDispatch">Ask Dispatch</button><button class="btn" id="findGas" type="button" aria-haspopup="dialog">Find Gas</button><span id="etaFreshness" role="status">Traffic last updated: —</span><aside id="pickupReminder" class="pickup-reminder" style="flex-basis:100%;margin:0" hidden aria-label="Pickup message reminder"><div role="status" aria-live="polite"><strong id="pickupReminderTitle"></strong><div id="pickupReminderDetail" class="small"></div></div><div class="actions"><button class="btn primary" id="pickupReminderReview">Review Draft</button><button class="btn" id="pickupReminderDismiss">Skip</button></div></aside></nav><div id="routingBrief" class="micro muted" role="status" style="margin:8px 0">Saved travel estimates · Google routing not active</div>
+<nav class="mainnav"><a class="btn" id="serenityHome" href="https://serenity-fleet-dispatch.trustworthybiscuit.chatgpt.site/">← Serenity Home</a><button class="btn" data-tab="overview">Overview</button><button class="btn active" data-tab="dispatch">Dispatch</button><button class="btn" data-tab="customer">Customer</button><button class="btn" data-tab="settings">Settings</button><button class="btn" id="openAskDispatch">Ask Dispatch</button><button class="btn" id="findGas" type="button" aria-haspopup="dialog">Find Gas</button><div class="eta-toolbar" aria-label="Traffic estimates"><button class="btn primary" id="updateEtas" title="Use available device location and refresh all remaining routes">Update ETAs</button><span id="etaFreshness" role="status">Traffic last updated: —</span></div><aside id="pickupReminder" class="pickup-reminder" style="flex-basis:100%;margin:0" hidden aria-label="Pickup message reminder"><div role="status" aria-live="polite"><strong id="pickupReminderTitle"></strong><div id="pickupReminderDetail" class="small"></div></div><div class="actions"><button class="btn primary" id="pickupReminderReview">Review Draft</button><button class="btn" id="pickupReminderDismiss">Skip</button></div></aside></nav><div id="routingBrief" class="micro muted" role="status" style="margin:8px 0">Saved travel estimates · Google routing not active</div>
 <div class="toolbar" id="workSessionActions">
   <a class="btn" id="workSignIn" href="https://serenity-fleet-dispatch.trustworthybiscuit.chatgpt.site/work/start">Sign In to Work</a>
   <span class="pill" id="workSignedIn" hidden>Work session recording</span>
@@ -981,7 +986,7 @@ function gapBar(gap){
     (gap.handoff?' · Finish Run to confirm availability':'');
   return '<div class="gap-row" role="note" aria-label="Available time before '+esc(gap.next)+'">'+
     '<strong class="gap-main">Available time: '+gap.minutes+' min</strong>'+
-    '<span>Drive to next pickup: '+gap.drive+' min</span><span><strong>Leave by '+fmt(gap.leaveBy)+'</strong></span>'+
+    '<span>Drive to next pickup: '+gap.drive+' min</span><strong class="gap-leave-by">Leave by '+fmt(gap.leaveBy)+'</strong>'+
     '<span class="gap-basis">After '+esc(gap.previous)+' · '+basis+' · '+gap.buffer+' min early-arrival buffer</span></div>';
 }
 function renderBetweenRuns(next,dropTrip,clock){
