@@ -201,6 +201,14 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .trip .tag.red,.trip .tag.purple{font-size:.9rem;font-weight:850}
 .trip .run-mileage{display:table;max-width:100%;margin-top:.25rem;padding:.3rem .6rem;border:1px solid var(--border);border-radius:.5rem;background:var(--surface);color:var(--text);font-size:.75rem;font-weight:750}
 .trip .run-mileage strong{display:block;font-size:1.05rem;font-variant-numeric:tabular-nums}
+.day-report-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.5rem;margin:.75rem 0}
+.day-report-metrics > div{padding:.55rem .65rem;border:1px solid var(--border);border-radius:.55rem}
+.day-report-metrics strong{display:block;font-size:1.25rem}
+.day-report-table{overflow-x:auto}
+.day-report-table table{width:100%;border-collapse:collapse;font-size:.875rem}
+.day-report-table th,.day-report-table td{text-align:left;padding:.4rem .5rem;border-bottom:1px solid var(--border);vertical-align:top}
+.day-report-table th{white-space:nowrap}
+.day-report-exceptions{padding-inline-start:1.25rem}
 </style></head><body><div class="quickdock" role="group" aria-label="Display theme">
 
 <button class="btn" id="themeToggle" type="button">☾ Night</button>
@@ -213,7 +221,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 </div>
 <div class="toolbar workspace-actions"><button class="btn" id="refresh">Update Day</button><button class="btn" id="routingRefresh" hidden>Refresh Traffic</button><button class="btn" id="undo">Undo Last</button><button class="btn" id="uploadNewManifest">Upload New Manifest</button><button class="btn" id="changeManifest">Change Existing Manifest</button><button class="btn danger" id="clearManifest" type="button">Clear Manifest</button></div>
 
-<main id="overview" class="page"><div class="section-heading"><div><h1>Day overview</h1><p class="small muted">Your daily totals, forecast and progress.</p></div><div class="actions"><button class="btn warn" id="shift">Start Shift</button><button class="btn" id="exportPayrollHours" type="button">Export Payroll Hours</button></div></div><p id="payrollExportStatus" class="small muted" role="status"></p>
+<main id="overview" class="page"><div class="section-heading"><div><h1>Day overview</h1><p class="small muted">Your daily totals, forecast and progress.</p></div><div class="actions"><button class="btn warn" id="shift">Start Shift</button><button class="btn primary" id="endOfDayReport" type="button">End of Day Report</button><button class="btn" id="exportPayrollHours" type="button">Export Payroll Hours</button></div></div><p id="payrollExportStatus" class="small muted" role="status"></p>
 <div class="metrics"><div class="metric"><div class="m-title">Progress</div><div class="m-value" id="mProgress">0 / 8</div></div><div class="metric"><div class="m-title">Next pickup variance</div><div class="m-value" id="mVariance">—</div></div><div class="metric"><div class="m-title">Remaining trips</div><div class="m-value" id="mRemaining">8</div></div><div class="metric"><div class="m-title">Shift duration</div><div class="m-value" id="mShift">—</div></div><div class="metric"><div class="m-title">Projected home</div><div class="m-value" id="mHome">—</div></div></div><section class="panel"><div class="paneltitle">DAILY TIMING · ESTIMATED</div><div class="checkpoints" id="checkpoints"></div></section>
 <div class="grid overview-grid"><div><div class="panel" id="activePanel"></div><div class="panel" id="revenuePanel"><div class="revenuehead"><div><div class="paneltitle" style="margin-bottom:2px">REVENUE</div><div class="small muted">Driver income · Vehicle revenue</div></div><button type="button" class="btn" id="revenueToggle" aria-expanded="false" aria-controls="revenueBody">Show ▾</button></div><div class="revenue-at-a-glance" id="revenueSummary" aria-label="Revenue summary"></div><div id="revenueBody" hidden></div></div><div class="panel"><div class="paneltitle">COMPLETIONS</div><div id="dayCounts" class="actions"></div></div></div><div><section class="weather-card" aria-label="Bay Shore weather forecast"><div class="weather-head"><strong>Bay Shore weather</strong><button class="btn" id="weatherRefresh" type="button">Refresh</button></div><div id="weatherBody"><span class="small muted">Loading forecast…</span></div><div id="weatherAlerts" class="weather-alerts"></div><div id="weatherUpdated" class="weather-updated"></div></section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
 <main id="dispatch" class="page hidden"><section class="panel dispatch-panel"><div class="section-heading"><div><h1>Dispatch</h1><p class="small muted">Full-day schedule · Tap a rider for Customer · Hold ◇ for corrections</p></div></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><div class="notice" id="pickupConflicts" role="status" hidden></div><div class="rosthead"><span>Trip</span><span>Rider</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Leave-now ETAs</button></div><p id="leaveNowNote" class="small muted"></p><div id="roster"></div></div></section></main>
@@ -398,6 +406,61 @@ function revenue(now=currentTime()){
   const driver=hours==null?null:Math.min(hours,threshold)*rate+Math.max(0,hours-threshold)*rate*mult;
   return {done:completed.length,paid,vehicle,pending,pendingPriced,
     missing:completed.length+remaining.length-paid-pendingPriced,total:sum([...completed,...remaining]),hours,driver};
+}
+function dayReport(trips){
+  const rows=trips.map(trip=>{
+    const status=filterStatus(trip);
+    const arrival=trip.actual?.['Arrived at Pickup'];
+    const scheduled=trip.scheduled;
+    const delay=status!=='Canceled'&&Number.isFinite(arrival)&&Number.isFinite(scheduled)?
+      Math.round(arrival-scheduled):null;
+    const distance=status==='Completed'?revenueMiles(trip):null;
+    const fare=status==='Completed'?tripRevenue(trip):null;
+    return {trip,status,arrival,scheduled,delay,distance,fare};
+  });
+  const completed=rows.filter(row=>row.status==='Completed');
+  const measured=rows.filter(row=>row.delay!==null);
+  const onTime=measured.filter(row=>row.delay<=0).length;
+  const late=measured.length-onTime;
+  return {rows,completed:completed.length,onTime,late,measured:measured.length,
+    canceled:rows.filter(row=>row.status==='Canceled'&&row.trip.outcome!=='No Show').length,
+    noShow:rows.filter(row=>row.trip.outcome==='No Show').length,
+    open:rows.filter(row=>row.status==='Pending'||row.status==='Active').length,
+    miles:completed.reduce((sum,row)=>sum+(row.distance?.miles??0),0),
+    milesMissing:completed.filter(row=>!row.distance).length,
+    unpriced:completed.filter(row=>row.fare?.cents==null).length,
+    missingTiming:completed.filter(row=>row.delay==null).length};
+}
+function openEndOfDayReport(){
+  const report=dayReport(state.trips);
+  const totals=revenue();
+  const metric=(label,value)=>'<div><span>'+label+'</span><strong>'+value+'</strong></div>';
+  const percentage=report.measured?Math.round(report.onTime/report.measured*100)+'%':'—';
+  const shift=totals.hours==null?'No shift recorded':totals.hours.toFixed(2)+' h'+(state.shift.end==null?' · Open':'');
+  const exceptions=[];
+  if(report.late)exceptions.push(report.late+' late pickup'+(report.late===1?'':'s'));
+  if(report.open)exceptions.push(report.open+' unfinished run'+(report.open===1?'':'s'));
+  if(report.missingTiming)exceptions.push(report.missingTiming+' completed run(s) missing scheduled or actual pickup time');
+  if(report.milesMissing)exceptions.push(report.milesMissing+' completed run(s) missing mileage');
+  if(report.unpriced)exceptions.push(report.unpriced+' completed run(s) without a fare estimate');
+  if(totals.hours==null)exceptions.push('No shift start recorded');
+  const table=report.rows.map(({trip,scheduled,arrival,delay,distance,fare})=>{
+    const timing=delay==null?'—':delay>0?delay+' min late':'On time';
+    const miles=distance?distance.miles.toFixed(1)+' mi':'—';
+    return '<tr><th scope="row">'+esc(trip.id)+'</th><td>'+esc(statusText(trip))+'</td><td>'+fmt(scheduled)+
+      '</td><td>'+fmt(arrival)+'</td><td>'+fmt(trip.actual?.['Arrived at Drop-Off'])+'</td><td>'+timing+'</td><td>'+miles+'</td><td>'+
+      (fare?.cents==null?'—':money(fare.cents/100))+'</td></tr>';
+  }).join('');
+  modal('End of Day Report',
+    '<p class="small muted">'+esc(state.serviceDate||localServiceDate())+' · Current driver manifest</p>'+
+    '<div class="day-report-metrics">'+metric('On-time pickups',percentage)+metric('Completed',report.completed)+
+    metric('Canceled',report.canceled)+metric('No shows',report.noShow)+metric('Unfinished',report.open)+
+    metric('Completed loaded miles',report.completed>report.milesMissing?report.miles.toFixed(1)+' mi':'—')+
+    metric('Completed vehicle revenue',totals.paid?money(totals.vehicle):'—')+metric('Shift hours',shift)+'</div>'+
+    '<p class="small muted">'+report.onTime+' of '+report.measured+
+    ' measured pickups arrived at or before the scheduled time. Excludes canceled rides, no-shows and unmeasured pickups. Mileage and revenue may include estimates.</p>'+
+    '<h4>Review items</h4>'+(exceptions.length?'<ul class="day-report-exceptions">'+exceptions.map(item=>'<li>'+item+'</li>').join('')+'</ul>':'<p>No exceptions flagged.</p>')+
+    '<h4>Run details</h4>'+(table?'<div class="day-report-table"><table><thead><tr><th scope="col">Run</th><th scope="col">Outcome</th><th scope="col">Scheduled pickup</th><th scope="col">Actual pickup</th><th scope="col">Actual drop-off</th><th scope="col">Pickup timing</th><th scope="col">Loaded miles</th><th scope="col">Revenue</th></tr></thead><tbody>'+table+'</tbody></table></div>':'<p>No runs on this manifest.</p>'));
 }
 function renderRevenue(r){
   const driverNote=r.hours==null?'Use Start Shift to record hours':r.hours.toFixed(2)+' hours recorded';
@@ -1501,6 +1564,7 @@ function addTrip(){
   quickField('newApproach','Previous stop → this pickup (minutes)','minutes',null,{optional:true})+
   quickField('newApproachMiles','Previous stop → pickup mileage','miles',null,{optional:true})+'</div>','<button class="btn primary" id="saveNew">Add Assignment</button><button class="btn" id="closeModal">Cancel</button>');$('closeModal').onclick=closeModal;$('saveNew').onclick=()=>{let who=($('newWho').value??'').trim()||fictionalLabel,tm=parse24($('newTime').value),scheduledDrop=readOptionalTime('newDropTime'),drive=readMinutes('newDrive',1),reposition=readMinutes('newApproach',0),driveMiles=readMiles('newDriveMiles',0.1),repositionMiles=readMiles('newApproachMiles',0);if(tm===null||Number.isNaN(scheduledDrop)||Number.isNaN(drive)||Number.isNaN(reposition)||Number.isNaN(driveMiles)||Number.isNaN(repositionMiles)){alert('Check pickup time and drive estimates');return}change('Add fictional assignment',()=>reviseSchedule(()=>{state.tripSeq++;let id='F-'+String(state.tripSeq).padStart(3,'0');state.trips.push({id,who,scheduled:tm,scheduledDrop,kind:$('newKind').value,drive,reposition,driveMiles,repositionMiles,pickupArea:'Public test pickup',dropArea:'Public test destination',status:0,actual:{},notes:'',phone:'',fare:null,outcome:null});}));closeModal()}}
 function download(name,body,type){const blob=new Blob([body],{type});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}
+$('endOfDayReport').onclick=openEndOfDayReport;
 $('revenueToggle').onclick=()=>{revenueOpen=!revenueOpen;render()};
 $('nextTime').onclick=()=>{
   const now=currentTime();
