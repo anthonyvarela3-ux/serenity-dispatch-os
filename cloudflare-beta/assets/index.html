@@ -187,6 +187,10 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .pickup-wait-time{font-weight:850;white-space:nowrap}
 .pickup-wait-note{margin-top:.25rem;font-size:.8rem}
 .pickup-wait-input{width:5.5rem;min-height:44px;padding:.28rem .45rem;border:1px solid #43895a;border-radius:6px;color:#134529;background:#fff}
+.revenue-at-a-glance{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-top:.8rem}
+.revenue-at-a-glance > div{padding:.6rem .75rem;background:var(--surface);border:1px solid var(--border);border-radius:.6rem}
+.revenue-at-a-glance strong{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums}
+.ride-timing .timing-context{margin:.15rem 0 .3rem;color:var(--muted);font-size:.82rem}
 </style></head><body><div class="quickdock" role="group" aria-label="Display theme">
 
 <button class="btn" id="themeToggle" type="button">☾ Night</button>
@@ -201,7 +205,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 
 <main id="overview" class="page"><div class="section-heading"><div><h1>Day overview</h1><p class="small muted">Your daily totals, forecast and progress.</p></div><div class="actions"><button class="btn warn" id="shift">Start Shift</button><button class="btn" id="exportPayrollHours" type="button">Export Payroll Hours</button></div></div><p id="payrollExportStatus" class="small muted" role="status"></p>
 <div class="metrics"><div class="metric"><div class="m-title">Progress</div><div class="m-value" id="mProgress">0 / 8</div></div><div class="metric"><div class="m-title">Next pickup variance</div><div class="m-value" id="mVariance">—</div></div><div class="metric"><div class="m-title">Remaining trips</div><div class="m-value" id="mRemaining">8</div></div><div class="metric"><div class="m-title">Shift duration</div><div class="m-value" id="mShift">—</div></div><div class="metric"><div class="m-title">Projected home</div><div class="m-value" id="mHome">—</div></div></div><section class="panel"><div class="paneltitle">DAILY TIMING · ESTIMATED</div><div class="checkpoints" id="checkpoints"></div></section>
-<div class="grid overview-grid"><div><div class="panel" id="activePanel"></div><div class="panel" id="revenuePanel"><div class="revenuehead"><div><div class="paneltitle" style="margin-bottom:2px">REVENUE</div><div class="small muted">Driver income · Vehicle revenue</div></div><button type="button" class="btn" id="revenueToggle" aria-expanded="false" aria-controls="revenueBody">Show ▾</button></div><div id="revenueBody" hidden></div><div class="micro muted" style="margin-top:9px">Hold for details.</div></div><div class="panel"><div class="paneltitle">COMPLETIONS</div><div id="dayCounts" class="actions"></div></div></div><div><section class="weather-card" aria-label="Bay Shore weather forecast"><div class="weather-head"><strong>Bay Shore weather</strong><button class="btn" id="weatherRefresh" type="button">Refresh</button></div><div id="weatherBody"><span class="small muted">Loading forecast…</span></div><div id="weatherAlerts" class="weather-alerts"></div><div id="weatherUpdated" class="weather-updated"></div></section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
+<div class="grid overview-grid"><div><div class="panel" id="activePanel"></div><div class="panel" id="revenuePanel"><div class="revenuehead"><div><div class="paneltitle" style="margin-bottom:2px">REVENUE</div><div class="small muted">Driver income · Vehicle revenue</div></div><button type="button" class="btn" id="revenueToggle" aria-expanded="false" aria-controls="revenueBody">Show ▾</button></div><div class="revenue-at-a-glance" id="revenueSummary" aria-label="Revenue summary"></div><div id="revenueBody" hidden></div></div><div class="panel"><div class="paneltitle">COMPLETIONS</div><div id="dayCounts" class="actions"></div></div></div><div><section class="weather-card" aria-label="Bay Shore weather forecast"><div class="weather-head"><strong>Bay Shore weather</strong><button class="btn" id="weatherRefresh" type="button">Refresh</button></div><div id="weatherBody"><span class="small muted">Loading forecast…</span></div><div id="weatherAlerts" class="weather-alerts"></div><div id="weatherUpdated" class="weather-updated"></div></section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
 <main id="dispatch" class="page hidden"><section class="panel dispatch-panel"><div class="section-heading"><div><h1>Dispatch</h1><p class="small muted">Full-day schedule · Tap a rider for Customer · Hold ◇ for corrections</p></div></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><div class="notice" id="pickupConflicts" role="status" hidden></div><div class="rosthead"><span>Trip</span><span>Rider</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Leave-now ETAs</button></div><p id="leaveNowNote" class="small muted"></p><div id="roster"></div></div></section></main>
 <main id="customer" class="page hidden"><div class="grid"><div class="panel"><div id="customerMain"></div><div class="actions" style="margin-top:14px"><button class="btn" id="reportAddress">Report Wrong Address</button><button class="btn" id="pickupGuidanceButton">Pickup Guidance</button></div><p id="addressReportHint" class="small muted" role="status"></p></div><div class="panel"><div class="paneltitle">DRIVER NOTES <span class="muted small">· Fictional test data only</span></div><div class="field"><label>Customer / facility instructions</label><textarea id="notes" placeholder="Door, pickup point, call preference…"></textarea></div><button class="btn primary" id="saveNotes">Save Notes</button><div class="field"><label for="phone">Verified phone</label><input id="phone" type="tel" autocomplete="off" placeholder="Phone number"></div><div class="actions"><button class="btn" id="copyPhone" type="button">Copy Phone Number</button><button class="btn" id="savePhone">Save Verified Number</button></div><p id="copyPhoneFeedback" class="small muted" role="status"></p><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
 <div class="actions" aria-label="Message language"><button class="btn" id="messageEn" aria-pressed="true">English</button><button class="btn" id="messageEs" aria-pressed="false">Español</button></div>
@@ -379,6 +383,13 @@ function revenue(now=currentTime()){
     missing:completed.length+remaining.length-paid-pendingPriced,total:sum([...completed,...remaining]),hours,driver};
 }
 function renderRevenue(r){
+  const driverNote=r.hours==null?'Use Start Shift to record hours':r.hours.toFixed(2)+' hours recorded';
+  const vehicleNote=r.paid+' of '+r.done+' completed runs priced';
+  $('revenueSummary').hidden=revenueOpen;
+  $('revenueSummary').innerHTML='<div><span class="small">Estimated driver pay</span><strong>'+
+    (r.driver==null?'No shift started':money(r.driver))+'</strong><span class="micro muted">'+driverNote+'</span></div>'+
+    '<div><span class="small">Completed vehicle revenue</span><strong>'+money(r.vehicle)+
+    '</strong><span class="micro muted">'+vehicleNote+'</span></div>';
   $('revenueBody').hidden=!revenueOpen;
   $('revenueToggle').textContent=revenueOpen?'Hide ▴':'Show ▾';
   $('revenueToggle').setAttribute('aria-expanded',String(revenueOpen));
@@ -726,7 +737,13 @@ function pendingTiming(t,p,compare){
   const detail=p.conflict?'If first':p.orderPending?'Order pending':'';
   const cell=(time,label,note)=>'<td title="'+esc(label+' · '+fmt(time)+(note?' · '+note:''))+'">'+fmt(time)+
     (time>=1440?' (+'+Math.floor(time/1440)+'d)':'')+(note?'<span class="timing-detail">'+esc(note)+'</span>':'')+'</td>';
-  const planned='<tr class="timing-plan"><th scope="row">As planned</th>'+
+  const lead=pickupLeadMinutes(t);
+  const target=Number.isFinite(t.scheduled)?t.scheduled-lead:null;
+  const sameForecast=compare&&p.earliest!=null&&p.earliestDrop!=null&&
+    Math.round(p.earliest)===Math.round(p.pickup)&&Math.round(p.earliestDrop)===Math.round(p.drop);
+  const targetText=target==null?'':(lead?lead+' min early target':'Scheduled pickup target')+' · '+fmt(target);
+  const planned='<tr class="timing-plan"><th scope="row">As planned'+
+    (targetText?'<span class="timing-detail">'+targetText+'</span>':'')+'</th>'+
     cell(p.pickup,'Estimated Pickup Time',detail||(p.pickupRough?'Rough':p.pickupGoogle?'Google traffic':''))+
     cell(p.drop,'Estimated Drop-Off Time',detail||(p.dropRough?'Rough':p.dropGoogle?'Google traffic':''))+'</tr>';
   const basis=p.afterHandoff?'After handoff':p.afterRide?'After current ride':'Leave now';
@@ -737,7 +754,10 @@ function pendingTiming(t,p,compare){
     '<div class="ride-office-time">Scheduled drop-off '+fmt(t.scheduledDrop)+'</div>':'';
   return '<div class="ride-timing"><table aria-label="Pickup and drop-off forecasts"><thead><tr><th scope="col">Forecast</th>'+
     '<th scope="col">Pickup'+cockpitTownLabel(t,'pickup')+'</th><th scope="col">Drop-off'+cockpitTownLabel(t,'drop')+
-    '</th></tr></thead><tbody>'+alternate+planned+'</tbody></table>'+officeDrop+connectionLabel(p)+'</div>';
+    '</th></tr></thead><tbody>'+alternate+planned+'</tbody></table>'+
+    (sameForecast?'<div class="timing-context">'+
+      (target!=null&&p.pickup>target?'Same ETA · The planned pickup is projected after its target.':'Same ETA · Both scenarios reach the pickup and drop-off at the same times.')+
+      '</div>':'')+officeDrop+connectionLabel(p)+'</div>';
 }
 function chainedPickupText(t,p){
   if(!p||!Number.isFinite(p.pickup)||t.outcome||t.status===6)return '';
