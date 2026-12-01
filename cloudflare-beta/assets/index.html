@@ -183,10 +183,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .pickup-wait-forecast{margin:.4rem 0;padding:.45rem .6rem;border-inline-start:3px solid #28854d;border-radius:5px;background:#dcf3e2;color:#134529;font-size:.875rem}
 .trip .dropoff-col > .pickup-wait-forecast{grid-row:5;white-space:normal}
 .pickup-wait-option{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.15rem .6rem}
-.pickup-wait-option + .pickup-wait-option{margin-top:.25rem}
 .pickup-wait-time{font-weight:850;white-space:nowrap}
-.pickup-wait-note{margin-top:.25rem;font-size:.8rem}
-.pickup-wait-input{width:5.5rem;min-height:44px;padding:.28rem .45rem;border:1px solid #43895a;border-radius:6px;color:#134529;background:#fff}
 .revenue-at-a-glance{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-top:.8rem}
 .revenue-at-a-glance > div{padding:.6rem .75rem;background:var(--surface);border:1px solid var(--border);border-radius:.6rem}
 .revenue-at-a-glance strong{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums}
@@ -693,36 +690,15 @@ function addEarliestPickups(projected,trips,origins,clock,riding){
     projection.afterHandoff=!!(afterRun&&release?.handoff);
   }
 }
-const pickupWaitMinutes=new Map();
-function pickupWaitResult(value,now,drive){
-  if(!/^\d+$/.test(value)||!Number.isSafeInteger(Number(value))||Number(value)>1440)return '—';
-  const total=Number(value)+boardingMinutes+drive;
-  const time=now+total;
-  return fmt(time)+(time>=1440?' (+'+Math.floor(time/1440)+'d)':'')+' · '+duration(total);
-}
 function pickupWaitForecast(trip, projection, now){
   if(trip.outcome||trip.status!==2||!Number.isFinite(now))return '';
   const ride=rideLeg(trip),time=now+ride.minutes;
-  const value=pickupWaitMinutes.get(trip.id)??'';
   const arrival=fmt(time)+(time>=1440?' (+'+Math.floor(time/1440)+'d)':'');
   return '<div class="pickup-wait-forecast" aria-label="Drop-off estimate while waiting at pickup">'+
     '<div class="pickup-wait-time">'+(projection?.connection?.roundTrip?'Same-stop return · ':'')+'Drop-off forecast</div>'+
     '<div class="pickup-wait-option"><span>If driving now</span><span class="pickup-wait-time">'+arrival+' · '+duration(ride.minutes)+'</span></div>'+
-    '<label class="pickup-wait-option">Rider ready in (min) <input class="pickup-wait-input" type="text" inputmode="numeric" maxlength="4" placeholder="Minutes" data-pickup-wait="'+esc(trip.id)+'" value="'+esc(value)+'"></label>'+
-    '<div class="pickup-wait-option"><span>Estimated drop-off</span><output class="pickup-wait-time">'+pickupWaitResult(value,now,ride.minutes)+'</output></div>'+
-    '<div class="pickup-wait-note">'+boardingMinutes+' min to board included'+(ride.rough?' · Rough drive time':'')+'</div></div>';
+    (ride.rough?'<div class="small">Rough drive time</div>':'')+'</div>';
 }
-document.addEventListener('input',event=>{
-  const input=event.target;
-  const id=input.dataset?.pickupWait;
-  if(id===undefined)return;
-  const trip=state.trips.find(item=>item.id===id);
-  if(!trip||trip.outcome||trip.status!==2)return;
-  const value=input.value.replace(/\D/g,'');
-  input.value=value;
-  pickupWaitMinutes.set(id,value);
-  input.closest('.pickup-wait-forecast').querySelector('output').textContent=pickupWaitResult(value,currentTime(),rideLeg(trip).minutes);
-});
 function leaveNowComparison(p, trip, dropoff=false){
   const eta=dropoff?p.earliestDrop:p.earliest;
   if(!Number.isFinite(eta))return '';
@@ -1402,7 +1378,7 @@ function editTrip(t){modal('Edit fictional assignment · '+t.id,'<div class="two
   quickField('eFare','Fictional trip fare ($)','dollars',t.fare??'',{optional:true})+'</div>','<button class="btn primary" id="saveTrip">Save Correction</button><button class="btn" id="closeModal">Cancel</button>');$('eKind').value=t.kind;$('closeModal').onclick=closeModal;$('saveTrip').onclick=()=>{const a=$('eWho').value.trim(),tm=parse24($('eTime').value),scheduledDrop=readOptionalTime('eDropTime'),d=readMinutes('eDrive',1),r=readMinutes('eReposition',0),combinedApproach=readMinutes('eCombined',1),driveMiles=readMiles('eDriveMiles',0.1),repositionMiles=readMiles('eApproachMiles',0),earlyArrivalOverride=readMinutes('eEarly',0),fareInput=$('eFare').value.trim(),fare=fareInput===''?null:Number(fareInput);if(!a||tm==null||Number.isNaN(scheduledDrop)||Number.isNaN(d)||Number.isNaN(r)||Number.isNaN(combinedApproach)||Number.isNaN(driveMiles)||Number.isNaN(repositionMiles)||Number.isNaN(earlyArrivalOverride)||(earlyArrivalOverride!==null&&earlyArrivalOverride>180)||(fare!==null&&(!Number.isFinite(fare)||fare<0||fare>10000))){alert('Check all fields, fare and HH:MM time');return}change('Edit '+t.id,()=>reviseSchedule(()=>Object.assign(t,{who:a,scheduled:tm,scheduledDrop,kind:$('eKind').value,drive:d,reposition:r,driveMiles,repositionMiles,combinedApproach,fare,earlyArrivalOverride}),t.id));closeModal()}}
 function wireDynamic(){
   document.querySelectorAll('[data-trip]').forEach(el=>{
-    el.onclick=e=>{if(e?.target?.closest?.('.pickup-wait-forecast'))return;state.selected=el.dataset.trip;selectedTab='customer';persist();render()};
+    el.onclick=()=>{state.selected=el.dataset.trip;selectedTab='customer';persist();render()};
     el.onkeydown=e=>{if(e.target===el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();el.onclick()}};
     installHold(el,e=>{state.selected=el.dataset.trip;persist();render();stepMenu(selected())});
   });
@@ -1426,7 +1402,7 @@ function installHold(el,cb){if(el.dataset.holdInstalled==='1')return;el.dataset.
     el.title='Hold for options';
     el.setAttribute('aria-description','Press and hold for options.');
   }
-  let timer,held=false,startX=0,startY=0;el.addEventListener('pointerdown',e=>{if(e.target?.closest?.('.pickup-wait-forecast')||(e.pointerType==='mouse'&&e.button!==0))return;held=false;startX=e.clientX;startY=e.clientY;timer=setTimeout(()=>{held=true;cb()},600)});for(const ev of ['pointerup','pointercancel','pointerleave'])el.addEventListener(ev,()=>clearTimeout(timer));el.addEventListener('pointermove',e=>{if(Math.abs(e.clientX-startX)>12||Math.abs(e.clientY-startY)>12)clearTimeout(timer)});el.addEventListener('click',e=>{if(held){e.preventDefault();e.stopImmediatePropagation();held=false}},true);el.addEventListener('contextmenu',e=>{if(e.target?.closest?.('.pickup-wait-forecast'))return;e.preventDefault();clearTimeout(timer);if(!held){held=true;cb()}})}
+  let timer,held=false,startX=0,startY=0;el.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;held=false;startX=e.clientX;startY=e.clientY;timer=setTimeout(()=>{held=true;cb()},600)});for(const ev of ['pointerup','pointercancel','pointerleave'])el.addEventListener(ev,()=>clearTimeout(timer));el.addEventListener('pointermove',e=>{if(Math.abs(e.clientX-startX)>12||Math.abs(e.clientY-startY)>12)clearTimeout(timer)});el.addEventListener('click',e=>{if(held){e.preventDefault();e.stopImmediatePropagation();held=false}},true);el.addEventListener('contextmenu',e=>{if(e.target?.closest?.('.pickup-wait-forecast'))return;e.preventDefault();clearTimeout(timer);if(!held){held=true;cb()}})}
 function shiftCorrection(){modal('Shift time correction','<p class="small muted">Edit start/end times or reopen the shift. All changes are recorded and undoable.</p><div class="two trip-entry">'+
   quickField('shiftStart','Start (blank means unset)','time',state.shift.start==null?'':minutes24(state.shift.start),{optional:true})+
   quickField('shiftEnd','End (blank means open)','time',state.shift.end==null?'':minutes24(state.shift.end),{optional:true})+'</div>','<button class="btn primary" id="saveShift">Save correction</button><button class="btn" id="closeModal">Cancel</button>');$('closeModal').onclick=closeModal;$('saveShift').onclick=()=>{let a=$('shiftStart').value.trim(),b=$('shiftEnd').value.trim(),s=a===''?null:parse24(a),e=b===''?null:parse24(b);if((a!==''&&s===null)||(b!==''&&e===null)||(e!==null&&(s===null||e<s))){alert('Check HH:MM values. End must follow start.');return}change('Correct shift time',()=>state.shift={start:s,end:e});closeModal()}}
@@ -1465,7 +1441,6 @@ function refreshLiveClock(){
     pickupReminderController?.refreshOpenDraft();
     return;
   }
-  if(document.activeElement?.dataset?.pickupWait!==undefined)return;
   if(currentTime()!==lastRenderedTime||localServiceDate()!==lastRenderedDate)render(true);
   else pickupReminderController?.offerDraft();
 }
