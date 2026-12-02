@@ -20,7 +20,7 @@
     const label=/\b(?:PU|PICK\s*UP)\s*[:;]?\s*(\d{1,2}\s*[:.]\s*\d{2}\s*[AP]\s*\.?M\.?)/i;
     const dropLabel=/\b(?:DO|D0|DROP\s*OFF)\s*[:;]?\s*(\d{1,2}\s*[:.]\s*\d{2}\s*[AP]\s*\.?M\.?)/i;
     function nameLine(line){return /[a-z]/i.test(line)&&!/[\d,:]/.test(line)&&!label.test(line)&&!dropLabel.test(line)&&
-      !/^(?:assigned|search|no trips|routingbox|anthony$|pending$|outbound$|return$|<|back\b|chrome\b)/i.test(line);}
+      !/^(?:assigned|search|no trips|routingbox|anthony$|pending$|outbound$|return$|back\b|chrome\b)/i.test(line.replace(/^[^a-z]+/i,''));}
     for(let i=0;i<lines.length;i++)if(label.test(lines[i])){
       let name=i-1;while(name>=0&&!nameLine(lines[name])&&i-name<5)name--;
       pick.push({index:i,nameIndex:name>=0&&nameLine(lines[name])?name:i,name:name>=0&&nameLine(lines[name])?lines[name]:'',match:lines[i].match(label)});
@@ -91,6 +91,27 @@
     const found=new Set();
     return rows.filter(row=>{const key=[normalized(person(row)),row.scheduled,normalized(row.pickupArea),normalized(row.dropArea)].join('|');if(found.has(key))return false;found.add(key);return true;});
   }
+  function combineScreenshotRows(rows){
+    const combined=[];
+    // RoutingBox's ordinal street names can produce "Sth" for "5th" in OCR.
+    const addressKey=value=>normalized(String(value??'').replace(/\bsth\b/gi,'5th'));
+    for(const row of deduplicate(rows)){
+      const matches=combined.filter(saved=>{
+        if(saved._screenshot===row._screenshot||saved.scheduled!==row.scheduled||
+          !Number.isInteger(row.scheduledDrop)||saved.scheduledDrop!==row.scheduledDrop)return false;
+        const pickup=addressKey(row.pickupArea),drop=addressKey(row.dropArea),savedDrop=addressKey(saved.dropArea);
+        if(!pickup||pickup!==addressKey(saved.pickupArea)||(drop&&savedDrop&&drop!==savedDrop))return false;
+        const name=normalized(person(row)),savedName=normalized(person(saved));
+        return name&&savedName?name===savedName:Boolean(drop&&savedDrop&&drop===savedDrop);
+      });
+      if(matches.length!==1){combined.push({...row});continue;}
+      const saved=matches[0];
+      if(!person(saved)&&person(row)){saved.riderName=row.riderName;saved.who=row.who;}
+      saved.dropArea=saved.dropArea||row.dropArea;
+      if(/\bsth\b/i.test(saved.pickupArea)&&!/\bsth\b/i.test(row.pickupArea))saved.pickupArea=row.pickupArea;
+    }
+    return combined.sort((a,b)=>(a.scheduled??Infinity)-(b.scheduled??Infinity));
+  }
   function newTrip(row,id){const first=row.who||person(row).split(/\s+/)[0];return {id,who:/^[A-Z][A-Z']+$/.test(first)?first.slice(0,1)+first.slice(1).toLowerCase():first,riderName:person(row),scheduled:row.scheduled,scheduledDrop:row.scheduledDrop??null,
     pickupArea:row.pickupArea.trim(),dropArea:row.dropArea.trim(),kind:row.kind==='Return'?'Return':'Outbound',pickupNotice:row.pickupNotice||(row.dialysisReturn===true?'dialysis':'auto'),dialysisReturn:row.dialysisReturn===true,
     status:0,actual:{},outcome:null,notes:'',phone:'',fare:null,drive:null,driveMiles:row.driveMiles??null,driveMilesEstimated:!!row.driveMilesEstimated,reposition:null,repositionMiles:null,combinedApproach:null};}
@@ -135,5 +156,5 @@
     out.manifestUpdatedAt=now;
     return {day:out,changes};
   }
-  return {parse,time,validate,match,deduplicate,possibleDuplicate,isReturn,merge,newTrip,locked};
+  return {parse,time,validate,match,deduplicate,combineScreenshotRows,possibleDuplicate,isReturn,merge,newTrip,locked};
 });

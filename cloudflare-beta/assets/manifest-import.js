@@ -116,7 +116,7 @@
   function readScreenshotText(){
     const pages=sourceText.split(/^--- Next screenshot ---$/m).map(M.parse);
     const rows=pages.flatMap((page,index)=>page.rows.map(row=>({...row,_screenshot:index})));
-    draft=M.deduplicate(rows);
+    draft=M.combineScreenshotRows(rows);
     const warnings=pages.flatMap(page=>page.warnings);
     const removed=rows.length-draft.length;
     if(removed)warnings.unshift(removed+' repeated screenshot '+(removed===1?'row was':'rows were')+' removed.');
@@ -223,7 +223,11 @@
         return {target:$('mrTarget'+i).value,row:{riderName,who:riderName.split(/\s+/)[0],scheduled:fromTime($('mrPickup'+i).value),scheduledDrop:fromTime($('mrDrop'+i).value),
           pickupArea:$('mrFrom'+i).value.trim(),dropArea:$('mrTo'+i).value.trim(),kind:$('mrKind'+i).value,pickupNotice:$('mrNotice'+i).value,dialysisReturn:$('mrNotice'+i).value==='dialysis',driveMiles:saved.driveMiles??null,driveMilesEstimated:!!saved.driveMilesEstimated}};
       });
-      if(entries.some(entry=>!entry.target))throw Error('Review each possible duplicate and choose Include or Skip.');
+      const unresolved=entries.findIndex(entry=>!entry.target);
+      if(unresolved>=0){
+        $('mrTarget'+unresolved).focus();
+        throw Error('Run '+(unresolved+1)+' needs a decision. Choose Include or Skip for each possible duplicate.');
+      }
       if(!entries.some(e=>e.target!=='skip'))throw Error('Include at least one run.');
       const clock=currentTime();
       let result;
@@ -235,14 +239,16 @@
       }
       backup();
       const summary=result.changes.added.length+' added · '+result.changes.updated.length+' updated';
+      selectedTab='dispatch';rosterFilter='All';
       change((mode==='merge'?'Merge manifest changes':'Start manifest '+serviceDate)+' · '+summary,()=>{state=loadRouteScenario(result.day);state.clock=currentTime();state.forecastClock=state.clock;});
-      closeModal();selectedTab='dispatch';rosterFilter='All';render();
+      closeModal();
       routingProvider?.manifestChanged?.();
       toast(summary+' · Undo restores the previous manifest');
     }catch(error){
       const message=$('manifestApplyError');
-      message.textContent=error.message||'Could not save. Your previous day is unchanged.';
-      message.scrollIntoView({block:'nearest'});
+      if(!message){toast('Manifest saved. Traffic or display could not refresh.');return;}
+      message.textContent=error.message||'Could not apply the manifest.';
+      if(!document.activeElement?.id?.startsWith('mrTarget'))message.scrollIntoView?.({block:'nearest'});
     }
   }
   $('uploadNewManifest').onclick=()=>open('new');
