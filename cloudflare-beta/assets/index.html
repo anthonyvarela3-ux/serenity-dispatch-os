@@ -209,6 +209,11 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .day-report-table th,.day-report-table td{text-align:left;padding:.4rem .5rem;border-bottom:1px solid var(--border);vertical-align:top}
 .day-report-table th{white-space:nowrap}
 .day-report-exceptions{padding-inline-start:1.25rem}
+.driving-outlook{border-top:1px solid var(--border);margin-top:.85rem;padding-top:.7rem}
+.driving-outlook h3{margin:0 0 .35rem;font-size:1rem}
+.driving-outlook ul{margin:.35rem 0;padding-inline-start:1.15rem}
+.driving-outlook-links{display:flex;gap:.15rem .9rem;flex-wrap:wrap;margin-top:.4rem}
+.driving-outlook-links a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-size:.875rem;font-weight:700}
 </style></head><body><div class="quickdock" role="group" aria-label="Display theme">
 
 <button class="btn" id="themeToggle" type="button">☾ Night</button>
@@ -223,7 +228,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 
 <main id="overview" class="page"><div class="section-heading"><div><h1>Day overview</h1><p class="small muted">Your daily totals, forecast and progress.</p></div><div class="actions"><button class="btn warn" id="shift">Start Shift</button><button class="btn primary" id="endOfDayReport" type="button">End of Day Report</button><button class="btn" id="exportPayrollHours" type="button">Export Payroll Hours</button></div></div><p id="payrollExportStatus" class="small muted" role="status"></p>
 <div class="metrics"><div class="metric"><div class="m-title">Progress</div><div class="m-value" id="mProgress">0 / 8</div></div><div class="metric"><div class="m-title">Next pickup variance</div><div class="m-value" id="mVariance">—</div></div><div class="metric"><div class="m-title">Remaining trips</div><div class="m-value" id="mRemaining">8</div></div><div class="metric"><div class="m-title">Shift duration</div><div class="m-value" id="mShift">—</div></div><div class="metric"><div class="m-title">Projected home</div><div class="m-value" id="mHome">—</div></div></div><section class="panel"><div class="paneltitle">DAILY TIMING · ESTIMATED</div><div class="checkpoints" id="checkpoints"></div></section>
-<div class="grid overview-grid"><div><div class="panel" id="activePanel"></div><div class="panel" id="revenuePanel"><div class="revenuehead"><div><div class="paneltitle" style="margin-bottom:2px">REVENUE</div><div class="small muted">Driver income · Vehicle revenue</div></div><button type="button" class="btn" id="revenueToggle" aria-expanded="false" aria-controls="revenueBody">Show ▾</button></div><div class="revenue-at-a-glance" id="revenueSummary" aria-label="Revenue summary"></div><div id="revenueBody" hidden></div></div><div class="panel"><div class="paneltitle">COMPLETIONS</div><div id="dayCounts" class="actions"></div></div></div><div><section class="weather-card" aria-label="Bay Shore weather forecast"><div class="weather-head"><strong>Bay Shore weather</strong><button class="btn" id="weatherRefresh" type="button">Refresh</button></div><div id="weatherBody"><span class="small muted">Loading forecast…</span></div><div id="weatherAlerts" class="weather-alerts"></div><div id="weatherUpdated" class="weather-updated"></div></section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
+<div class="grid overview-grid"><div><div class="panel" id="activePanel"></div><div class="panel" id="revenuePanel"><div class="revenuehead"><div><div class="paneltitle" style="margin-bottom:2px">REVENUE</div><div class="small muted">Driver income · Vehicle revenue</div></div><button type="button" class="btn" id="revenueToggle" aria-expanded="false" aria-controls="revenueBody">Show ▾</button></div><div class="revenue-at-a-glance" id="revenueSummary" aria-label="Revenue summary"></div><div id="revenueBody" hidden></div></div><div class="panel"><div class="paneltitle">COMPLETIONS</div><div id="dayCounts" class="actions"></div></div></div><div><section class="weather-card" aria-label="Bay Shore weather forecast"><div class="weather-head"><strong>Bay Shore weather</strong><button class="btn" id="weatherRefresh" type="button">Refresh</button></div><div id="weatherBody"><span class="small muted">Loading forecast…</span></div><div id="weatherAlerts" class="weather-alerts"></div><div id="weatherUpdated" class="weather-updated"></div><section class="driving-outlook" aria-labelledby="drivingOutlookTitle"><h3 id="drivingOutlookTitle">Driving outlook</h3><div id="drivingOutlook"></div><div class="driving-outlook-links"><a href="https://511ny.org/" target="_blank" rel="noopener noreferrer">511NY live traffic &amp; closures</a><a href="https://www.bayshoreschools.org/files/filesystem/2026-2027%20Calendar.pdf" target="_blank" rel="noopener noreferrer">Bay Shore school calendar</a><a href="https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/" target="_blank" rel="noopener noreferrer">Federal holiday calendar</a></div></section></section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
 <main id="dispatch" class="page hidden"><section class="panel dispatch-panel"><div class="section-heading"><div><h1>Dispatch</h1><p class="small muted">Full-day schedule · Tap a rider for Customer · Hold ◇ for corrections</p></div></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><div class="notice" id="pickupConflicts" role="status" hidden></div><div class="rosthead"><span>Trip</span><span>Rider</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Leave-now ETAs</button></div><p id="leaveNowNote" class="small muted"></p><div id="roster"></div></div></section></main>
 <main id="customer" class="page hidden"><div class="grid"><div class="panel"><div id="customerMain"></div><div class="actions" style="margin-top:14px"><button class="btn" id="reportAddress">Report Wrong Address</button><button class="btn" id="pickupGuidanceButton">Pickup Guidance</button></div><p id="addressReportHint" class="small muted" role="status"></p></div><div class="panel"><div class="paneltitle">DRIVER NOTES <span class="muted small">· Fictional test data only</span></div><div class="field"><label>Customer / facility instructions</label><textarea id="notes" placeholder="Door, pickup point, call preference…"></textarea></div><button class="btn primary" id="saveNotes">Save Notes</button><div class="field"><label for="phone">Verified phone</label><input id="phone" type="tel" autocomplete="off" placeholder="Phone number"></div><div class="actions"><button class="btn" id="copyPhone" type="button">Copy Phone Number</button><button class="btn" id="savePhone">Save Verified Number</button></div><p id="copyPhoneFeedback" class="small muted" role="status"></p><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
 <div class="actions" aria-label="Message language"><button class="btn" id="messageEn" aria-pressed="true">English</button><button class="btn" id="messageEs" aria-pressed="false">Español</button></div>
@@ -1098,7 +1103,51 @@ function weatherSummary(periods,now=Date.now()){
   if(remaining.some(p=>Math.max(0,...String(p.windSpeed??'').match(/\d+/g)??[])>=30))warnings.push('Strong winds forecast · Use caution.');
   return {current,blocks,warnings};
 }
+// Approved Bay Shore 2026–27 school calendar and OPM 2026–27 observed holidays.
+const schoolTrafficDates=[
+  ['2026-09-01','Conference day · No students'],['2026-09-07','Labor Day'],['2026-09-21','Yom Kippur'],
+  ['2026-10-12','Columbus Day'],['2026-11-03','Conference day · No students'],
+  ['2026-11-09','Half day · Pre-K–8','2026-11-10'],['2026-11-11','Veterans Day'],
+  ['2026-11-24','15-minute early dismissal'],['2026-11-25','Thanksgiving recess','2026-11-27'],
+  ['2026-12-23','Winter recess','2027-01-01'],['2027-01-18','Martin Luther King Jr. Day'],
+  ['2027-02-15','Midwinter recess','2027-02-19'],['2027-03-26','Easter recess','2027-03-29'],
+  ['2027-04-19','Spring recess','2027-04-23'],['2027-05-27','Possible recess · Confirm with district','2027-05-28'],
+  ['2027-05-31','Memorial Day'],['2027-06-18','Juneteenth'],['2027-06-23','Half day · Pre-K–5','2027-06-25'],
+  ['2027-06-25','High school graduation'],
+];
+const federalTrafficDates=[
+  ['2026-11-26','Thanksgiving Day'],['2026-12-25','Christmas Day'],['2027-01-01','New Year’s Day'],
+  ['2027-01-18','Martin Luther King Jr. Day'],['2027-02-15','Washington’s Birthday'],['2027-05-31','Memorial Day'],
+  ['2027-06-18','Juneteenth observed'],['2027-07-05','Independence Day observed'],['2027-09-06','Labor Day'],
+  ['2027-10-11','Columbus Day'],['2027-11-11','Veterans Day'],['2027-11-25','Thanksgiving Day'],['2027-12-24','Christmas Day observed'],
+];
+function outlookEntries(day){
+  const end=new Date(day+'T12:00:00Z');
+  end.setUTCDate(end.getUTCDate()+6);
+  const through=end.toISOString().slice(0,10);
+  return [['Bay Shore schools',schoolTrafficDates],['Federal holiday',federalTrafficDates]].flatMap(([source,dates])=>
+    dates.filter(([start,,finish=start])=>start<=through&&finish>=day)
+      .map(([start,label,finish=start])=>({source,start,finish,label})))
+    .sort((a,b)=>a.start.localeCompare(b.start));
+}
+function renderDrivingOutlook(){
+  const panel=$('drivingOutlook');
+  if(!panel)return;
+  const today=localServiceDate();
+  const day=previewingServiceDay()&&/^\d{4}-\d{2}-\d{2}$/.test(state.serviceDate)?state.serviceDate:today;
+  const entries=outlookEntries(day);
+  const showDate=date=>new Date(date+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'});
+  const coversSchool=day>='2026-09-01'&&day<='2027-06-25',coversFederal=day>='2026-11-26'&&day<='2027-12-31';
+  panel.innerHTML='<div class="micro muted">Calendar outlook · 7 days from '+esc(showDate(day))+'</div>'+
+    (entries.length?'<ul>'+entries.map(({source,start,finish,label})=>
+      '<li><strong>'+esc(label)+'</strong> · '+esc(source)+' · '+esc(showDate(start))+
+      (finish===start?'':'–'+esc(showDate(finish)))+'</li>').join('')+'</ul>':
+      '<div class="small muted">'+(coversSchool&&coversFederal?'No listed school or federal calendar changes in this window.':
+        'No entries in the saved calendars for this window.')+'</div>')+
+    '<div class="micro muted">School dates apply to Bay Shore only. Use 511NY for current incidents, construction and closures.</div>';
+}
 function renderWeather(){
+  renderDrivingOutlook();
   const body=$('weatherBody'),meta=$('weatherUpdated'),alerts=$('weatherAlerts');
   if(!body)return;
   $('weatherRefresh').disabled=weatherBusy;
