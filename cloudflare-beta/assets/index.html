@@ -243,13 +243,12 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 </div><div class="shell"><header class="top"><div><div class="brand">SERENITY <span class="brand-name">DISPATCH OS</span></div><div class="sub">Cloudflare Demo 003 · Pickup-anchored planning · Public-landmark simulation · NO REAL PATIENT DATA</div></div><div class="header-info"><div class="flex"><span class="pill" id="modeBadge">DEVICE TIME · AUTO</span><strong id="clockTop">—</strong></div></div></header>
 <nav class="mainnav"><a class="btn" id="serenityHome" href="https://serenity-fleet-dispatch.trustworthybiscuit.chatgpt.site/">← Serenity Home</a><button class="btn" data-tab="overview">Overview</button><button class="btn active" data-tab="dispatch">Dispatch</button><button class="btn" data-tab="customer">Customer</button><button class="btn" data-tab="settings">Settings</button><button class="btn" id="openAskDispatch">Ask Dispatch</button><button class="btn" id="findGas" type="button" aria-haspopup="dialog">Find Gas</button><button class="btn" id="textSizeToggle" type="button">Text size 100%</button><div class="eta-toolbar" aria-label="Traffic estimates"><button class="btn primary" id="updateEtas" title="Use available device location and refresh all remaining routes">Update ETAs</button><span id="etaFreshness" role="status">Traffic last updated: —</span></div><aside id="pickupReminder" class="pickup-reminder" style="flex-basis:100%;margin:0" hidden aria-label="Pickup message reminder"><div role="status" aria-live="polite"><strong id="pickupReminderTitle"></strong><div id="pickupReminderDetail" class="small"></div></div><div class="actions"><button class="btn primary" id="pickupReminderReview">Review Draft</button><button class="btn" id="pickupReminderDismiss">Skip</button></div></aside></nav><div id="routingBrief" class="micro muted" role="status" style="margin:8px 0">Saved travel estimates · Google routing not active</div>
 <div class="toolbar" id="workSessionActions">
-  <a class="btn" id="workSignIn" href="https://serenity-fleet-dispatch.trustworthybiscuit.chatgpt.site/work/start">Sign In to Work</a>
-  <span class="pill" id="workSignedIn" hidden>Work session recording</span>
-  <a class="btn" id="workSignOut" hidden href="https://serenity-fleet-dispatch.trustworthybiscuit.chatgpt.site/work/end">Sign Out of Work</a>
+  <button class="btn warn" id="shift" type="button" aria-describedby="workShiftStatus">Start Shift</button>
+  <span class="small muted" id="workShiftStatus" role="status" hidden></span>
 </div>
 <div class="toolbar workspace-actions"><button class="btn" id="refresh">Update Day</button><button class="btn" id="routingRefresh" hidden>Refresh Traffic</button><button class="btn" id="undo">Undo Last</button><button class="btn" id="uploadNewManifest">Upload New Manifest</button><button class="btn" id="changeManifest">Change Existing Manifest</button><button class="btn danger" id="clearManifest" type="button">Clear Manifest</button></div>
 
-<main id="overview" class="page"><div class="section-heading"><div><h1>Day overview</h1><p class="small muted">Your daily totals, forecast and progress.</p></div><div class="actions"><button class="btn warn" id="shift">Start Shift</button><button class="btn primary" id="endOfDayReport" type="button">End of Day Report</button><button class="btn" id="exportPayrollHours" type="button">Export Payroll Hours</button></div></div><p id="payrollExportStatus" class="small muted" role="status"></p>
+<main id="overview" class="page"><div class="section-heading"><div><h1>Day overview</h1><p class="small muted">Your daily totals, forecast and progress.</p></div><div class="actions"><button class="btn primary" id="endOfDayReport" type="button">End of Day Report</button><button class="btn" id="exportPayrollHours" type="button">Export Payroll Hours</button></div></div><p id="payrollExportStatus" class="small muted" role="status"></p>
 <div class="metrics"><div class="metric"><div class="m-title">Progress</div><div class="m-value" id="mProgress">0 / 8</div></div><div class="metric"><div class="m-title">Next pickup variance</div><div class="m-value" id="mVariance">—</div></div><div class="metric"><div class="m-title">Remaining trips</div><div class="m-value" id="mRemaining">8</div></div><div class="metric"><div class="m-title">Shift duration</div><div class="m-value" id="mShift">—</div></div><div class="metric"><div class="m-title">Projected home</div><div class="m-value" id="mHome">—</div></div></div><section class="panel"><div class="paneltitle">DAILY TIMING · ESTIMATED</div><div class="checkpoints" id="checkpoints"></div></section>
 <div class="grid overview-grid"><div><div class="panel" id="activePanel"></div><div class="panel" id="revenuePanel"><div class="revenuehead"><div><div class="paneltitle" style="margin-bottom:2px">REVENUE</div><div class="small muted">Driver income · Vehicle revenue</div></div><button type="button" class="btn" id="revenueToggle" aria-expanded="false" aria-controls="revenueBody">Show ▾</button></div><div class="revenue-at-a-glance" id="revenueSummary" aria-label="Revenue summary"></div><div id="revenueBody" hidden></div></div><div class="panel"><div class="paneltitle">COMPLETIONS</div><div id="dayCounts" class="actions"></div></div></div><div><section class="weather-card" aria-label="Bay Shore weather forecast"><div class="weather-head"><strong>Bay Shore weather</strong><button class="btn" id="weatherRefresh" type="button">Refresh</button></div><div id="weatherBody"><span class="small muted">Loading forecast…</span></div><div id="weatherAlerts" class="weather-alerts"></div><div id="weatherUpdated" class="weather-updated"></div><section class="driving-outlook" aria-labelledby="drivingOutlookTitle">
   <h3 id="drivingOutlookTitle">Driving outlook</h3>
@@ -444,6 +443,51 @@ function tripRevenue(trip){
   return {cents:liveryRate.baseCents+Math.round(liveryRate.mileCents*distance.miles),
     estimated:true,source:distance.source,miles:distance.miles};
 }
+const workPortal='https://serenity-fleet-dispatch.trustworthybiscuit.chatgpt.site';
+const livePayroll=typeof location!=='undefined'&&location.hostname==='autumn-hill-2d59.anthonyvarela3.workers.dev';
+const workClockRunning=livePayroll&&location.pathname==='/api/work-driver';
+const workClockFinished=livePayroll&&location.pathname==='/api/work-ended';
+const workShiftCache=STORE+'_latest_payroll_shift';
+function readPayrollShift(){
+  if(!livePayroll)return null;
+  const value=document.querySelector('meta[name="serenity-payroll-shift"]')?.content;
+  const match=value?.match(/^(\d+),(\d*)$/);
+  if(match){
+    const shift={started:Number(match[1]),ended:match[2]?Number(match[2]):null};
+    if(workClockFinished&&shift.ended!==null){
+      try{localStorage.setItem(workShiftCache,JSON.stringify(shift))}catch{}
+    }
+    return shift;
+  }
+  if(workClockRunning)return null;
+  try{
+    const shift=JSON.parse(localStorage.getItem(workShiftCache)||'null');
+    if(Number.isSafeInteger(shift?.started)&&Number.isSafeInteger(shift.ended)&&shift.ended>=shift.started)return shift;
+  }catch{}
+  return null;
+}
+const payrollShift=readPayrollShift();
+function linkedWorkClock(){return livePayroll&&(workClockRunning||usesDeviceTime())}
+function recordedShift(now){
+  const serviceDate=state.serviceDate||localServiceDate();
+  if(linkedWorkClock()&&payrollShift&&localServiceDate(payrollShift.started)===serviceDate){
+    return {minutes:Math.max(0,Math.floor(((payrollShift.ended??Date.now())-payrollShift.started)/60000)),
+      open:payrollShift.ended===null};
+  }
+  return {minutes:state.shift.start==null?null:Math.max(0,(state.shift.end??now)-state.shift.start),
+    open:state.shift.start!=null&&state.shift.end==null};
+}
+function renderShiftControl(now){
+  const shift=recordedShift(now);
+  $('mShift').textContent=shift.minutes===null?'—':duration(shift.minutes);
+  const linked=linkedWorkClock();
+  $('shift').textContent=linked?(workClockRunning?'End Shift':'Start Shift'):
+    state.shift.start===null?'Start Shift':state.shift.end===null?'End Shift · Hold to Correct':'Reopen Shift · Hold to Correct';
+  const status=$('workShiftStatus');
+  status.hidden=!linked;
+  status.textContent=workClockRunning?'Shift in progress · Recording in Payroll':
+    workClockFinished?'Shift ended · Saved to Payroll':'Start when you’re ready to record hours in Payroll.';
+}
 function revenue(now=currentTime()){
   const completed=state.trips.filter(t=>filterStatus(t)==='Completed');
   const remaining=state.trips.filter(t=>!t.outcome&&t.status<6);
@@ -451,12 +495,12 @@ function revenue(now=currentTime()){
   const paid=completed.filter(t=>tripRevenue(t).cents!=null).length;
   const pendingPriced=remaining.filter(t=>tripRevenue(t).cents!=null).length;
   const vehicle=sum(completed),pending=sum(remaining);
-  const mins=state.shift.start==null?null:Math.max(0,(state.shift.end??now)-state.shift.start);
+  const shift=recordedShift(now),mins=shift.minutes;
   const hours=mins==null?null:mins/60,rate=Number(state.settings.hourlyRate)||0;
   const threshold=Number(state.settings.overtimeAfter)||8,mult=Number(state.settings.overtimeMultiplier)||1.5;
   const driver=hours==null?null:Math.min(hours,threshold)*rate+Math.max(0,hours-threshold)*rate*mult;
   return {done:completed.length,paid,vehicle,pending,pendingPriced,
-    missing:completed.length+remaining.length-paid-pendingPriced,total:sum([...completed,...remaining]),hours,driver};
+    missing:completed.length+remaining.length-paid-pendingPriced,total:sum([...completed,...remaining]),hours,driver,shiftOpen:shift.open};
 }
 function dayReport(trips){
   const rows=trips.map(trip=>{
@@ -487,7 +531,7 @@ function openEndOfDayReport(){
   const totals=revenue();
   const metric=(label,value)=>'<div><span>'+label+'</span><strong>'+value+'</strong></div>';
   const percentage=report.measured?Math.round(report.onTime/report.measured*100)+'%':'—';
-  const shift=totals.hours==null?'No shift recorded':totals.hours.toFixed(2)+' h'+(state.shift.end==null?' · Open':'');
+  const shift=totals.hours==null?'No shift recorded':totals.hours.toFixed(2)+' h'+(totals.shiftOpen?' · Open':'');
   const exceptions=[];
   if(report.late)exceptions.push(report.late+' late pickup'+(report.late===1?'':'s'));
   if(report.open)exceptions.push(report.open+' unfinished run'+(report.open===1?'':'s'));
@@ -1294,7 +1338,7 @@ const deviceMode=usesDeviceTime();
 $('clockMode').textContent=previewingServiceDay()?'Device Time · Preview':deviceMode?'Device Time On':'Use Device Time';
 $('clockMode').setAttribute('aria-pressed',String(deviceMode));
 $('modeBadge').textContent=previewingServiceDay()?'DAY PREVIEW · '+state.serviceDate:deviceMode?'DEVICE TIME · AUTO':'SIMULATION · LOCAL';
-$('clockTop').textContent=fmt(now);renderWeather();$('mProgress').textContent=finished.length+' / '+state.trips.length;$('mRemaining').textContent=unfinished.length;$('mVariance').textContent=next&&proj[next.id].pickup!=null?((proj[next.id].pickup-next.scheduled)>0?'+':'')+(proj[next.id].pickup-next.scheduled)+' min':'—';$('mHome').textContent=fmt(home);$('mShift').textContent=state.shift.start===null?'—':duration(Math.max(0,(state.shift.end??now)-state.shift.start));$('shift').textContent=state.shift.start===null?'Start Shift':state.shift.end===null?'End Shift · Hold to Correct':'Reopen Shift · Hold to Correct';
+$('clockTop').textContent=fmt(now);renderWeather();$('mProgress').textContent=finished.length+' / '+state.trips.length;$('mRemaining').textContent=unfinished.length;$('mVariance').textContent=next&&proj[next.id].pickup!=null?((proj[next.id].pickup-next.scheduled)>0?'+':'')+(proj[next.id].pickup-next.scheduled)+' min':'—';$('mHome').textContent=fmt(home);renderShiftControl(now);
 const gapOrigins=approachOrigins();
 $('leaveNowToggle').setAttribute('aria-pressed',String(showLeaveNow));
 $('leaveNowNote').hidden=!showLeaveNow;
@@ -1607,7 +1651,7 @@ function installHold(el,cb){if(el.dataset.holdInstalled==='1')return;el.dataset.
     el.setAttribute('aria-description','Press and hold for options.');
   }
   let timer,held=false,startX=0,startY=0;el.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;held=false;startX=e.clientX;startY=e.clientY;timer=setTimeout(()=>{held=true;cb()},600)});for(const ev of ['pointerup','pointercancel','pointerleave'])el.addEventListener(ev,()=>clearTimeout(timer));el.addEventListener('pointermove',e=>{if(Math.abs(e.clientX-startX)>12||Math.abs(e.clientY-startY)>12)clearTimeout(timer)});el.addEventListener('click',e=>{if(held){e.preventDefault();e.stopImmediatePropagation();held=false}},true);el.addEventListener('contextmenu',e=>{if(e.target?.closest?.('.pickup-wait-forecast'))return;e.preventDefault();clearTimeout(timer);if(!held){held=true;cb()}})}
-function shiftCorrection(){modal('Shift time correction','<p class="small muted">Edit start/end times or reopen the shift. All changes are recorded and undoable.</p><div class="two trip-entry">'+
+function shiftCorrection(){if(linkedWorkClock()){toast('Edit recorded hours in Administration → Payroll.');return}modal('Shift time correction','<p class="small muted">Edit start/end times or reopen the shift. All changes are recorded and undoable.</p><div class="two trip-entry">'+
   quickField('shiftStart','Start (blank means unset)','time',state.shift.start==null?'':minutes24(state.shift.start),{optional:true})+
   quickField('shiftEnd','End (blank means open)','time',state.shift.end==null?'':minutes24(state.shift.end),{optional:true})+'</div>','<button class="btn primary" id="saveShift">Save correction</button><button class="btn" id="closeModal">Cancel</button>');$('closeModal').onclick=closeModal;$('saveShift').onclick=()=>{let a=$('shiftStart').value.trim(),b=$('shiftEnd').value.trim(),s=a===''?null:parse24(a),e=b===''?null:parse24(b);if((a!==''&&s===null)||(b!==''&&e===null)||(e!==null&&(s===null||e<s))){alert('Check HH:MM values. End must follow start.');return}change('Correct shift time',()=>state.shift={start:s,end:e});closeModal()}}
 function setClock(newM){if(newM===null||newM<0||newM>1439){alert('Enter a valid 24-hour time');return}change('Set simulation clock '+fmt(newM),()=>{state.clockMode='simulation';state.clock=newM;state.forecastClock=newM})}
@@ -1628,9 +1672,11 @@ const deviceClockFormatter=new Intl.DateTimeFormat('en-GB',{
 });
 function deviceTime(){return deviceClockFormatter.format(new Date())}
 function usesDeviceTime(){return state.clockMode!=='simulation'}
-function localServiceDate(){
-  return new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-}
+const serviceDateFormatter=new Intl.DateTimeFormat('en-CA',{
+  timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'
+});
+function localServiceDate(at=Date.now()){return serviceDateFormatter.format(new Date(at))}
+
 function previewingServiceDay(){
   return usesDeviceTime()&&/^\d{4}-\d{2}-\d{2}$/.test(state.serviceDate??'')&&state.serviceDate>localServiceDate();
 }
@@ -1704,6 +1750,10 @@ $('setTime').onclick=()=>requestTime('Set simulation clock','Simulation time',cu
 $('refresh').onclick=updateDay;
 $('undo').onclick=undo;
 $('shift').onclick=()=>{
+  if(linkedWorkClock()){
+    location.assign(workPortal+(workClockRunning?'/work/end':'/work/start'));
+    return;
+  }
   if(state.shift.start===null)change('Start shift',()=>state.shift.start=state.clock);
   else if(state.shift.end!==null)change('Reopen shift',()=>state.shift.end=null);
   else if(confirm('End shift at '+fmt(currentTime())+'? You can undo or correct this later.'))
@@ -1730,11 +1780,7 @@ $('textSizeToggle').onclick=()=>{
   applyTextSize();
 };
 $('weatherRefresh').onclick=()=>updateWeather(true);
-if (typeof location !== 'undefined' && location.pathname === '/api/work-driver') {
-  $('workSignIn').hidden = true;
-  $('workSignedIn').hidden = false;
-  $('workSignOut').hidden = false;
-}
+if(workClockFinished)selectedTab='overview';
 applyDisplayTheme();
 applyTextSize();
 render();
@@ -1802,9 +1848,9 @@ setInterval(refreshLiveClock,15000);
     const wantsHours = /\b(hours worked|hours did|hours i|hours for|hours logged|shift hours|work hours|shift duration|how long.*work|how long.*shift)\b/.test(query) || /^(?:my )?hours$/.test(query);
     if (wantsPay || wantsHours) {
       const shift = revenue();
-      if (shift.hours == null) return 'There’s no recorded shift start for this manifest. Start or correct the shift in Overview to see hours and estimated driver pay.';
+      if (shift.hours == null) return 'There’s no recorded shift start for this manifest. Use Start Shift to begin recording hours.';
       const hours = duration(Math.round(shift.hours * 60));
-      const label = state.shift.end == null ? 'Shift so far' : 'Recorded shift';
+      const label = shift.shiftOpen ? 'Shift so far' : 'Recorded shift';
       return label + ' · ' + hours + (wantsPay ? ' · Estimated driver pay ' + money(shift.driver) : '') + '.';
     }
     const clock = forecastTime();

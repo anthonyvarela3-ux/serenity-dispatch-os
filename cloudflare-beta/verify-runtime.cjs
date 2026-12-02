@@ -6,7 +6,7 @@ if(!globalThis.crypto)globalThis.crypto=require('node:crypto').webcrypto;
  assert.equal(config.name,'autumn-hill-2d59');
  assert.equal(config.main,'./worker.mjs');
  assert.equal(config.assets.binding,'ASSETS');
- assert.deepEqual(config.assets.run_worker_first,['/api/*']);
+ assert.deepEqual(config.assets.run_worker_first,['/', '/api/*']);
  assert.deepEqual(config.migrations,[{tag:'routing-budget-v1',new_sqlite_classes:['RoutingBudget']}]);
  assert.equal(config.durable_objects.bindings[0].name,'ROUTING_BUDGET');
  assert.ok(!config.vars);
