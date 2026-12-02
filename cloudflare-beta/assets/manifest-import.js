@@ -147,7 +147,8 @@
         field('mrDrop'+i,'Scheduled drop-off (optional)',timeValue(row.scheduledDrop),'time')+
         '<div class="field"><label for="mrKind'+i+'">Leg</label><select id="mrKind'+i+'"><option>Outbound</option><option>Return</option></select></div></div>'+
         '<div class="field"><label for="mrNotice'+i+'">Pickup reminder - information only</label><select id="mrNotice'+i+'">'+pickupNoticeOptions()+'</select></div>'+
-        field('mrFrom'+i,'Pickup address',row.pickupArea)+field('mrTo'+i,'Drop-off address',row.dropArea)+'</section>';
+        field('mrFrom'+i,'Pickup address',row.pickupArea)+field('mrTo'+i,'Drop-off address',row.dropArea)+
+        (M.validate(row).includes('drop-off address')?'<p class="notice">Drop-off address needed. Enter it here, or re-upload with a screenshot that shows the full run.</p>':'')+'</section>';
     }).join('');
     modal(mode==='merge'?'Review Manifest Changes':'Review New Manifest',
       '<div class="actions"><button class="btn primary" type="button" id="acceptManifestTop">Accept Runs</button>'+
@@ -231,6 +232,23 @@
         throw Error('Run '+(unresolved+1)+' needs a decision. Choose Include or Skip for each possible duplicate.');
       }
       if(!entries.some(e=>e.target!=='skip'))throw Error('Include at least one run.');
+      for(const [index,entry] of entries.entries()){
+        if(entry.target==='skip')continue;
+        const errors=M.validate(entry.row);
+        if(!errors.length)continue;
+        const message='Run '+(index+1)+' needs a valid '+errors.join(', ')+' before you can save.';
+        $('manifestApplyError').textContent=message;
+        const fieldId={'rider name':'mrName','pickup time':'mrPickup','drop-off time':'mrDrop',
+          'pickup address':'mrFrom','drop-off address':'mrTo','pickup reminder':'mrNotice'}[errors[0]];
+        const field=fieldId?$(fieldId+index):null;
+        if(field){
+          field.setAttribute('aria-invalid','true');
+          field.scrollIntoView?.({block:'center'});
+          field.focus();
+        }else $('manifestApplyError').scrollIntoView?.({block:'nearest'});
+        toast(message);
+        return;
+      }
       const clock=currentTime();
       let result;
       if(mode==='merge')result=M.merge(state,entries,clock);
