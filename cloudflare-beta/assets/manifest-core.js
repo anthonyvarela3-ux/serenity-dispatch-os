@@ -100,14 +100,31 @@
         if(saved._screenshot===row._screenshot||saved.scheduled!==row.scheduled||
           !Number.isInteger(row.scheduledDrop)||saved.scheduledDrop!==row.scheduledDrop)return false;
         const pickup=addressKey(row.pickupArea),drop=addressKey(row.dropArea),savedDrop=addressKey(saved.dropArea);
-        if(!pickup||pickup!==addressKey(saved.pickupArea)||(drop&&savedDrop&&drop!==savedDrop))return false;
+        const savedPickup=addressKey(saved.pickupArea);
+        const samePickup=Boolean(pickup&&pickup===savedPickup);
+        const sameDrop=Boolean(drop&&drop===savedDrop);
         const name=normalized(person(row)),savedName=normalized(person(saved));
-        return name&&savedName?name===savedName:Boolean(drop&&savedDrop&&drop===savedDrop);
+        if(samePickup&&sameDrop){
+          return !name||!savedName||name===savedName||
+            (Math.min(name.length,savedName.length)>=5&&oneCharacterApart(name,savedName));
+        }
+        if(!name||name!==savedName)return false;
+        const near=(x,y)=>Math.min(x.length,y.length)>=10&&oneCharacterApart(x,y);
+        return (samePickup&&(!drop||!savedDrop||near(drop,savedDrop)))||
+          (sameDrop&&(!pickup||!savedPickup||near(pickup,savedPickup)));
       });
       if(matches.length!==1){combined.push({...row});continue;}
       const saved=matches[0];
       if(!person(saved)&&person(row)){saved.riderName=row.riderName;saved.who=row.who;}
-      saved.dropArea=saved.dropArea||row.dropArea;
+      for(const [key,label] of [['pickupArea','pickup address'],['dropArea','drop-off address']]){
+        if(!saved[key])saved[key]=row[key];
+        else if(row[key]&&addressKey(saved[key])!==addressKey(row[key])){
+          (saved._ocrConflicts??={})[label]=row[key];
+        }
+      }
+      if(person(saved)&&person(row)&&normalized(person(saved))!==normalized(person(row))){
+        (saved._ocrConflicts??={})['rider name']=person(row);
+      }
       if(/\bsth\b/i.test(saved.pickupArea)&&!/\bsth\b/i.test(row.pickupArea))saved.pickupArea=row.pickupArea;
     }
     return combined.sort((a,b)=>(a.scheduled??Infinity)-(b.scheduled??Infinity));

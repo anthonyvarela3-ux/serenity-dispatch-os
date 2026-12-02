@@ -140,6 +140,8 @@
       const selected=row._overlap?'':mode==='merge'?(match.id||(match.ambiguous?'':'new')):'new';row._target=row._target??selected;
       return '<section class="manifest-review-row"><div class="section-heading"><h4>Run '+(i+1)+'</h4><span class="small muted">'+esc(row._overlap?'Possible duplicate · compare with the earlier row and choose Include or Skip':match.locked?'Already started or closed · saved run will be kept':match.reason)+'</span></div>'+
         (row._overlap?'<button class="btn" type="button" id="mrDelete'+i+'">Delete Run</button>':'')+
+        Object.entries(row._ocrConflicts??{}).map(([field,alternate])=>
+          '<p class="notice">Check '+esc(field)+'. The other screenshot was read as '+esc(alternate)+'.</p>').join('')+
         '<div class="field"><label for="mrTarget'+i+'">How to apply</label><select id="mrTarget'+i+'">'+options+'<option value="skip">Skip this screenshot row</option></select></div>'+
         '<div class="two">'+field('mrName'+i,'Rider name',row.riderName||row.who||'')+field('mrPickup'+i,'Scheduled pickup',timeValue(row.scheduled),'time')+
         field('mrDrop'+i,'Scheduled drop-off (optional)',timeValue(row.scheduledDrop),'time')+
