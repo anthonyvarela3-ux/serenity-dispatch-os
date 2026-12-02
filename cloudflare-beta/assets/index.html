@@ -210,7 +210,16 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .day-report-table th{white-space:nowrap}
 .day-report-exceptions{padding-inline-start:1.25rem}
 .driving-outlook{border-top:1px solid var(--border);margin-top:.85rem;padding-top:.7rem}
-.driving-outlook h3{margin:0 0 .35rem;font-size:1rem}
+.driving-outlook h3{margin:0 0 .45rem;font-size:1.1rem}
+.driving-outlook-glance{padding:.65rem .75rem;border:1px solid var(--border);border-radius:.6rem;background:var(--surface);color:var(--text)}
+.driving-outlook-glance[data-outlook="change"]{border-color:#946418;border-inline-start:5px solid #946418;background:#ffe391;color:#302000}
+.driving-outlook-glance[data-outlook="upcoming"]{border-color:#946418;border-inline-start:5px solid #946418}
+.driving-outlook-date{font-size:.875rem;font-weight:700}
+.driving-outlook-headline{display:block;margin-top:.13rem;font-size:1.2rem;line-height:1.25;font-weight:850}
+.driving-outlook-next{margin:.4rem 0 0;font-size:.9rem}
+.driving-outlook-details{margin-top:.4rem}
+.driving-outlook-details summary{display:list-item;cursor:pointer;width:fit-content;min-height:44px;padding:.65rem .25rem;font-weight:750;color:var(--accent)}
+.driving-outlook-links a:focus-visible,.driving-outlook-details summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .driving-outlook ul{margin:.35rem 0;padding-inline-start:1.15rem}
 .driving-outlook-links{display:flex;gap:.15rem .9rem;flex-wrap:wrap;margin-top:.4rem}
 .driving-outlook-links a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-size:.875rem;font-weight:700}
@@ -228,7 +237,16 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 
 <main id="overview" class="page"><div class="section-heading"><div><h1>Day overview</h1><p class="small muted">Your daily totals, forecast and progress.</p></div><div class="actions"><button class="btn warn" id="shift">Start Shift</button><button class="btn primary" id="endOfDayReport" type="button">End of Day Report</button><button class="btn" id="exportPayrollHours" type="button">Export Payroll Hours</button></div></div><p id="payrollExportStatus" class="small muted" role="status"></p>
 <div class="metrics"><div class="metric"><div class="m-title">Progress</div><div class="m-value" id="mProgress">0 / 8</div></div><div class="metric"><div class="m-title">Next pickup variance</div><div class="m-value" id="mVariance">—</div></div><div class="metric"><div class="m-title">Remaining trips</div><div class="m-value" id="mRemaining">8</div></div><div class="metric"><div class="m-title">Shift duration</div><div class="m-value" id="mShift">—</div></div><div class="metric"><div class="m-title">Projected home</div><div class="m-value" id="mHome">—</div></div></div><section class="panel"><div class="paneltitle">DAILY TIMING · ESTIMATED</div><div class="checkpoints" id="checkpoints"></div></section>
-<div class="grid overview-grid"><div><div class="panel" id="activePanel"></div><div class="panel" id="revenuePanel"><div class="revenuehead"><div><div class="paneltitle" style="margin-bottom:2px">REVENUE</div><div class="small muted">Driver income · Vehicle revenue</div></div><button type="button" class="btn" id="revenueToggle" aria-expanded="false" aria-controls="revenueBody">Show ▾</button></div><div class="revenue-at-a-glance" id="revenueSummary" aria-label="Revenue summary"></div><div id="revenueBody" hidden></div></div><div class="panel"><div class="paneltitle">COMPLETIONS</div><div id="dayCounts" class="actions"></div></div></div><div><section class="weather-card" aria-label="Bay Shore weather forecast"><div class="weather-head"><strong>Bay Shore weather</strong><button class="btn" id="weatherRefresh" type="button">Refresh</button></div><div id="weatherBody"><span class="small muted">Loading forecast…</span></div><div id="weatherAlerts" class="weather-alerts"></div><div id="weatherUpdated" class="weather-updated"></div><section class="driving-outlook" aria-labelledby="drivingOutlookTitle"><h3 id="drivingOutlookTitle">Driving outlook</h3><div id="drivingOutlook"></div><div class="driving-outlook-links"><a href="https://511ny.org/" target="_blank" rel="noopener noreferrer">511NY live traffic &amp; closures</a><a href="https://www.bayshoreschools.org/files/filesystem/2026-2027%20Calendar.pdf" target="_blank" rel="noopener noreferrer">Bay Shore school calendar</a><a href="https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/" target="_blank" rel="noopener noreferrer">Federal holiday calendar</a></div></section></section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
+<div class="grid overview-grid"><div><div class="panel" id="activePanel"></div><div class="panel" id="revenuePanel"><div class="revenuehead"><div><div class="paneltitle" style="margin-bottom:2px">REVENUE</div><div class="small muted">Driver income · Vehicle revenue</div></div><button type="button" class="btn" id="revenueToggle" aria-expanded="false" aria-controls="revenueBody">Show ▾</button></div><div class="revenue-at-a-glance" id="revenueSummary" aria-label="Revenue summary"></div><div id="revenueBody" hidden></div></div><div class="panel"><div class="paneltitle">COMPLETIONS</div><div id="dayCounts" class="actions"></div></div></div><div><section class="weather-card" aria-label="Bay Shore weather forecast"><div class="weather-head"><strong>Bay Shore weather</strong><button class="btn" id="weatherRefresh" type="button">Refresh</button></div><div id="weatherBody"><span class="small muted">Loading forecast…</span></div><div id="weatherAlerts" class="weather-alerts"></div><div id="weatherUpdated" class="weather-updated"></div><section class="driving-outlook" aria-labelledby="drivingOutlookTitle">
+  <h3 id="drivingOutlookTitle">Driving outlook</h3>
+  <div id="drivingOutlook" class="driving-outlook-glance"></div>
+  <details class="driving-outlook-details">
+    <summary>Show details</summary>
+    <div id="drivingOutlookDetails"></div>
+    <div class="driving-outlook-links"><a href="https://www.bayshoreschools.org/files/filesystem/2026-2027%20Calendar.pdf" target="_blank" rel="noopener noreferrer">Bay Shore school calendar</a><a href="https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/" target="_blank" rel="noopener noreferrer">Federal holiday calendar</a></div>
+  </details>
+  <div class="driving-outlook-links"><a href="https://511ny.org/" target="_blank" rel="noopener noreferrer">511NY live traffic &amp; closures</a></div>
+</section></section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
 <main id="dispatch" class="page hidden"><section class="panel dispatch-panel"><div class="section-heading"><div><h1>Dispatch</h1><p class="small muted">Full-day schedule · Tap a rider for Customer · Hold ◇ for corrections</p></div></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><div class="notice" id="pickupConflicts" role="status" hidden></div><div class="rosthead"><span>Trip</span><span>Rider</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Leave-now ETAs</button></div><p id="leaveNowNote" class="small muted"></p><div id="roster"></div></div></section></main>
 <main id="customer" class="page hidden"><div class="grid"><div class="panel"><div id="customerMain"></div><div class="actions" style="margin-top:14px"><button class="btn" id="reportAddress">Report Wrong Address</button><button class="btn" id="pickupGuidanceButton">Pickup Guidance</button></div><p id="addressReportHint" class="small muted" role="status"></p></div><div class="panel"><div class="paneltitle">DRIVER NOTES <span class="muted small">· Fictional test data only</span></div><div class="field"><label>Customer / facility instructions</label><textarea id="notes" placeholder="Door, pickup point, call preference…"></textarea></div><button class="btn primary" id="saveNotes">Save Notes</button><div class="field"><label for="phone">Verified phone</label><input id="phone" type="tel" autocomplete="off" placeholder="Phone number"></div><div class="actions"><button class="btn" id="copyPhone" type="button">Copy Phone Number</button><button class="btn" id="savePhone">Save Verified Number</button></div><p id="copyPhoneFeedback" class="small muted" role="status"></p><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
 <div class="actions" aria-label="Message language"><button class="btn" id="messageEn" aria-pressed="true">English</button><button class="btn" id="messageEs" aria-pressed="false">Español</button></div>
@@ -1131,20 +1149,32 @@ function outlookEntries(day){
     .sort((a,b)=>a.start.localeCompare(b.start));
 }
 function renderDrivingOutlook(){
-  const panel=$('drivingOutlook');
-  if(!panel)return;
+  const panel=$('drivingOutlook'),details=$('drivingOutlookDetails');
+  if(!panel||!details)return;
   const today=localServiceDate();
   const day=previewingServiceDay()&&/^\d{4}-\d{2}-\d{2}$/.test(state.serviceDate)?state.serviceDate:today;
+  // Keep the open details and link focus stable during clock and weather refreshes.
+  if(panel.dataset.day===day)return;
   const entries=outlookEntries(day);
+  const current=entries.filter(entry=>entry.start<=day);
+  const next=entries.find(entry=>entry.start>day);
   const showDate=date=>new Date(date+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'});
-  const coversSchool=day>='2026-09-01'&&day<='2027-06-25',coversFederal=day>='2026-11-26'&&day<='2027-12-31';
-  panel.innerHTML='<div class="micro muted">Calendar outlook · 7 days from '+esc(showDate(day))+'</div>'+
+  const schoolCovered=day>='2026-09-01'&&day<='2027-06-25';
+  const federalCovered=day>='2026-11-26'&&day<='2027-12-31';
+  const headline=current.length?[...new Set(current.map(entry=>entry.label))].join(' · '):
+    schoolCovered&&federalCovered?'No calendar changes listed':'Calendar coverage is limited';
+  const summaryLabel=day===today?'Today':'Service day';
+  panel.dataset.outlook=current.length?'change':next?'upcoming':'normal';
+  panel.innerHTML='<div class="driving-outlook-date">'+summaryLabel+' · '+esc(showDate(day))+'</div>'+
+    '<strong class="driving-outlook-headline">'+esc(headline)+'</strong>'+
+    (current.length?'<div class="driving-outlook-next">'+esc([...new Set(current.map(entry=>entry.source))].join(' · '))+'</div>':'')+
+    (next?'<p class="driving-outlook-next"><strong>Next · '+esc(showDate(next.start))+'</strong> · '+esc(next.label)+'</p>':'');
+  details.innerHTML='<p class="small muted">7-day outlook from '+esc(showDate(day))+'. School dates apply to Bay Shore only.</p>'+
     (entries.length?'<ul>'+entries.map(({source,start,finish,label})=>
       '<li><strong>'+esc(label)+'</strong> · '+esc(source)+' · '+esc(showDate(start))+
       (finish===start?'':'–'+esc(showDate(finish)))+'</li>').join('')+'</ul>':
-      '<div class="small muted">'+(coversSchool&&coversFederal?'No listed school or federal calendar changes in this window.':
-        'No entries in the saved calendars for this window.')+'</div>')+
-    '<div class="micro muted">School dates apply to Bay Shore only. Use 511NY for current incidents, construction and closures.</div>';
+      '<p class="small muted">No entries in the saved calendars for this window.</p>');
+  panel.dataset.day=day;
 }
 function renderWeather(){
   renderDrivingOutlook();
