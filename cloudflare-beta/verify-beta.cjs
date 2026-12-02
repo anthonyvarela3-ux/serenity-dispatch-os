@@ -82,7 +82,26 @@ run('state=simulationDay();render()');
 check('project()["F-002"].pickup', 552);
 check('project()["F-001"].drop',512);
 check('project()["F-001"].dropRough',true);
-assert.match(ids.roster.innerHTML,/9:12 AM[\s\S]*tag red[^>]*>\+22 min/);
+const pendingRow=ids.roster.innerHTML.split('data-trip="F-002"')[1].split('data-trip=')[0];
+assert.match(pendingRow,/Scheduled pickup <strong>8:50 AM<\/strong><span class="pickup-timing-badge" data-timing="late" data-shade="1">22 min late/);
+assert.match(pendingRow,/9:12 AM/);
+assert.doesNotMatch(pendingRow,/\+22 min/);
+const timingBadgeAt=(offset,conflict=false)=>run('pickupTimingBadge({kind:"Return",scheduled:840},{pickup:'+JSON.stringify(offset===null?null:840+offset)+',earliest:830,conflict:'+conflict+'})');
+for(const [offset,timing,shade,label] of [
+  [-25,'on-time',1,'25 min early'],[-1,'on-time',1,'1 min early'],[0,'on-time',1,'On time'],
+  [1,'grace',1,'1 min late'],[5,'grace',1,'5 min late'],[6,'grace',2,'6 min late'],
+  [10,'grace',2,'10 min late'],[11,'grace',3,'11 min late'],[15,'grace',3,'15 min late'],
+  [16,'late',1,'16 min late'],[25,'late',1,'25 min late'],[26,'late',2,'26 min late'],
+  [40,'late',2,'40 min late'],[41,'late',3,'41 min late'],
+]){
+  const markup=timingBadgeAt(offset);
+  assert.ok(markup.includes('data-timing="'+timing+'" data-shade="'+shade+'">'+label),markup);
+  assert.equal(markup.includes('Within grace'),timing==='grace');
+}
+assert.match(timingBadgeAt(null),/data-timing="unknown"[^>]*>ETA unknown/);
+assert.match(timingBadgeAt(16,true),/data-timing="unknown"[^>]*>Order pending/);
+assert.match(run('pickupTimingBadge({scheduled:null},{pickup:840})'),/ETA unknown/);
+console.log('Dispatch pickup badges follow planned arrival, with exact grace and shading boundaries, neutral conflicts, and matching treatment for return pickups.');
 tap('refresh');
 ids.updateTime.value='08:20';
 tap('applyDay');
