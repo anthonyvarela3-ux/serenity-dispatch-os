@@ -1,6 +1,6 @@
 import { serveWorkSession } from './work-session.mjs';
 
-const VERSION = 'google-routing-beta-v1';
+const VERSION = 'google-routing-beta-v1-shared-shift-clock';
 const COOKIE = '__Host-serenity-routing';
 const SESSION_SECONDS = 18 * 3600, REMEMBERED_SECONDS = 30 * 24 * 3600;
 const sessionCookie = (value, seconds) => COOKIE + '=' + value + '; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=' + seconds;
