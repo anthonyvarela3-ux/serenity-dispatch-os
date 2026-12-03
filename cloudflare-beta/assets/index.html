@@ -256,18 +256,27 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .day-report-table th,.day-report-table td{text-align:left;padding:.4rem .5rem;border-bottom:1px solid var(--border);vertical-align:top}
 .day-report-table th{white-space:nowrap}
 .day-report-exceptions{padding-inline-start:1.25rem}
-.driving-outlook{border-top:1px solid var(--border);margin-top:.85rem;padding-top:.7rem}
+.driving-outlook{margin-top:.85rem}
 .driving-outlook h3{margin:0 0 .45rem;font-size:1.1rem}
 .driving-outlook-glance{padding:.65rem .75rem;border:1px solid var(--border);border-radius:.6rem;background:var(--surface);color:var(--text)}
 .driving-outlook-glance[data-outlook="change"]{border-color:#946418;border-inline-start:5px solid #946418;background:#ffe391;color:#302000}
+.driving-outlook-glance[data-outlook="lighter"]{border-color:#28764f;border-inline-start:5px solid #28764f;background:#d1f1df;color:#163d2a}
 .driving-outlook-glance[data-outlook="upcoming"]{border-color:#946418;border-inline-start:5px solid #946418}
 .driving-outlook-date{font-size:.875rem;font-weight:700}
+.driving-outlook-scope,.driving-outlook-coverage{font-size:.8rem;overflow-wrap:anywhere}
+.driving-outlook-coverage{margin-top:.55rem;padding-top:.38rem;border-top:1px solid currentColor}
 .driving-outlook-headline{display:block;margin-top:.13rem;font-size:1.2rem;line-height:1.25;font-weight:850}
 .driving-outlook-next{margin:.4rem 0 0;font-size:.9rem}
 .driving-outlook-details{margin-top:.4rem}
 .driving-outlook-details summary{display:list-item;cursor:pointer;width:fit-content;min-height:44px;padding:.65rem .25rem;font-weight:750;color:var(--accent)}
 .driving-outlook-links a:focus-visible,.driving-outlook-details summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.driving-outlook ul{margin:.35rem 0;padding-inline-start:1.15rem}
+.driving-outlook ul{list-style:none;margin:.35rem 0;padding:0}
+.driving-outlook-event{padding:.35rem 0;overflow-wrap:anywhere}
+.driving-outlook-event + .driving-outlook-event{border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}
+.driving-outlook-event strong,.driving-outlook-event small,.driving-outlook-event span{display:block}
+.driving-outlook-event small{font-size:.8rem}
+.driving-outlook-event span{font-size:.875rem;margin-top:.15rem}
+.driving-outlook-details p{margin:.45rem 0;font-size:.875rem;overflow-wrap:anywhere}
 .driving-outlook-links{display:flex;gap:.15rem .9rem;flex-wrap:wrap;margin-top:.4rem}
 .driving-outlook-links a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-size:.875rem;font-weight:700}
 
@@ -318,16 +327,15 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   <div id="pickupOutlook"></div>
 </section>
 <div class="metrics"><div class="metric"><div class="m-title">Progress</div><div class="m-value" id="mProgress">0 / 8</div></div><div class="metric"><div class="m-title">Next pickup variance</div><div class="m-value" id="mVariance">—</div></div><div class="metric"><div class="m-title">Remaining trips</div><div class="m-value" id="mRemaining">8</div></div><div class="metric"><div class="m-title">Shift duration</div><div class="m-value" id="mShift">—</div></div><div class="metric"><div class="m-title">Projected home</div><div class="m-value" id="mHome">—</div></div></div><section class="panel"><div class="paneltitle">DAILY TIMING · ESTIMATED</div><div class="checkpoints" id="checkpoints"></div></section>
-<div class="grid overview-grid"><div><div class="panel" id="activePanel"></div><div class="panel" id="revenuePanel"><div class="revenuehead"><div><div class="paneltitle" style="margin-bottom:2px">REVENUE</div><div class="small muted">Driver income · Vehicle revenue</div></div><button type="button" class="btn" id="revenueToggle" aria-expanded="false" aria-controls="revenueBody">Show ▾</button></div><div class="revenue-at-a-glance" id="revenueSummary" aria-label="Revenue summary"></div><div id="revenueBody" hidden></div></div><div class="panel"><div class="paneltitle">COMPLETIONS</div><div id="dayCounts" class="actions"></div></div></div><div><section class="weather-card" aria-label="Bay Shore weather forecast"><div class="weather-head"><strong>Bay Shore weather</strong><button class="btn" id="weatherRefresh" type="button">Refresh</button></div><div id="weatherBody"><span class="small muted">Loading forecast…</span></div><div id="weatherAlerts" class="weather-alerts"></div><div id="weatherUpdated" class="weather-updated"></div><section class="driving-outlook" aria-labelledby="drivingOutlookTitle">
+<div class="grid overview-grid"><div><div class="panel" id="activePanel"></div><div class="panel" id="revenuePanel"><div class="revenuehead"><div><div class="paneltitle" style="margin-bottom:2px">REVENUE</div><div class="small muted">Driver income · Vehicle revenue</div></div><button type="button" class="btn" id="revenueToggle" aria-expanded="false" aria-controls="revenueBody">Show ▾</button></div><div class="revenue-at-a-glance" id="revenueSummary" aria-label="Revenue summary"></div><div id="revenueBody" hidden></div></div><div class="panel"><div class="paneltitle">COMPLETIONS</div><div id="dayCounts" class="actions"></div></div></div><div><section class="weather-card" aria-label="Bay Shore weather forecast"><div class="weather-head"><strong>Bay Shore weather</strong><button class="btn" id="weatherRefresh" type="button">Refresh</button></div><div id="weatherBody"><span class="small muted">Loading forecast…</span></div><div id="weatherAlerts" class="weather-alerts"></div><div id="weatherUpdated" class="weather-updated"></div></section><section class="panel driving-outlook" aria-labelledby="drivingOutlookTitle">
   <h3 id="drivingOutlookTitle">Driving outlook</h3>
   <div id="drivingOutlook" class="driving-outlook-glance"></div>
   <details class="driving-outlook-details">
     <summary>Show details</summary>
     <div id="drivingOutlookDetails"></div>
-    <div class="driving-outlook-links"><a href="https://www.bayshoreschools.org/files/filesystem/2026-2027%20Calendar.pdf" target="_blank" rel="noopener noreferrer">Bay Shore school calendar</a><a href="https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/" target="_blank" rel="noopener noreferrer">Federal holiday calendar</a></div>
   </details>
   <div class="driving-outlook-links"><a href="https://511ny.org/" target="_blank" rel="noopener noreferrer">511NY live traffic &amp; closures</a></div>
-</section></section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
+</section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
 <main id="dispatch" class="page hidden"><section class="panel dispatch-panel"><div class="section-heading"><div><h1>Dispatch</h1><p class="small muted">Full-day schedule · Tap a rider for Customer · Hold ◇ for corrections</p></div></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><div class="notice" id="pickupConflicts" role="status" hidden></div><div class="rosthead"><span>Trip</span><span>Rider</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Leave-now ETAs</button></div><p id="leaveNowNote" class="small muted"></p><div id="roster"></div></div></section></main>
 <main id="customer" class="page hidden"><div class="grid"><div class="panel"><div id="customerMain"></div><div class="actions" style="margin-top:14px"><button class="btn" id="reportAddress">Report Wrong Address</button><button class="btn" id="pickupGuidanceButton">Pickup Guidance</button></div><p id="addressReportHint" class="small muted" role="status"></p></div><div class="panel"><div class="paneltitle">DRIVER NOTES <span class="muted small">· Fictional test data only</span></div><div class="field"><label>Customer / facility instructions</label><textarea id="notes" placeholder="Door, pickup point, call preference…"></textarea></div><button class="btn primary" id="saveNotes">Save Notes</button><div class="field"><label for="phone">Verified phone</label><input id="phone" type="tel" autocomplete="off" placeholder="Phone number"></div><div class="actions"><button class="btn" id="copyPhone" type="button">Copy Phone Number</button><button class="btn" id="savePhone">Save Verified Number</button></div><p id="copyPhoneFeedback" class="small muted" role="status"></p><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
 <div class="actions" aria-label="Message language"><button class="btn" id="messageEn" aria-pressed="true">English</button><button class="btn" id="messageEs" aria-pressed="false">Español</button></div>
@@ -347,6 +355,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 </section><section class="panel" style="margin-bottom:18px" aria-label="Google travel estimates"><div class="paneltitle">GOOGLE TRAVEL ESTIMATES</div><p id="routingStatus" role="status">Checking connection…</p><div class="actions"><button class="btn primary" id="routingConnect">Connect Google Routing</button><button class="btn" id="routingLocation" hidden>Use iPad Location</button><button class="btn" id="routingForget" hidden>Forget This Browser</button></div><p class="micro muted" id="routingUsage"></p><div class="field" style="margin-top:12px"><label for="routingGarage">Garage starting address (optional)</label><input id="routingGarage" autocomplete="off" placeholder="Enter the garage address for morning travel estimates"></div><button class="btn" id="routingSaveGarage">Save Garage Address</button><p class="micro muted">When connected, route addresses and an enabled device location are sent to Google for travel estimates. Passenger names, phone numbers and notes are excluded. Google traffic refreshes on Arrived at Pickup, Arrived at Drop-Off and Finish Run, plus Refresh Traffic or the connection test. Other status changes and clock updates use saved travel times. Scheduled times stay unchanged.</p></section><div class="grid"><div class="panel"><div class="paneltitle">DRIVER SETTINGS</div><div class="two"><div class="field"><label>Driver hourly rate ($, fictional test)</label><input type="number" id="hourlyRate" min="0" max="500" step="0.25"></div><div class="field"><label>Overtime threshold (hours/day, test estimate only)</label><input type="number" id="overtimeAfter" min="1" max="24" step="1"></div><div class="field"><label>Overtime multiplier (test assumption)</label><input type="number" id="overtimeMultiplier" min="1" max="3" step="0.25"></div><div class="field"><label>Home → garage (minutes)</label><input type="number" id="commute" min="0" max="180"></div><div class="field"><label>Garage preparation (minutes)</label><input type="number" id="garagePrep" min="0" max="180"></div><div class="field"><label>Later pickup target (0–15 minutes)</label><input type="number" id="early" min="0" max="15"></div><div class="field"><label>Garage → first pickup (simulated minutes)</label><input type="number" id="firstDrive" min="1" max="180"></div></div><button class="btn primary" id="saveSettings">Save Settings</button><div class="notice micro">Saved values are fallback assumptions. Google travel estimates appear only after connection and successful route checks. Local browser storage remains intended for authorized beta testing.</div></div><div class="panel"><div class="paneltitle">AUDIT LOG <span class="muted small">· Latest first</span></div><div id="allEvents" class="events" style="max-height:430px"></div><button class="btn" id="exportLog">Export Event Log</button></div></div><section class="manifest-tools"><div class="grid"><div class="panel"><div class="paneltitle">MANIFEST TOOLS</div><p class="small muted">Manifest files stay in this browser. The published demo contains fictional examples. Import only information you are authorized to use; no manifest data is sent to the weather service.</p><div class="actions"><button class="btn primary" id="addTrip">＋ Add Test Trip</button><button class="btn" id="exportData">Export JSON Backup</button><button class="btn" id="addressReportLog">Address Reports · 0</button><label class="btn">Restore JSON Backup<input type="file" id="importData" accept="application/json,.json" hidden></label><button class="btn danger" id="reset">Reset Fictional Demo</button></div><div class="notice">Use Upload New Manifest for a new day, or Change Existing Manifest for intraday additions and corrections. Screenshots are read on this device. Review OCR results before applying; missing rows never cancel saved runs.</div><div class="paneltitle">CURRENT ASSIGNMENTS</div><div id="manifestRows"></div></div></div></section><details class="panel" style="padding:10px 14px"><summary style="cursor:pointer;font-weight:800;color:var(--accent)">SIMULATION CLOCK · Tap to expand test controls</summary><div class="toolbar" style="margin-bottom:0"><button class="btn primary" id="nextTime">⏭ Next Event</button><button class="btn" id="plus5">+5 min</button><button class="btn" id="plus15">+15 min</button><button class="btn" id="minus5">−5 min</button><button class="btn" id="setTime">Set Time</button></div><p class="small muted">Changing the simulation clock switches event logging back to simulation time.</p></details></main>
 <div class="foot">TEST BUILD 003 · GOOGLE ROUTING BETA · Weather needs a connection; trip controls work independently · Browser-local save may be cleared by iPad/browser settings · Do not enter real patient details · To open via iPad Chrome, use an interactive browser view rather than Files Quick Look.</div></div>
 <div id="modalRoot" hidden></div><div id="contextMenu" class="context hidden"></div>
+<script src="/driving-outlook-data.js?v=1"></script>
 <script>
 'use strict';
 const STORE='serenity2_cloudflare_demo003_safe_v1';
@@ -1569,60 +1578,141 @@ function weatherSummary(periods,now=Date.now()){
   if(remaining.some(p=>Math.max(0,...String(p.windSpeed??'').match(/\d+/g)??[])>=30))warnings.push('Strong winds forecast · Use caution.');
   return {current,blocks,warnings};
 }
-// Approved Bay Shore 2026–27 school calendar and OPM 2026–27 observed holidays.
-const schoolTrafficDates=[
-  ['2026-09-01','Conference day · No students'],['2026-09-07','Labor Day'],['2026-09-21','Yom Kippur'],
-  ['2026-10-12','Columbus Day'],['2026-11-03','Conference day · No students'],
-  ['2026-11-09','Half day · Pre-K–8','2026-11-10'],['2026-11-11','Veterans Day'],
-  ['2026-11-24','15-minute early dismissal'],['2026-11-25','Thanksgiving recess','2026-11-27'],
-  ['2026-12-23','Winter recess','2027-01-01'],['2027-01-18','Martin Luther King Jr. Day'],
-  ['2027-02-15','Midwinter recess','2027-02-19'],['2027-03-26','Easter recess','2027-03-29'],
-  ['2027-04-19','Spring recess','2027-04-23'],['2027-05-27','Possible recess · Confirm with district','2027-05-28'],
-  ['2027-05-31','Memorial Day'],['2027-06-18','Juneteenth'],['2027-06-23','Half day · Pre-K–5','2027-06-25'],
-  ['2027-06-25','High school graduation'],
-];
-const federalTrafficDates=[
-  ['2026-11-26','Thanksgiving Day'],['2026-12-25','Christmas Day'],['2027-01-01','New Year’s Day'],
-  ['2027-01-18','Martin Luther King Jr. Day'],['2027-02-15','Washington’s Birthday'],['2027-05-31','Memorial Day'],
-  ['2027-06-18','Juneteenth observed'],['2027-07-05','Independence Day observed'],['2027-09-06','Labor Day'],
-  ['2027-10-11','Columbus Day'],['2027-11-11','Veterans Day'],['2027-11-25','Thanksgiving Day'],['2027-12-24','Christmas Day observed'],
-];
-function outlookEntries(day){
+const drivingTownKey = town => town.toLowerCase().replace(/[^a-z0-9]/g,'');
+const drivingTownIndex = new Map(typeof drivingOutlookGeography==='undefined'?[]:
+  Object.entries(drivingOutlookGeography.towns).map(([town,ids])=>[drivingTownKey(town),{town,ids}]));
+const schoolImpact = {
+  holiday:['School holiday','lighter','Fewer school buses and drop-off trips around the usual school rush.'],
+  closed:['School closure','lighter','Fewer school buses and drop-off trips around the usual school rush.'],
+  partial:['School schedule change','lighter','Less student traffic around the affected schools.'],
+  dismissal:['School early dismissal','heavier','Extra pickup traffic near the affected schools around early release.'],
+  gathering:['School event','heavier','Extra arrivals, departures and parking demand near the school.'],
+  tentative:['Possible school closure','variable','Confirm the date with the district before counting on lighter school traffic.'],
+};
+const drivingImpactLabel={lighter:'Lighter traffic possible',heavier:'Heavier traffic possible',variable:'Traffic may vary'};
+const formatOutlookDate=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric'});
+const outlookDate=day=>formatOutlookDate.format(new Date(day+'T12:00:00Z'));
+const drivingSource=(url,label)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>';
+function drivingStops(){
+  const stops=new Map();
+  for(const trip of state.trips){
+    if(trip.outcome&&trip.outcome!=='Completed')continue;
+    for(const side of ['pickup','drop']){
+      const town=cockpitTown(trip,side);
+      const key=drivingTownKey(town);
+      if(key&&!stops.has(key)){
+        const match=drivingTownIndex.get(key);
+        stops.set(key,match??{town,ids:[]});
+      }
+    }
+  }
+  return [...stops.values()];
+}
+function drivingOutlookEvents(day,stops){
   const end=new Date(day+'T12:00:00Z');
   end.setUTCDate(end.getUTCDate()+6);
   const through=end.toISOString().slice(0,10);
-  return [['Bay Shore schools',schoolTrafficDates],['Federal holiday',federalTrafficDates]].flatMap(([source,dates])=>
-    dates.filter(([start,,finish=start])=>start<=through&&finish>=day)
-      .map(([start,label,finish=start])=>({source,start,finish,label})))
-    .sort((a,b)=>a.start.localeCompare(b.start));
+  const inWindow=(start,finish)=>start<=through&&finish>=day;
+  const names=drivingOutlookGeography.districts;
+  const selectedDistricts=new Map();
+  for(const {town,ids} of stops)for(const id of ids){
+    if(!selectedDistricts.has(id))selectedDistricts.set(id,[]);
+    selectedDistricts.get(id).push(town);
+  }
+  const districtName=id=>names[id].replace(/ (?:Union Free |Central )?School District$/,'');
+  const covered=[],missing=[],entries=[];
+  for(const [id,towns] of selectedDistricts){
+    const calendar=drivingSchoolCalendars[id], district=districtName(id);
+    if(!calendar||day<'2026-09-01'||day>'2027-06-25'){
+      missing.push(district);
+      continue;
+    }
+    covered.push({district,source:calendar.source});
+    for(const [start,label,last,effect='holiday',time] of calendar.dates){
+      const finish=last??start;
+      if(!inWindow(start,finish))continue;
+      const [category,baseImpact,baseReason]=schoolImpact[effect];
+      const dayOfWeek=new Date(day+'T12:00:00Z').getUTCDay();
+      const weekendClosure=start<=day&&finish>=day&&(dayOfWeek===0||dayOfWeek===6)&&baseImpact==='lighter';
+      entries.push({category,label,start,finish,time,district,towns,source:calendar.source,
+        impact:weekendClosure?'variable':baseImpact,
+        reason:weekendClosure?'Regular school traffic is already low on weekends.':baseReason});
+    }
+  }
+  for(const [date,label] of drivingFederalCalendar.dates){
+    if(!inWindow(date,date))continue;
+    const travelHoliday=/Thanksgiving|Christmas|New Year|Memorial Day|Independence Day|Labor Day/.test(label);
+    entries.push({category:'Federal holiday',label,start:date,finish:date,source:drivingFederalCalendar.source,
+      impact:travelHoliday?'variable':'lighter',
+      reason:travelHoliday?'The work commute may be lighter. Holiday trips can make major roads busier.':
+        'Federal office closures can reduce usual commuter traffic.'});
+  }
+  const townKeys=new Set(stops.map(stop=>drivingTownKey(stop.town)));
+  for(const event of drivingOtherEvents){
+    if(!inWindow(event.day,event.day)||(event.town&&!townKeys.has(drivingTownKey(event.town))))continue;
+    entries.push({...event,start:event.day,finish:event.day,towns:event.town?[event.town]:[]});
+  }
+  const priority={heavier:0,variable:1,lighter:2};
+  entries.sort((a,b)=>a.start.localeCompare(b.start)||priority[a.impact]-priority[b.impact]);
+  return {entries,covered,missing};
+}
+function drivingEventLine(event,summary=false){
+  const {label,category,towns,district,time,impact,reason,source,start,finish}=event;
+  const areas=towns??[], displayedAreas=summary&&areas.length>2?
+    areas.slice(0,2).join(', ')+' +'+(areas.length-2):areas.join(', ');
+  const scope=[district,displayedAreas].filter(Boolean).join(' · ')||'Regional';
+  const date=outlookDate(start)+(start===finish?'':'–'+outlookDate(finish));
+  return '<li class="driving-outlook-event"><strong>'+esc(label)+'</strong>'+
+    '<small>'+esc([category,scope,summary?'':date,time].filter(Boolean).join(' · '))+'</small>'+
+    '<span>'+esc(reason)+'</span>'+(summary?'':'<small>'+esc(drivingImpactLabel[impact])+' · '+drivingSource(source,'Source')+'</small>')+'</li>';
 }
 function renderDrivingOutlook(){
   const panel=$('drivingOutlook'),details=$('drivingOutlookDetails');
   if(!panel||!details)return;
-  const today=localServiceDate();
-  const day=previewingServiceDay()&&/^\d{4}-\d{2}-\d{2}$/.test(state.serviceDate)?state.serviceDate:today;
-  // Keep the open details and link focus stable during clock and weather refreshes.
-  if(panel.dataset.day===day)return;
-  const entries=outlookEntries(day);
-  const current=entries.filter(entry=>entry.start<=day);
-  const next=entries.find(entry=>entry.start>day);
-  const showDate=date=>new Date(date+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'});
-  const schoolCovered=day>='2026-09-01'&&day<='2027-06-25';
-  const federalCovered=day>='2026-11-26'&&day<='2027-12-31';
-  const headline=current.length?[...new Set(current.map(entry=>entry.label))].join(' · '):
-    schoolCovered&&federalCovered?'No scheduled traffic interruptions':'Calendar coverage is limited';
-  const summaryLabel=day===today?'Today':'Service day';
-  panel.dataset.outlook=current.length?'change':next?'upcoming':'normal';
-  panel.innerHTML='<div class="driving-outlook-date">'+summaryLabel+' · '+esc(showDate(day))+'</div>'+
+  if(typeof drivingOutlookGeography==='undefined'){
+    panel.textContent='Driving outlook data unavailable';
+    return;
+  }
+  const today=localServiceDate(),serviceDay=state.serviceDate;
+  const day=/^\d{4}-\d{2}-\d{2}$/.test(serviceDay??'')&&Number.isFinite(Date.parse(serviceDay))?serviceDay:today;
+  const stops=drivingStops();
+  const scopeKey=JSON.stringify([day,...stops.map(stop=>stop.town)]);
+  // Preserve focus in expanded details through clock and weather refreshes.
+  if(panel.dataset.scope===scopeKey)return;
+  const {entries,covered,missing}=drivingOutlookEvents(day,stops);
+  const unresolved=stops.filter(stop=>!stop.ids.length).map(stop=>stop.town);
+  const byImpact=entry=>({heavier:0,variable:1,lighter:2})[entry.impact];
+  const current=entries.filter(entry=>entry.start<=day).sort((a,b)=>byImpact(a)-byImpact(b));
+  const upcoming=entries.filter(entry=>entry.start>day);
+  const next=upcoming[0];
+  const impacts=new Set(current.map(entry=>entry.impact));
+  const impact=current.length?(impacts.size>1?'variable':current[0].impact):null;
+  const incomplete=!stops.length||missing.length||unresolved.length||day<'2026-09-01'||day>'2027-12-31';
+  const headline=impact?drivingImpactLabel[impact]:
+    !stops.length?'Add a manifest to check stop towns':
+      incomplete?'No changes in checked calendars':'No scheduled traffic interruptions';
+  const scope=stops.length?stops.slice(0,3).map(stop=>stop.town).join(' · ')+(stops.length>3?' +'+(stops.length-3):''):'';
+  const coverage=stops.length?
+    (covered.length?covered.length+' of '+(covered.length+missing.length)+' district calendars checked':'No district calendars verified')+
+    (unresolved.length?' · '+unresolved.length+' '+(unresolved.length===1?'stop town':'stop towns')+' to check':''):'';
+  panel.dataset.outlook=impact==='lighter'?'lighter':impact?'change':next?'upcoming':'normal';
+  panel.innerHTML='<div class="driving-outlook-date">'+(day===today?'Today':'Service day')+' · '+esc(outlookDate(day))+'</div>'+
+    (scope?'<div class="driving-outlook-scope">'+esc(scope)+'</div>':'')+
     '<strong class="driving-outlook-headline">'+esc(headline)+'</strong>'+
-    (current.length?'<div class="driving-outlook-next">'+esc([...new Set(current.map(entry=>entry.source))].join(' · '))+'</div>':'')+
-    (next?'<p class="driving-outlook-next"><strong>Next · '+esc(showDate(next.start))+'</strong> · '+esc(next.label)+'</p>':'');
-  details.innerHTML='<p class="small muted">7-day outlook from '+esc(showDate(day))+'. School dates apply to Bay Shore only.</p>'+
-    (entries.length?'<ul>'+entries.map(({source,start,finish,label})=>
-      '<li><strong>'+esc(label)+'</strong> · '+esc(source)+' · '+esc(showDate(start))+
-      (finish===start?'':'–'+esc(showDate(finish)))+'</li>').join('')+'</ul>':
-      '<p class="small muted">No entries in the saved calendars for this window.</p>');
-  panel.dataset.day=day;
+    (current.length?'<ul class="driving-outlook-events">'+current.slice(0,2).map(event=>drivingEventLine(event,true)).join('')+'</ul>':'')+
+    (current.length>2?'<p class="driving-outlook-next">+'+(current.length-2)+' more in details</p>':'')+
+    (next?'<p class="driving-outlook-next"><strong>Next · '+esc(outlookDate(next.start))+'</strong> · '+
+      esc([next.label,next.district??next.town].filter(Boolean).join(' · '))+'</p>':'')+
+    (coverage?'<div class="driving-outlook-coverage">'+esc(coverage)+'</div>':'');
+  details.innerHTML=(stops.length?'<p><strong>Manifest stops</strong> · '+esc(stops.map(stop=>stop.town).join(', '))+'</p>':'')+
+    '<p>Districts are matched by stop town. A town can span several districts. Check 511NY for live conditions and closures between stops.</p>'+
+    (current.length?'<p><strong>For this day</strong></p><ul class="driving-outlook-events">'+current.map(event=>drivingEventLine(event)).join('')+'</ul>':'')+
+    (upcoming.length?'<p><strong>Next six days near these stops</strong></p><ul class="driving-outlook-events">'+upcoming.map(event=>drivingEventLine(event)).join('')+'</ul>':'')+
+    (missing.length?'<p><strong>Calendars not verified</strong> · '+esc(missing.join(', '))+'</p>':'')+
+    (unresolved.length?'<p><strong>District match unavailable</strong> · '+esc(unresolved.join(', '))+'</p>':'')+
+    (covered.length?'<p><strong>District calendars</strong> · '+covered.map(({district,source})=>drivingSource(source,district)).join(' · ')+'</p>':'')+
+    '<p>'+drivingSource(drivingFederalCalendar.source,'Federal holiday calendar')+'</p>';
+  panel.dataset.scope=scopeKey;
 }
 function renderWeather(){
   renderDrivingOutlook();

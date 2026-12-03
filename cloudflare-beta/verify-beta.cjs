@@ -32,11 +32,44 @@ const context = vm.createContext({
   localStorage:{getItem:k=>saved[k]??null,setItem:(k,v)=>saved[k]=v},
 });
 const run = s=>vm.runInContext(s,context);
+run(fs.readFileSync('assets/driving-outlook-data.js','utf8'));
 run(script.split('</script>')[0]);
 const check=(s,result)=>assert.equal(run(s),result);
 check('usesDeviceTime()',true);
 assert.match(ids.modeBadge.textContent,/DEVICE TIME · AUTO/);
 run("function simulationDay(){return Object.assign(seed(),{clockMode:'simulation'})} state=simulationDay();render()");
+
+const beforeOutlook=run('state');
+run(`state={serviceDate:'2026-12-05',trips:[
+  {pickupTown:'Islip',dropTown:'Hicksville'},
+  {pickupTown:'Bay Shore',dropTown:'Brentwood',outcome:'Canceled in Advance'}
+]};renderDrivingOutlook()`);
+assert.match(ids.drivingOutlook.innerHTML,/Islip · Hicksville[\s\S]*Heavier traffic possible/);
+assert.match(ids.drivingOutlook.innerHTML,/Santa parade[\s\S]*parade at 5 PM[\s\S]*Main Street/);
+assert.doesNotMatch(ids.drivingOutlookDetails.innerHTML,/Bay Shore|Brentwood/);
+run(`state.trips.push({pickupTown:'Wyandanch',dropTown:'Bay Shore'});renderDrivingOutlook()`);
+assert.match(ids.drivingOutlookDetails.innerHTML,/Calendars not verified[\s\S]*Wyandanch/);
+assert.match(ids.drivingOutlookDetails.innerHTML,/Holiday Spectacular/);
+run(`state={serviceDate:'2026-12-21',trips:[{pickupTown:'Central Islip',dropTown:'Brentwood'}]};renderDrivingOutlook()`);
+assert.match(ids.drivingOutlook.innerHTML,/Lighter traffic possible[\s\S]*School holiday[\s\S]*Fewer school buses/);
+assert.match(ids.drivingOutlookDetails.innerHTML,/Central Islip[\s\S]*Dec 21–Jan 1/);
+assert.match(ids.drivingOutlookDetails.innerHTML,/Brentwood[\s\S]*Dec 24–Jan 1/);
+run(`state.serviceDate='2026-12-25';renderDrivingOutlook()`);
+assert.match(ids.drivingOutlook.innerHTML,/Traffic may vary/);
+assert.match(ids.drivingOutlookDetails.innerHTML,/Christmas Day[\s\S]*Federal holiday[\s\S]*major roads busier/);
+run(`state={serviceDate:'2026-12-09',trips:[{pickupTown:'Brentwood',dropTown:'Bay Shore'}]};renderDrivingOutlook()`);
+assert.match(ids.drivingOutlook.innerHTML,/Heavier traffic possible[\s\S]*early dismissal[\s\S]*early release/i);
+run(`state={serviceDate:'2026-12-03',trips:[{pickupTown:'Brentwood',dropTown:'Islip'}]};renderDrivingOutlook()`);
+assert.match(ids.drivingOutlook.innerHTML,/No scheduled traffic interruptions/);
+run(`state.trips=[{pickupTown:'<unverified>',dropTown:'Wyandanch'}];renderDrivingOutlook()`);
+assert.match(ids.drivingOutlook.innerHTML,/No changes in checked calendars[\s\S]*No district calendars verified/);
+assert.match(ids.drivingOutlookDetails.innerHTML,/District match unavailable[\s\S]*&lt;unverified&gt;/);
+assert.doesNotMatch(ids.drivingOutlookDetails.innerHTML,/<unverified>/);
+check("drivingTownIndex.get('bayport').ids.includes('3604110')",true);
+check("drivingTownIndex.get('smithtown').ids.includes('3627060')",true);
+context.originalOutlookState=beforeOutlook;
+run('state=originalOutlookState;render()');
+console.log('Driving Outlook matches stop towns across Nassau and Suffolk, scopes local events, separates school and federal holidays, and refreshes coverage after changes to the manifest.');
 
 const tap=id=>{const e=ids[id]; (e.click??e.onclick)();};
 assert.equal(ids.textSizeValue.textContent,'Text size 120%','Migrate the old 115% size to the new increment');
