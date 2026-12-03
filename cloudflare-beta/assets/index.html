@@ -64,6 +64,7 @@ button[data-hold-installed="1"]::after,.trip[data-hold-installed="1"] .name::aft
   --page:#07101e;--nav:#07101eee;--surface:#101d33;--inset:#0b172a;--input:#081427;
   --text:#eaf2ff;--muted:#a1b5cb;--border:#34536d;--accent:#7be4db;
   --button:#1c3048;--hover:#28445f;--selection:#102c40;--status-pending:#c5cfdd;
+  --active-trip-bg:#193c65;--active-trip-edge:#83b9ff;--active-trip-label:#142f4e;
   --notice:#2a2332;--notice-border:#85586b;--notice-text:#f9c5ba;--dock-height:72px;
   color-scheme:dark;
 }
@@ -71,6 +72,7 @@ button[data-hold-installed="1"]::after,.trip[data-hold-installed="1"] .name::aft
   --page:#eef3f6;--nav:#eef3f6ee;--surface:#ffffff;--inset:#f4f7fa;--input:#ffffff;
   --text:#172a39;--muted:#4b6071;--border:#a0b3c2;--accent:#006d70;
   --button:#e3edf4;--hover:#d1e2ed;--selection:#dff3f1;--status-pending:#526578;
+  --active-trip-bg:#cae5ff;--active-trip-edge:#1e5da5;--active-trip-label:#fff;
   --notice:#fff0e7;--notice-border:#bb7757;--notice-text:#6a351f;
   color-scheme:light;
 }
@@ -78,6 +80,7 @@ button[data-hold-installed="1"]::after,.trip[data-hold-installed="1"] .name::aft
   --page:#ded1bf;--nav:#ded1bfee;--surface:#f1e7d8;--inset:#e8ddcd;--input:#f7efdf;
   --text:#342b24;--muted:#655545;--border:#a59177;--accent:#125c59;
   --button:#ded0bb;--hover:#cfbda1;--selection:#d2e3d8;--status-pending:#635448;
+  --active-trip-bg:#c8e0f5;--active-trip-edge:#215789;--active-trip-label:#fff;
   --notice:#f2d8c5;--notice-border:#ac7757;--notice-text:#63371f;
   color-scheme:light;
 }
@@ -206,6 +209,16 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .pickup-timing-badge[data-timing="late"][data-shade="3"]{background:#741722}
 .ride-timing tbody td{font-size:1.2rem;font-weight:850}
 .ride-timing .timing-detail{font-size:.78rem;line-height:1.25;font-weight:650}
+.trip.active-run{
+  background:var(--active-trip-bg);border-color:var(--active-trip-edge);
+  box-shadow:inset .38rem 0 var(--active-trip-edge);
+}
+.trip.active-run.selected{box-shadow:inset .38rem 0 var(--active-trip-edge),inset 0 0 0 1px var(--active-trip-edge)}
+.trip .active-run-label{
+  display:inline-block;margin-inline-start:.35rem;padding:.18rem .4rem;border-radius:.32rem;
+  background:var(--active-trip-edge);color:var(--active-trip-label);
+  font-size:.75rem;font-weight:850;vertical-align:middle;
+}
 .trip .status-current{border:2px solid var(--accent);font-weight:850}
 .trip .tag.red,.trip .tag.purple{font-size:.9rem;font-weight:850}
 .trip .run-mileage{display:table;max-width:100%;margin-top:.25rem;padding:.3rem .6rem;border:1px solid var(--border);border-radius:.5rem;background:var(--surface);color:var(--text);font-size:.75rem;font-weight:750}
@@ -1576,7 +1589,7 @@ $('leaveNowToggle').setAttribute('aria-pressed',String(showLeaveNow));
 $('leaveNowNote').hidden=!showLeaveNow;
 $('leaveNowNote').textContent=previewingServiceDay()?'Leave-now estimates are available on the service day.':
   'Each row assumes that ride is next. Drop-off includes boarding and drive time.';
-document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===rosterFilter);const count=state.trips.filter(t=>filterStatus(t)===b.dataset.filter).length;b.textContent=b.dataset.filter+(b.dataset.filter==='All'?'':(' · '+count))});$('roster').innerHTML=state.trips.filter(t=>rosterFilter==='All'||filterStatus(t)===rosterFilter).map(t=>{const p=proj[t.id],pending=!t.outcome&&t.status===0,b=badge(t,p),compare=showLeaveNow&&!previewingServiceDay()&&!t.outcome&&t.status<2,variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-t.scheduled>0?'+':'')+(p.pickup-t.scheduled)+' min';return gapBar(availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(t.outcome||t.status===6?'done':'')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div><div class="name">'+esc(t.who)+'</div><div class="info">'+esc(t.kind)+'</div>'+pickupGuidance(t)+(pending?'<div class="ride-office-time ride-scheduled-pickup">Scheduled pickup <strong>'+fmt(t.scheduled)+'</strong>'+pickupTimingBadge(t,p)+'</div>':'')+(!t.outcome&&t.status<6?runMileageBox(t):'')+'</div>'+(pending?pendingTiming(t,p,compare):'<div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div><div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+(compare?leaveNowComparison(p,t):'')+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+(compare?leaveNowComparison(p,t,true):'')+pickupWaitForecast(t,p,now)+'</div>')+'<div>'+(pending?'':'<span class="tag '+b[1]+'">'+esc(variance)+'</span>')+'</div><div>'+dispatchStatus(t)+'</div></div>'}).join('');
+document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===rosterFilter);const count=state.trips.filter(t=>filterStatus(t)===b.dataset.filter).length;b.textContent=b.dataset.filter+(b.dataset.filter==='All'?'':(' · '+count))});$('roster').innerHTML=state.trips.filter(t=>rosterFilter==='All'||filterStatus(t)===rosterFilter).map(t=>{const p=proj[t.id],pending=!t.outcome&&t.status===0,active=filterStatus(t)==='Active',b=badge(t,p),compare=showLeaveNow&&!previewingServiceDay()&&!t.outcome&&t.status<2,variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-t.scheduled>0?'+':'')+(p.pickup-t.scheduled)+' min';return gapBar(availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(active?'active-run':'')+(t.outcome||t.status===6?'done':'')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div><div class="name">'+esc(t.who)+(active?' <span class="active-run-label">Active</span>':'')+'</div><div class="info">'+esc(t.kind)+'</div>'+pickupGuidance(t)+(pending?'<div class="ride-office-time ride-scheduled-pickup">Scheduled pickup <strong>'+fmt(t.scheduled)+'</strong>'+pickupTimingBadge(t,p)+'</div>':'')+(!t.outcome&&t.status<6?runMileageBox(t):'')+'</div>'+(pending?pendingTiming(t,p,compare):'<div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div><div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+(compare?leaveNowComparison(p,t):'')+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+(compare?leaveNowComparison(p,t,true):'')+pickupWaitForecast(t,p,now)+'</div>')+'<div>'+(pending?'':'<span class="tag '+b[1]+'">'+esc(variance)+'</span>')+'</div><div>'+dispatchStatus(t)+'</div></div>'}).join('');
 const sel=selected(),sp=sel&&proj[sel.id],handoff=sel&&state.handoff===sel.id;$('activePanel').innerHTML=sel?'<div class="paneltitle">'+(handoff?'NEXT RUN':'ACTIVE TRIP')+' <span class="muted small">· ◇ Hold for options</span></div><div class="statusline"><div><div style="font-weight:900">'+esc(sel.id)+' · '+esc(sel.who)+'</div><div class="small muted">'+esc(sel.kind)+' · '+rideStatus(sel)+'</div></div><span class="tag '+badge(sel,sp)[1]+'">'+badge(sel,sp)[0]+'</span></div><div class="two cockpit-time-summary"><div class="summary-pickup"><div class="muted micro">PICKUP</div>'+cockpitTownLabel(sel,'pickup')+'<strong>'+fmt(sel.scheduled)+'</strong><div class="micro muted">'+pickupText(sel,sp)+'</div>'+chainedPickupText(sel,sp)+connectionLabel(sp)+'</div><div class="summary-dropoff"><div class="muted micro">SCHEDULED DROP-OFF</div>'+cockpitTownLabel(sel,'drop')+dropoffTimes(sel,sp)+'<div class="micro muted">Drive '+(rideLeg(sel).google?rideLeg(sel).minutes+'m · Google traffic':sel.drive!=null?sel.drive+'m planned':sel.driveMiles!=null?legMinutes(null,sel.driveMiles)+'m rough at 30 mph':defaultRideMinutes+'m assumed')+'</div></div></div><div class="actions" style="margin-top:13px"><button class="btn primary big" id="openActiveTrip">Open Active Trip →</button></div>':'<div class="paneltitle">'+(unfinished.length?'Select a trip after confirming order':'No runs remaining')+'</div>';
 $('openActiveTrip')?.addEventListener('click',()=>{selectedTab='customer';render()});
 const warnings=[];

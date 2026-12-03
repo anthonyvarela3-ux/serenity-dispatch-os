@@ -172,6 +172,10 @@ console.log('Passed script checks for Revenue, Back, handoff, persisted selectio
 run('state=simulationDay();render()');
 const expected=['pending','to-pickup','at-pickup','on-board','to-dropoff','at-dropoff','completed'];
 for(let i=0;i<expected.length;i++){
+  const row=ids.roster.innerHTML.match(/<div class="trip ([^"]*)" data-trip="F-001"/);
+  assert.ok(row);
+  assert.equal(row[1].includes('active-run'),i>0&&i<6);
+  assert.equal(ids.roster.innerHTML.includes('class="active-run-label">Active'),i>0&&i<6);
   assert.match(ids.roster.innerHTML,new RegExp('class="ride-status '+expected[i]+'"'));
   if(i<expected.length-1){
     assert.match(ids.customerMain.innerHTML,new RegExp('class="ride-status '+expected[i]+'"'));
@@ -181,7 +185,12 @@ for(let i=0;i<expected.length;i++){
 assert.match(ids.customerMain.innerHTML,/NEXT RUN · F-002/);
 check('rideStatus({status:2,outcome:"Canceled at Door"}).includes("canceled-door")',true);
 check('rideStatus({status:0,outcome:"Canceled in Advance"}).includes("canceled-advance")',true);
-console.log('Status colors follow all seven stages and both cancellation outcomes.');
+run('state=simulationDay();state.trips[0].status=1;state.selected="F-002";render()');
+assert.match(ids.roster.innerHTML,/<div class="trip active-run" data-trip="F-001"/);
+assert.match(ids.roster.innerHTML,/<div class="trip selected " data-trip="F-002"/);
+run('state.trips[0].outcome="Canceled at Door";render()');
+assert.doesNotMatch(ids.roster.innerHTML,/class="trip [^"]*active-run/);
+console.log('All five active stages highlight the full Dispatch row independently of selection and clear the highlight on completion or cancellation.');
 
 function adjust(id,kind,min,value,...steps){
   const input=ids[id];
