@@ -86,6 +86,42 @@ const pendingRow=ids.roster.innerHTML.split('data-trip="F-002"')[1].split('data-
 assert.match(pendingRow,/Scheduled pickup <strong>8:50 AM<\/strong><span class="pickup-timing-badge" data-timing="late" data-shade="1">22 min late/);
 assert.match(pendingRow,/9:12 AM/);
 assert.doesNotMatch(pendingRow,/\+22 min/);
+assert.match(ids.pickupOutlook.innerHTML,/F-002 · Outbound[\s\S]*Scheduled 8:50 AM · ETA 9:12 AM[\s\S]*>22 min late/);
+run(`{
+  const pickup=(id,who,scheduled,status=0,actual={},outcome=null,kind='Outbound')=>
+    ({id,who,scheduled,status,actual,outcome,kind});
+  const early=pickup('test-early','On-time rider',500);
+  const grace=pickup('test-grace','<Grace & rider>',540,1);
+  const late=pickup('test-late','Late return rider',570,0,{},null,'Return');
+  const arrived=pickup('test-arrived','Arrived rider',590,2,{'Arrived at Pickup':630});
+  const underway=pickup('test-active','On-board rider',600,3);
+  const alreadyLogged=pickup('test-logged','Already picked up',605,0,{'Arrived at Pickup':650});
+  const canceled=pickup('test-canceled','Canceled rider',610,0,{},'Canceled in Advance');
+  const conflict=pickup('test-conflict','Order to confirm',630);
+  const unknown=pickup('test-unknown','Missing route',645);
+  renderPickupOutlook([late,early,grace,arrived,underway,alreadyLogged,canceled,conflict,unknown],{
+    'test-early':{pickup:500,earliest:499},
+    'test-grace':{pickup:555,pickupRough:true,earliest:510},
+    'test-late':{pickup:586,orderPending:true,earliest:510},
+    'test-arrived':{pickup:630},'test-active':{pickup:670},
+    'test-logged':{pickup:650},'test-canceled':{pickup:670},
+    'test-conflict':{pickup:650,conflict:true}
+  });
+}`);
+const delaySummary=ids.pickupOutlook.innerHTML;
+assert.doesNotMatch(delaySummary,/On-time rider|Arrived rider|On-board rider|Already picked up|Canceled rider/);
+assert.match(delaySummary,/&lt;Grace &amp; rider&gt;[\s\S]*data-timing="grace"[^>]*>15 min late/);
+assert.match(delaySummary,/Late return rider[\s\S]*Return[\s\S]*ETA 9:46 AM · Order pending[\s\S]*data-timing="late"[^>]*>16 min late/);
+assert.ok(delaySummary.indexOf('test-grace')<delaySummary.indexOf('test-late'));
+assert.match(delaySummary,/ETA 9:15 AM · Rough ETA/);
+assert.match(delaySummary,/Order to confirm[\s\S]*data-timing="unknown">Order pending/);
+assert.match(delaySummary,/Missing route[\s\S]*data-timing="unknown">ETA unknown/);
+run('renderPickupOutlook([{id:"on-time",scheduled:600,status:0}],{"on-time":{pickup:600}})');
+assert.match(ids.pickupOutlook.innerHTML,/No upcoming pickups are projected late/);
+run('renderPickupOutlook([], {})');
+assert.match(ids.pickupOutlook.innerHTML,/No pickups remaining/);
+console.log('Overview shows late pickups in planned order, distinguishes uncertain forecasts, and excludes pickups already handled.');
+
 const timingBadgeAt=(offset,conflict=false)=>run('pickupTimingBadge({kind:"Return",scheduled:840},{pickup:'+JSON.stringify(offset===null?null:840+offset)+',earliest:830,conflict:'+conflict+'})');
 for(const [offset,timing,shade,label] of [
   [-25,'on-time',1,'25 min early'],[-1,'on-time',1,'1 min early'],[0,'on-time',1,'On time'],

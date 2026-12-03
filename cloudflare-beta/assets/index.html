@@ -200,6 +200,19 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .trip .ride-scheduled-pickup strong{display:block;margin-top:.15rem;color:#fff;font-size:clamp(1.3rem,calc(2vw * var(--text-scale,1)),1.7rem);line-height:1.06;font-weight:950;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pickup-timing-badge{display:block;margin-top:.35rem;padding:.28rem .36rem;border-radius:.35rem;background:#e3eaf0;color:#25394b;font-size:.8rem;font-weight:850;line-height:1.2;overflow-wrap:anywhere}
 .pickup-timing-badge small{display:block;margin-top:.1rem;font-size:.72rem}
+.pickup-outlook h2{margin:0;font-size:1.125rem}
+.pickup-outlook-note{margin:.45rem 0 0;font-size:.875rem;color:var(--muted)}
+.pickup-outlook-list{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));
+  gap:.5rem;margin:.6rem 0 0;padding:0;list-style:none;
+}
+.pickup-outlook-list li{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem .75rem;
+  padding:.55rem .7rem;border:1px solid var(--border);border-radius:.55rem;background:var(--inset);
+}
+.pickup-outlook-rider{min-width:0;overflow-wrap:anywhere}
+.pickup-outlook-rider small{display:block;font-size:.8rem;color:var(--muted);margin-top:.12rem}
+.pickup-outlook-list .pickup-timing-badge{margin:0}
 .pickup-timing-badge[data-timing="on-time"]{background:#caefd7;color:#123f2a}
 .pickup-timing-badge[data-timing="grace"]{background:#ffe69c;color:#322000}
 .pickup-timing-badge[data-timing="grace"][data-shade="2"]{background:#f9ce5e}
@@ -262,6 +275,10 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 <div class="toolbar workspace-actions"><button class="btn" id="refresh">Update Day</button><button class="btn" id="routingRefresh" hidden>Refresh Traffic</button><button class="btn" id="undo">Undo Last</button><button class="btn" id="uploadNewManifest">Upload New Manifest</button><button class="btn" id="changeManifest">Change Existing Manifest</button><button class="btn danger" id="clearManifest" type="button">Clear Manifest</button></div>
 
 <main id="overview" class="page"><div class="section-heading"><div><h1>Day overview</h1><p class="small muted">Your daily totals, forecast and progress.</p></div><div class="actions"><button class="btn primary" id="endOfDayReport" type="button">End of Day Report</button><button class="btn" id="exportPayrollHours" type="button">Export Payroll Hours</button></div></div><p id="payrollExportStatus" class="small muted" role="status"></p>
+<section class="panel pickup-outlook" aria-labelledby="pickupOutlookTitle">
+  <h2 id="pickupOutlookTitle">Upcoming pickup delays</h2>
+  <div id="pickupOutlook"></div>
+</section>
 <div class="metrics"><div class="metric"><div class="m-title">Progress</div><div class="m-value" id="mProgress">0 / 8</div></div><div class="metric"><div class="m-title">Next pickup variance</div><div class="m-value" id="mVariance">—</div></div><div class="metric"><div class="m-title">Remaining trips</div><div class="m-value" id="mRemaining">8</div></div><div class="metric"><div class="m-title">Shift duration</div><div class="m-value" id="mShift">—</div></div><div class="metric"><div class="m-title">Projected home</div><div class="m-value" id="mHome">—</div></div></div><section class="panel"><div class="paneltitle">DAILY TIMING · ESTIMATED</div><div class="checkpoints" id="checkpoints"></div></section>
 <div class="grid overview-grid"><div><div class="panel" id="activePanel"></div><div class="panel" id="revenuePanel"><div class="revenuehead"><div><div class="paneltitle" style="margin-bottom:2px">REVENUE</div><div class="small muted">Driver income · Vehicle revenue</div></div><button type="button" class="btn" id="revenueToggle" aria-expanded="false" aria-controls="revenueBody">Show ▾</button></div><div class="revenue-at-a-glance" id="revenueSummary" aria-label="Revenue summary"></div><div id="revenueBody" hidden></div></div><div class="panel"><div class="paneltitle">COMPLETIONS</div><div id="dayCounts" class="actions"></div></div></div><div><section class="weather-card" aria-label="Bay Shore weather forecast"><div class="weather-head"><strong>Bay Shore weather</strong><button class="btn" id="weatherRefresh" type="button">Refresh</button></div><div id="weatherBody"><span class="small muted">Loading forecast…</span></div><div id="weatherAlerts" class="weather-alerts"></div><div id="weatherUpdated" class="weather-updated"></div><section class="driving-outlook" aria-labelledby="drivingOutlookTitle">
   <h3 id="drivingOutlookTitle">Driving outlook</h3>
@@ -1133,12 +1150,16 @@ function leaveNowComparison(p, trip, dropoff=false){
     (detail?' <span class="leave-now-detail">'+detail+'</span>':'')+'</div>';
 }
 const pickupGraceMinutes=15;
+function plannedPickupOffset(trip,forecast){
+  if(forecast?.conflict||!Number.isFinite(trip.scheduled)||!Number.isFinite(forecast?.pickup))return null;
+  return Math.round(forecast.pickup-trip.scheduled);
+}
 function pickupTimingBadge(trip,forecast){
+  const delay=plannedPickupOffset(trip,forecast);
   let timing='unknown', shade=1, label='ETA unknown';
   if(forecast?.conflict){
     label='Order pending';
-  }else if(Number.isFinite(trip.scheduled)&&Number.isFinite(forecast?.pickup)){
-    const delay=Math.round(forecast.pickup-trip.scheduled);
+  }else if(delay!==null){
     if(delay<=0){
       timing='on-time';
       label=delay===0?'On time':-delay+' min early';
@@ -1150,6 +1171,30 @@ function pickupTimingBadge(trip,forecast){
   }
   const detail=timing==='grace'?'<small>Within grace</small>':'';
   return '<span class="pickup-timing-badge" data-timing="'+timing+'" data-shade="'+shade+'">'+label+detail+'</span>';
+}
+function renderPickupOutlook(trips,forecasts){
+  const upcoming=trips.filter(trip=>!trip.outcome&&trip.status<2&&trip.actual?.['Arrived at Pickup']==null)
+    .sort((a,b)=>(a.scheduled??Infinity)-(b.scheduled??Infinity));
+  const rows=upcoming.flatMap(trip=>{
+    const forecast=forecasts[trip.id];
+    const offset=plannedPickupOffset(trip,forecast);
+    const orderPending=forecast?.orderPending||forecast?.conflict;
+    if(offset!==null&&offset<=0&&!orderPending)return [];
+
+    const isLate=offset>0;
+    const eta=forecast?.pickup;
+    const days=Number.isFinite(eta)?Math.floor(eta/1440):0;
+    const time=fmt(trip.scheduled);
+    const details=Number.isFinite(trip.scheduled)?'Scheduled '+time:'Pickup time missing';
+    const estimate=isLate?' · ETA '+fmt(eta)+(days>0?' (+'+days+'d)':''):'';
+    const context=isLate&&orderPending?' · Order pending':isLate&&forecast.pickupRough?' · Rough ETA':'';
+    const badge=isLate?pickupTimingBadge(trip,forecast):
+      '<span class="pickup-timing-badge" data-timing="unknown">'+(orderPending?'Order pending':'ETA unknown')+'</span>';
+    return '<li><div class="pickup-outlook-rider"><strong>'+esc(trip.who)+'</strong>'+
+      '<small>'+esc(trip.id)+' · '+esc(trip.kind)+'</small><small>'+details+estimate+context+'</small></div>'+badge+'</li>';
+  });
+  $('pickupOutlook').innerHTML=rows.length?'<ul class="pickup-outlook-list" role="list">'+rows.join('')+'</ul>':
+    '<p class="pickup-outlook-note">'+(upcoming.length?'No upcoming pickups are projected late.':'No pickups remaining.')+'</p>';
 }
 function pendingTiming(t,p,compare){
   const detail=p.conflict?'If first':p.orderPending?'Order pending':'';
@@ -1570,6 +1615,7 @@ const now=currentTime(),clock=forecastTime(now);
 lastRenderedTime=now;lastRenderedDate=localServiceDate();
 const focus=refreshOnly?document.activeElement:null;
 const proj=project(clock,now),unfinished=state.trips.filter(t=>!t.outcome&&t.status<6),finished=state.trips.filter(t=>t.outcome||t.status===6),next=unfinished[0];
+renderPickupOutlook(unfinished,proj);
 const dropTrip=lastFinishedRun();
 const finalDrop=unfinished.length===0?dropTrip?.actual.Finished:
   unfinished.some(t=>proj[t.id].drop==null)?null:Math.max(clock,...unfinished.map(t=>proj[t.id].drop));
