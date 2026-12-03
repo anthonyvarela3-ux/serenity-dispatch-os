@@ -656,6 +656,7 @@ check('revenueTown("Wyandanch Library area, Wyandanch, NY")[0]','wyandanch');
 check('revenueTown("Public library area, Suite 2, Wheatley Heights, NY 11798")[0]','wheatley heights');
 check('revenueTown("Town Library St. James NY 11780")[0]','st. james');
 check('revenueTown("Amityville, NY")[0]','amityville');
+check('revenueTown("Public library area, Wheatley Heights, NY11798, USA")[0]','wheatley heights');
 check('revenueTown("Bay Shore Road, Unknownville, NY")',undefined);
 check('revenueTown("", "Wheatley Heights")[0]','wheatley heights');
 run('const wheatleyRun={pickupArea:"Public library area, Wheatley Heights, NY 11798",dropArea:"Public park area, Bay Shore, NY 11706"};');

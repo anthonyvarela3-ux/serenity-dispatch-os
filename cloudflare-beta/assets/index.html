@@ -629,7 +629,8 @@ function revenueTown(area,explicitTown){
   const explicit=townCenterByName.get(townKey(explicitTown));
   if(explicit)return explicit;
   const text=townKey(area).replace(/[\s,]+(?:usa|united states)$/,'')
-    .replace(/[\s,]+\d{5}(?:-\d{4})?$/,'').replace(/[\s,]+(?:ny|new york)$/,'');
+    .replace(/[\s,]+(?:ny|new york)(?:[\s,]*\d{5}(?:-\d{4})?)?$/,'')
+    .replace(/[\s,]+\d{5}(?:-\d{4})?$/,'');
   const name=text.slice(text.lastIndexOf(',')+1).trim();
   const exact=townCenterByName.get(name);
   if(exact||text.includes(','))return exact;
