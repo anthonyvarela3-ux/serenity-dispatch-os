@@ -1063,6 +1063,9 @@ function project(clock=forecastTime(), leaveNowClock=clock){
   const conflicts=unresolvedPickups();
   const origins=approachOrigins();
   const trips=routeOrder();
+  const firstOpen=trips.find(t=>!t.outcome&&t.status<6);
+  const deviceApproach=live&&!previewingServiceDay()&&firstOpen?.status===0&&!conflicts.has(firstOpen.scheduled)?
+    routingProvider?.leaveNow?.(firstOpen):null;
   let cursor=clock, cursorRough=false, previousDeparture=null, previousDepartureRough=false;
   let orderPending=false;
   for(const t of trips){
@@ -1074,7 +1077,7 @@ function project(clock=forecastTime(), leaveNowClock=clock){
       continue;
     }
     const origin=origins.get(t.id);
-    const connection=connectionTo(t,origin);
+    const connection=t===firstOpen&&deviceApproach?{...deviceApproach,fromDevice:true}:connectionTo(t,origin);
     const combined=!connection.sameStop&&t.combinedApproach!=null&&previousDeparture!=null;
     const pickupDeparture=t.actual['En Route to Pickup'];
     const atPickup=live&&t.status===2&&actualPickup!=null;
@@ -1157,7 +1160,9 @@ function addEarliestPickups(projected,trips,origins,clock,riding){
     const origin=afterRun?active.id:lastStop.origin;
     const ready=afterRun?Math.max(clock,release?.ready??clock):Math.max(clock,lastStop.time);
     const useSaved=origins.get(trip.id)===origin;
-    const deviceQuote=!afterRun&&trip.status===0?routingProvider?.leaveNow?.(trip):null;
+    const projection=projected[trip.id];
+    const deviceQuote=projection.connection?.fromDevice?projection.connection:
+      !afterRun&&trip.status===0?routingProvider?.leaveNow?.(trip):null;
     const leg=deviceQuote??connectionTo(trip,origin,useSaved);
     const alreadyThere=!deviceQuote&&(origin===trip.id+':pickup'||leg.sameStop);
     let eta=ready+(alreadyThere?0:leg.minutes);
@@ -1171,7 +1176,6 @@ function addEarliestPickups(projected,trips,origins,clock,riding){
     }else if(!riding&&!alreadyThere&&trip.status===1&&Number.isFinite(departed)&&departed>=lastStop.time){
       eta=Math.max(ready,leg.remaining?leg.asOfMinute+leg.minutes:departed+leg.minutes);
     }
-    const projection=projected[trip.id];
     const rideMinutes=rideLeg(trip).minutes;
     projection.earliestOrigin=afterRun?'':deviceQuote?'iPad location':origin?'Last logged stop':'Garage-based estimate';
     projection.enRoute=trip.status===1;
@@ -1484,7 +1488,7 @@ function modal(title,body,buttons){$('modalRoot').hidden=false;$('modalRoot').in
 function modifyOutcome(t,outcome){if(!t)return;if(outcome==='No Show'&&(t.outcome||t.status!==2)){toast('No Show is available after Arrived at Pickup and before On Board');return;}if(outcome==='Canceled at Door'&&t.status<2){toast('Arrive at pickup first');return}if(!confirm('Mark '+t.id+' '+outcome+'?'))return;routingProvider?.invalidate?.();change(t.id+' '+outcome,()=>{reviseSchedule(()=>{t.outcome=outcome;t.actual[outcome]=state.clock});selectNextRun()})}
 function connectionLabel(p){
   if(!p.connection?.sameStop)return '';
-  return '<div class="info connection-detail">'+(p.connection.roundTrip?'Same-location return':'Same location')+' · 0 min drive</div>';
+  return '<div class="info connection-detail">'+(p.connection.roundTrip?'Same-location return':'Same location')+' · 0 min drive from previous stop</div>';
 }
 function tripWaits(t){
   const boarded=t.actual['On Board'], pickup=t.actual['Arrived at Pickup'];
@@ -1504,14 +1508,15 @@ function availableGap(next,projected,clock,origins=approachOrigins()){
   if(!previous||!before||!after||before.conflict||before.orderPending||after.conflict||after.orderPending)return null;
   const actualRelease=atDoor?previous.actual[previous.outcome]:previous.actual.Finished;
   const release=actualRelease??before.ready??before.drop;
-  const leg=connectionTo(next,origin);
-  if(!Number.isFinite(release)||!Number.isFinite(leg.minutes)||!Number.isFinite(next.scheduled))return null;
+  const leg=after.connection;
+  if(!Number.isFinite(release)||!Number.isFinite(leg?.minutes)||!Number.isFinite(next.scheduled))return null;
   const buffer=pickupLeadMinutes(next);
   const start=Math.max(clock,release),leaveBy=next.scheduled-buffer-leg.minutes;
   const minutes=Math.floor(leaveBy-start);
   if(minutes<=45)return null;
   return {previous:previous.id,next:next.id,minutes,start,leaveBy,drive:leg.minutes,buffer,
     projected:actualRelease==null,confirmedLabel:atDoor?'From '+previous.outcome.toLowerCase()+' time':'From Finish Run',rough:leg.rough||!!before.dropRough,
+    travelSource:leg.fromDevice?'From iPad location':actualRelease!=null?(leg.sameStop?'If still at last stop':'From last logged stop'):'',
     handoff:!atDoor&&previous.status===5&&actualRelease==null};
 }
 function gapBar(gap){
@@ -1521,22 +1526,23 @@ function gapBar(gap){
   return '<div class="gap-row" role="note" aria-label="Available time before '+esc(gap.next)+'">'+
     '<strong class="gap-main">Available time: '+gap.minutes+' min</strong>'+
     '<span>Drive to next pickup: '+gap.drive+' min</span><strong class="gap-leave-by">Leave by '+fmt(gap.leaveBy)+'</strong>'+
-    '<span class="gap-basis">After '+esc(gap.previous)+' · '+basis+' · '+gap.buffer+' min early-arrival buffer</span></div>';
+    '<span class="gap-basis">After '+esc(gap.previous)+' · '+[basis,gap.travelSource,gap.buffer+' min early-arrival buffer'].filter(Boolean).join(' · ')+'</span></div>';
 }
-function renderBetweenRuns(next,dropTrip,clock){
+function renderBetweenRuns(next,dropTrip,clock,projected){
   const panel=$('betweenRuns');
   const direct=next&&dropTrip&&approachOrigins().get(next.id)===dropTrip.id;
-  panel.hidden=!direct||next.status>=3;
+  const leg=direct?projected[next.id]?.connection:null;
+  panel.hidden=!leg||next.status>=3;
   if(panel.hidden)return;
   const finished=dropTrip.actual.Finished;
-  const leg=connectionTo(next,dropTrip.id);
   const conflict=unresolvedPickups().has(next.scheduled);
   const minutes=next.scheduled-clock-leg.minutes;
   const detail=conflict?'Pickup order pending':minutes<0?(-minutes)+' min short before scheduled pickup':
     minutes+(leg.sameStop?' min until scheduled pickup':' min available before the drive');
   panel.innerHTML='<div class="paneltitle">BETWEEN RUNS</div><strong>'+esc(detail)+'</strong>'+
     '<div class="small muted">Finished '+fmt(finished)+' · Next pickup '+fmt(next.scheduled)+
-    (conflict?'':' · '+leg.minutes+' min drive'+(leg.rough?' (rough)':''))+'</div>';
+    (conflict?'':' · '+leg.minutes+' min drive'+(leg.rough?' (rough)':'')+
+      (leg.fromDevice?' · iPad location':leg.sameStop?' · If still at last stop':' · From last logged stop'))+'</div>';
 }
 const WEATHER_STORE=STORE+'_weather_v1';
 const WEATHER_REFRESH_MS=30*60*1000;
@@ -1780,7 +1786,7 @@ const returnTrip=unfinished.length?routeOrder().filter(t=>!t.outcome&&t.status<6
 const returnDrive=state.settings.planningModel==='town-estimate-v1'?
   townPlanningLeg(returnTrip?.dropArea,state.settings.garageTown??'Bay Shore')?.minutes??state.settings.firstDrive:state.settings.firstDrive;
 const home=finalDrop==null?null:finalDrop+returnDrive+state.settings.garagePrep+state.settings.commute;
-renderBetweenRuns(unfinished.find(t=>t.id!==dropTrip?.id),dropTrip,clock);
+renderBetweenRuns(unfinished[0],dropTrip,clock,proj);
 
 const deviceMode=usesDeviceTime();
 $('clockMode').textContent=previewingServiceDay()?'Device Time · Preview':deviceMode?'Device Time On':'Use Device Time';
@@ -2244,7 +2250,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=leave-now-location-1"></script><script src="/manifest-core.js?v=overlap-2"></script><script src="/manifest-import.js?v=field-review-1"></script><script src="/pickup-reminder.js?v=late-pickup-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
+</script><script src="/routing.js?v=leave-now-location-2"></script><script src="/manifest-core.js?v=overlap-2"></script><script src="/manifest-import.js?v=field-review-1"></script><script src="/pickup-reminder.js?v=late-pickup-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
 <div class="gas-dialog-header">
 <h2 id="gasTitle">Find Gas</h2>
 <p class="small muted">Closest stations within 10 miles · straight-line distance</p>

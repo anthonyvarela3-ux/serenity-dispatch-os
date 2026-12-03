@@ -171,12 +171,12 @@
     const after=order.slice(order.indexOf(event)+1);
     const focus=!event.outcome&&event.status<5?event:after.find(t=>!t.outcome&&t.status<5);
     if(!focus)return new Set();
-    const selected=new Set(),p=project()[focus.id],origin=approachOrigins().get(focus.id);
-    if(focus.status<2&&!p.connection?.sameStop&&originFor(focus,origin).from)selected.add('connection:'+focus.id);
+    const selected=new Set(),origins=approachOrigins(),origin=origins.get(focus.id);
+    if(focus.status<2&&!connectionTo(focus,origin).sameStop&&originFor(focus,origin).from)selected.add('connection:'+focus.id);
     selected.add('ride:'+focus.id);
     if(selected.size<2){
       const next=trips[trips.indexOf(focus)+1];
-      if(next&&next.status<2&&!project()[next.id].connection?.sameStop&&originFor(next,approachOrigins().get(next.id)).from)selected.add('connection:'+next.id);
+      if(next&&next.status<2&&!connectionTo(next,origins.get(next.id)).sameStop&&originFor(next,origins.get(next.id)).from)selected.add('connection:'+next.id);
     }
     return selected;
   }
@@ -206,8 +206,9 @@
         if(version!==manifestVersion)return;
         if(t.outcome||t.status===6)continue;
         let p=project()[t.id],origin=origins.get(t.id),approach=originFor(t,origin);
-        if((!selected||selected.has('connection:'+t.id))&&t.status<2&&!p.connection?.sameStop&&approach.from){
-          const departure=t.status===1?currentTime():Math.max(currentTime(),(p.pickup??t.scheduled)-p.connection.minutes);
+        const leg=p.connection?.fromDevice?connectionTo(t,origin):p.connection;
+        if((!selected||selected.has('connection:'+t.id))&&t.status<2&&!leg?.sameStop&&approach.from){
+          const departure=t.status===1?currentTime():Math.max(currentTime(),(p.pickup??t.scheduled)-leg.minutes);
           await requestQuote('connection:'+t.id,approach.from,t.pickupArea,departure,approach.remaining,eventId?'status':true);
         }
         if(version!==manifestVersion)return;
