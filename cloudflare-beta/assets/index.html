@@ -1610,7 +1610,7 @@ function renderDrivingOutlook(){
   const schoolCovered=day>='2026-09-01'&&day<='2027-06-25';
   const federalCovered=day>='2026-11-26'&&day<='2027-12-31';
   const headline=current.length?[...new Set(current.map(entry=>entry.label))].join(' · '):
-    schoolCovered&&federalCovered?'No calendar changes listed':'Calendar coverage is limited';
+    schoolCovered&&federalCovered?'No scheduled traffic interruptions':'Calendar coverage is limited';
   const summaryLabel=day===today?'Today':'Service day';
   panel.dataset.outlook=current.length?'change':next?'upcoming':'normal';
   panel.innerHTML='<div class="driving-outlook-date">'+summaryLabel+' · '+esc(showDate(day))+'</div>'+
