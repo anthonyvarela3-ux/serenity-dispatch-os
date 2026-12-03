@@ -55,6 +55,18 @@ test('activity is isolated by signed owner and session, with idempotent writes a
   assert.equal((await post('/api/work-activity',{session,events:[finishEvent]},{Origin:origin,Cookie:finishCookie})).status,200);
   const invalid = {id:crypto.randomUUID(),at:now+60000,status:'available'};
   assert.equal((await post('/api/work-activity',{session,events:[invalid]},{Origin:origin,Cookie:finishCookie})).status,400);
+  const recover = '/api/work-activity/recover';
+  const recoveryCookie = '__Host-serenity-activity-recovery='+await signed('activity-recover',owner,[[session,shift.started,ended.ended]]);
+  const history = {segments:[{start:now-90000,end:now-40000,status:'at-pickup',rider:'must not be stored'}]};
+  assert.equal((await post(recover,history,{Origin:origin,Cookie:cookie})).status,401);
+  assert.equal((await post(recover,history,{Origin:origin,Cookie:recoveryCookie})).status,200);
+  assert.equal((await post(recover,history,{Origin:origin,Cookie:recoveryCookie})).status,200);
+  const withHistory = async (forOwner=owner) => post('/api/work-activity/read',{sessions:[session],includeRecovered:true},{
+    Authorization:'Bearer '+await signed('activity-read',forOwner,null),
+  });
+  assert.deepEqual((await (await withHistory()).json()).recovered,
+    {[session]:[{start:shift.started,end:now-40000,status:'at-pickup'}]});
+  assert.deepEqual(await (await withHistory('b'.repeat(64))).json(),{events:{},recovered:{}});
   assert.equal(JSON.stringify([...stored.get('work-activity:'+owner).values()]).includes('rider'),false);
 });
 
@@ -69,6 +81,7 @@ test('the driver records live statuses through the shift and queues them without
     localStorage:{getItem:k=>records.get(k),setItem:(k,v)=>records.set(k,v)},
     crypto,Date,clearTimeout,setTimeout,workActivityController:null,
     state:{trips:[]},useRealTime:true,
+    localServiceDate:()=> '2026-12-03',
     usesDeviceTime:()=>context.useRealTime,previewingServiceDay:()=>false,
     currentRide:()=>context.state.trips.find(t=>t.status>=3&&t.status<6&&!t.outcome),
     payrollShift:{started:Date.now()-60000},
@@ -98,4 +111,38 @@ test('the driver records live statuses through the shift and queues them without
     ['available','break','assigned-work','to-pickup','at-pickup','on-board','to-drop-off','at-drop-off','available','unrecorded']);
   assert.ok(calls.every(call=>call.session===session && call.events.every(event=>Object.keys(event).sort().join(',')==='at,id,status')));
   assert.equal(JSON.stringify(calls).includes('private'),false);
+});
+
+test('the browser recovers only saved, bounded stages from the current manifest and its backup', async () => {
+  const calls = [], now = Date.parse('2026-12-03T15:00:00-05:00');
+  const localDate = new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+  const trip = (actual,outcome) => ({who:'private',pickupArea:'private',actual,outcome});
+  const state = {serviceDate:'2026-12-03',trips:[
+    trip({'En Route to Pickup':480,'Arrived at Pickup':495,'On Board':505,'En Route to Drop-Off':510,'Arrived at Drop-Off':535,Finished:540}),
+    trip({'En Route to Pickup':630,'Arrived at Pickup':640,'No Show':650}, 'No Show'),
+    trip({'On Board':710,'Arrived at Drop-Off':730}), // A skipped stage cannot establish either duration.
+  ]};
+  const backup = {serviceDate:'2026-12-02',trips:[trip({'Arrived at Pickup':550,'On Board':570})]};
+  const message = {};
+  const context = vm.createContext({
+    document:{querySelector:()=>({content:'ready'})},$:()=>message,state,STORE:'test',
+    localStorage:{getItem:()=>JSON.stringify({data:backup})},localServiceDate:(at=now)=>localDate.format(at),
+    toM:time=>time.split(':').map(Number).reduce((hours,minutes)=>hours*60+minutes),
+    Date:class extends Date { static now() { return now; } },
+    fetch:async (route,options)=>{
+      assert.equal(route,'/api/work-activity/recover');
+      calls.push(JSON.parse(options.body));
+      return Response.json({restored:8});
+    },
+  });
+  vm.runInContext(fs.readFileSync('assets/work-activity-recovery.js','utf8'),context);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(calls[0].segments.map(({start,end,status})=>[localDate.format(start),status,(end-start)/60000]),[
+    ['2026-12-02','at-pickup',20],['2026-12-03','to-pickup',15],['2026-12-03','at-pickup',10],
+    ['2026-12-03','on-board',5],['2026-12-03','to-drop-off',25],['2026-12-03','at-drop-off',5],
+    ['2026-12-03','to-pickup',10],['2026-12-03','at-pickup',10],
+  ]);
+  assert.ok(calls[0].segments.every(segment=>Object.keys(segment).sort().join(',')==='end,start,status'));
+  assert.equal(JSON.stringify(calls).includes('private'),false);
+  assert.match(message.textContent,/available in Payroll/);
 });

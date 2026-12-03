@@ -327,6 +327,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
     </select>
   </label>
   <span class="small muted" id="workActivitySync" role="status" hidden></span>
+  <span class="small muted" id="workActivityRecovery" role="status" hidden></span>
 </div>
 <div class="toolbar workspace-actions"><button class="btn" id="refresh">Update Day</button><button class="btn" id="routingRefresh" hidden>Refresh Traffic</button><button class="btn" id="undo">Undo Last</button><button class="btn" id="uploadNewManifest">Upload New Manifest</button><button class="btn" id="changeManifest">Change Existing Manifest</button><button class="btn danger" id="clearManifest" type="button">Clear Manifest</button></div>
 
@@ -2285,7 +2286,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=leave-now-location-2"></script><script src="/manifest-core.js?v=overlap-2"></script><script src="/manifest-import.js?v=field-review-1"></script><script src="/pickup-reminder.js?v=late-pickup-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
+</script><script src="/routing.js?v=leave-now-location-2"></script><script src="/manifest-core.js?v=overlap-2"></script><script src="/manifest-import.js?v=field-review-1"></script><script src="/pickup-reminder.js?v=late-pickup-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=2"></script><script src="/work-activity-recovery.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
 <div class="gas-dialog-header">
 <h2 id="gasTitle">Find Gas</h2>
 <p class="small muted">Closest stations within 10 miles · straight-line distance</p>

@@ -50,7 +50,7 @@ export class RoutingBudget {
   constructor(ctx) { this.ctx = ctx; }
   async fetch(request) {
     const path = new URL(request.url).pathname;
-    if (path === '/activity/read' || path === '/activity/write') return storeWorkActivity(request, this.ctx.storage);
+    if (path === '/activity/read' || path === '/activity/write' || path === '/activity/recover') return storeWorkActivity(request, this.ctx.storage);
     const fuel = path === '/consume-fuel';
     const consume = fuel || path === '/consume';
     const now = Date.now();
@@ -200,9 +200,9 @@ async function nearbyFuel(request, env) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
-    if (path === '/api/work-activity' || path === '/api/work-activity/read')
+    if (path === '/api/work-activity' || path === '/api/work-activity/read' || path === '/api/work-activity/recover')
       return serveWorkActivity(request, env, path);
-    if (['/', '/api/work-driver', '/api/work-login', '/api/work-logout', '/api/work-ended'].includes(path))
+    if (['/', '/api/work-driver', '/api/work-login', '/api/work-logout', '/api/work-ended', '/api/work-recover'].includes(path))
       return serveWorkSession(request, env, path);
     if (path === '/api/health') {
       if (!['GET', 'HEAD'].includes(request.method)) return json({ error: 'METHOD_NOT_ALLOWED' }, 405, { Allow: 'GET, HEAD' });

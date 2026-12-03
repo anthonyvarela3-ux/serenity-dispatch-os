@@ -63,7 +63,8 @@
   function capture() {
     if (!workClockRunning) return;
     const realTime = usesDeviceTime() && !previewingServiceDay();
-    const trip = realTime && (currentRide() ?? state.trips.find(t => !t.outcome && t.status > 0 && t.status < 3));
+    const currentManifest = !state.serviceDate || state.serviceDate === localServiceDate();
+    const trip = realTime && currentManifest && (currentRide() ?? state.trips.find(t => !t.outcome && t.status > 0 && t.status < 3));
     if (trip) mode = 'available';
     picker.value = mode;
     control.hidden = !realTime || Boolean(trip);
