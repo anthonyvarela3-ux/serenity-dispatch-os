@@ -12,7 +12,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  for(const m of html.split('<script>')[0].matchAll(/id="([^"]+)"/g))ids[m[1]]=new Element(m[1]);ids.modalRoot.hidden=true;
  const context=vm.createContext({console,confirm:()=>true,setTimeout(){},clearTimeout(){},setInterval(){},
    document:{visibilityState:'visible',documentElement:new Element(),getElementById:id=>ids[id]??null,querySelector:()=>null,querySelectorAll:()=>[],addEventListener:(type,fn)=>(documentEvents[type]??=[]).push(fn),createElement:()=>new Element(),body:{appendChild(){}}},
-   localStorage:{getItem:k=>saved[k]??null,setItem:(k,v)=>saved[k]=v},
+   localStorage:{getItem:k=>saved[k]??null,setItem:(k,v)=>saved[k]=v,removeItem:k=>delete saved[k]},
    navigator:{userAgent:'Mozilla/5.0 (Linux; Android 16; Pixel 9 Pro XL) Chrome/142 Mobile',clipboard:{writeText:async text=>copied.push(text)}},
    window:{open:(...args)=>opened.push(args),addEventListener:(type,fn)=>(windowEvents[type]??=[]).push(fn)},
  });
@@ -105,5 +105,75 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.equal(prevented,true,'An arrival recorded while the draft is open prevents the handoff');
  assert.match(ids.pickupReminderEta.textContent,/no longer due/);
  assert.equal(run("state.trips[0].actual['En Route to Pickup']"),540);
+ run(`closeModal();navigator.userAgent='iPad';navigator.clipboard.writeText=async()=>{};
+   state=seed();state.trips=state.trips.slice(0,3);state.clockMode='device';
+   state.serviceDate=localServiceDate();deviceTime=()=> '09:10';
+   const [current,next,following]=state.trips;
+   Object.assign(current,{who:'Current rider',status:4,scheduled:530,drive:25,outcome:null,
+     actual:{'On Board':539,'En Route to Drop-Off':540}});
+   Object.assign(next,{who:'Next rider',riderName:'Next Test Rider',status:0,scheduled:550,reposition:5,
+     actual:{},outcome:null,combinedApproach:null,phone:'+15555550131',messageLanguage:'en'});
+   Object.assign(following,{who:'Later rider',status:0,scheduled:620,actual:{},outcome:null});
+   state.selected=current.id;
+   pickupReminderController.tick();`);
+ const tripStateBeforeWarning=run('JSON.stringify(state)');
+ const originalMessages=opened.length;
+ assert.equal(ids.latePickupReminder.hidden,false);
+ assert.equal(ids.pickupReminder.hidden,true);
+ assert.equal(ids.modalRoot.hidden,true,'No automatic dialog while another rider is on board');
+ assert.match(ids.latePickupTitle.textContent,/Next pickup projected late · Next rider/);
+ assert.match(ids.latePickupDetail.innerHTML,/Scheduled 9:10 AM · ETA 9:30 AM/);
+ assert.match(ids.latePickupDetail.innerHTML,/20 min late/);
+ assert.doesNotMatch(ids.latePickupTitle.textContent,/Current rider|Later rider/);
+ ids.latePickupReview.onclick();
+ assert.match(ids.modalRoot.innerHTML,/Review late pickup text/);
+ assert.equal(ids.pickupReminderRecipient.textContent,'To Next Test Rider · +15555550131');
+ assert.match(ids.pickupReminderDraft.value,/Hi Next, it's Anthony from Serenity.*about 20 minutes late/);
+ assert.match(ids.pickupReminderSms.attributes.href,/^sms:\+15555550131&body=/);
+ assert.equal(run('JSON.stringify(state)'),tripStateBeforeWarning,'Review preserves the running ride and its timestamps');
+ assert.equal(opened.length,originalMessages,'The warning and review open no messaging apps automatically');
+ run("next.outcome='Canceled in Advance';");
+ let blockedLateHandoff=false;
+ await ids.pickupReminderMessagesWeb.onclick({preventDefault(){blockedLateHandoff=true;}});
+ assert.equal(blockedLateHandoff,true,'Canceled or replaced targets invalidate an open late draft');
+ run("next.outcome=null;closeModal();pickupReminderController.tick();");
+ ids.latePickupMute.onclick();
+ assert.equal(ids.latePickupReminder.hidden,true);
+ assert.equal(ids.latePickupResume.hidden,false);
+ assert.match(ids.latePickupSettingsStatus.textContent,/muted for this service day/);
+ run(script);
+ assert.equal(ids.latePickupReminder.hidden,true,'Ignore All survives a reload');
+ run("current.status=6;next.status=1;next.actual={'En Route to Pickup':550};next.reposition=5;pickupReminderController.tick();");
+ assert.equal(ids.pickupReminder.hidden,false,'Muting late alerts leaves the 10-minute pickup reminder available');
+ run("current.status=4;next.status=0;next.actual={};pickupReminderController.tick();");
+ ids.latePickupResume.onclick();
+ run(script);
+ assert.equal(ids.latePickupReminder.hidden,false,'Resuming warnings survives a reload');
+ ids.latePickupDismiss.onclick();
+ run(script);
+ assert.equal(ids.latePickupReminder.hidden,true,'Ignoring one late warning stays scoped to its pickup');
+ run("next.who='Another next rider';pickupReminderController.tick();");
+ assert.equal(ids.latePickupReminder.hidden,false,'A different next pickup can warn after an individual dismissal');
+ ids.latePickupMute.onclick();
+ run("const previousServiceDate=localServiceDate;localServiceDate=()=> '2099-05-12';state.serviceDate=localServiceDate();pickupReminderController.tick();");
+ assert.equal(ids.latePickupReminder.hidden,false,'Ignore All expires for the next service day');
+ assert.equal(ids.latePickupResume.hidden,true);
+ run("following.scheduled=next.scheduled;pickupReminderController.tick();");
+ assert.equal(ids.latePickupReminder.hidden,true,'Conflicting pickup order cannot trigger a next-rider text');
+ run("following.scheduled=620;current.status=1;pickupReminderController.tick();");
+ assert.equal(ids.latePickupReminder.hidden,true,'The warning is for a next ride during a passenger leg');
+ run("current.status=4;next.scheduled=600;pickupReminderController.tick();");
+ assert.equal(ids.latePickupReminder.hidden,true,'On-time upcoming pickups do not warn');
+ run("next.scheduled=565;pickupReminderController.tick();");
+ assert.match(ids.latePickupDetail.innerHTML,/5 min late.*Within grace/,'A within-grace warning uses the Dispatch severity');
+ run("closeModal();next.messageLanguage='es';");
+ ids.latePickupReview.onclick();
+ assert.match(ids.modalRoot.innerHTML,/Review late pickup text/);
+ assert.match(ids.pickupReminderDraft.value,/Hola Another, soy Anthony de Serenity.*unos 5 minutos tarde/);
+ run("closeModal();state.clockMode='simulation';pickupReminderController.tick();");
+ assert.equal(ids.latePickupReminder.hidden,true,'Simulation never produces a live warning');
+ run("state.clockMode='device';document.visibilityState='hidden';pickupReminderController.tick();");
+ assert.equal(ids.latePickupReminder.hidden,true,'A background tab does not notify');
+ console.log('Late pickup warnings use the current ride and next pickup, offer reviewed texts only, and honor per-pickup dismissal and service-day muting.');
  console.log('Pickup reminders pass ETA-based threshold, persistent once-per-run handling, correct recipient/language, short/overdue wording, no automatic external action, preserved notes/selection/actuals, future-date/status/cancellation suppression and independent next-run reminders.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
