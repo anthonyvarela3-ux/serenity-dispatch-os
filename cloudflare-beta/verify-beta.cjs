@@ -22,7 +22,7 @@ class Element {
   get innerHTML(){return this.html;}
 }
 for(const m of markup.matchAll(/id="([^"]+)"/g))ids[m[1]]=new Element(m[1]);
-const saved = {};
+const saved = {serenity2_cloudflare_demo003_safe_v1_text_size:'115'};
 ids.modalRoot.hidden=true;
 let onInterval;
 const documentEvents = {};
@@ -39,6 +39,31 @@ assert.match(ids.modeBadge.textContent,/DEVICE TIME · AUTO/);
 run("function simulationDay(){return Object.assign(seed(),{clockMode:'simulation'})} state=simulationDay();render()");
 
 const tap=id=>{const e=ids[id]; (e.click??e.onclick)();};
+assert.equal(ids.textSizeValue.textContent,'Text size 120%','Migrate the old 115% size to the new increment');
+assert.equal(ids.textSizeDown.disabled,false);
+assert.equal(ids.textSizeUp.disabled,false);
+const beforeResize=run('JSON.stringify(state)');
+ids.notes.value='Preserve this draft';
+for(const size of [130,140,150,150]){
+  tap('textSizeUp');
+  assert.equal(ids.textSizeValue.textContent,'Text size '+size+'%');
+  check('document.documentElement.attributes["data-text-size"]',size);
+  check('localStorage.getItem(TEXT_SIZE_STORE)',size);
+}
+assert.equal(ids.textSizeUp.disabled,true);
+for(const size of [140,130,120,110,100,90,80,80]){
+  tap('textSizeDown');
+  assert.equal(ids.textSizeValue.textContent,'Text size '+size+'%');
+  check('document.documentElement.attributes["data-text-size"]',size);
+  check('localStorage.getItem(TEXT_SIZE_STORE)',size);
+}
+assert.equal(ids.textSizeDown.disabled,true);
+tap('textSizeUp');
+tap('textSizeUp');
+assert.equal(ids.textSizeValue.textContent,'Text size 100%');
+assert.equal(ids.notes.value,'Preserve this draft');
+assert.equal(run('JSON.stringify(state)'),beforeResize);
+console.log('Text size arrows move in 10-point steps, stop at 80 and 150, and preserve saved display preferences and in-progress work.');
 const advance=n=>{for(let i=0;i<n;i++)tap('customerAdvance');};
 check('revenueOpen',false);
 tap('revenueToggle');
