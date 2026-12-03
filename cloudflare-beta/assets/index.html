@@ -400,19 +400,250 @@ function fareCents(value){
 const liveryRate={baseCents:689,mileCents:387};
 // Reuse the original CV4 town centers for rough offline distance estimates.
 const revenueTownCenters=[["huntington station",[40.84,-73.415]],["long island city",[40.7447,-73.9485]],["rockville centre",[40.659,-73.647]],["lake ronkonkoma",[40.812,-73.118]],["center moriches",[40.795,-72.793]],["massapequa park",[40.68,-73.454]],["jackson heights",[40.7516,-73.883]],["east patchogue",[40.765,-72.98]],["port jefferson",[40.946,-73.069]],["queens village",[40.723,-73.737]],["middle village",[40.717,-73.882]],["central islip",[40.7831,-73.1972]],["east moriches",[40.806,-72.756]],["north babylon",[40.725,-73.325]],["new hyde park",[40.735,-73.688]],["valley stream",[40.664,-73.708]],["west sayville",[40.738,-73.102]],["fresh meadows",[40.739,-73.793]],["richmond hill",[40.697,-73.831]],["mastic beach",[40.771,-72.848]],["west babylon",[40.714,-73.356]],["hampton bays",[40.871,-72.518]],["brightwaters",[40.719,-73.266]],["farmingville",[40.835,-73.037]],["forest hills",[40.718,-73.8448]],["howard beach",[40.658,-73.842]],["stony brook",[40.912,-73.125]],["southampton",[40.884,-72.393]],["westhampton",[40.811,-72.637]],["east meadow",[40.714,-73.559]],["garden city",[40.727,-73.65]],["kew gardens",[40.709,-73.831]],["lindenhurst",[40.686,-73.373]],["farmingdale",[40.732,-73.445]],["east islip",[40.728,-73.183]],["west islip",[40.71,-73.293]],["ronkonkoma",[40.812,-73.118]],["massapequa",[40.671,-73.473]],["holtsville",[40.814,-73.05]],["huntington",[40.868,-73.426]],["blue point",[40.752,-73.034]],["centereach",[40.864,-73.083]],["lake grove",[40.853,-73.118]],["hicksville",[40.768,-73.525]],["long beach",[40.588,-73.658]],["whitestone",[40.792,-73.811]],["rego park",[40.726,-73.8631]],["bay shore",[40.725,-73.25]],["brentwood",[40.789,-73.298]],["patchogue",[40.765,-73.016]],["wyandanch",[40.751,-73.371]],["hauppauge",[40.825,-73.203]],["dix hills",[40.796,-73.332]],["deer park",[40.762,-73.328]],["smithtown",[40.856,-73.2]],["riverhead",[40.917,-72.662]],["nesconset",[40.846,-73.155]],["hempstead",[40.706,-73.619]],["plainview",[40.776,-73.467]],["manhasset",[40.797,-73.7]],["glen cove",[40.862,-73.633]],["oceanside",[40.635,-73.638]],["levittown",[40.726,-73.514]],["sunnyside",[40.7432,-73.9241]],["manhattan",[40.75,-73.98]],["sayville",[40.748,-73.092]],["holbrook",[40.803,-73.076]],["melville",[40.793,-73.415]],["bellport",[40.757,-72.938]],["westbury",[40.756,-73.587]],["bethpage",[40.744,-73.482]],["freeport",[40.658,-73.583]],["bellmore",[40.669,-73.528]],["lynbrook",[40.656,-73.676]],["woodside",[40.7451,-73.9023]],["elmhurst",[40.738,-73.8785]],["flushing",[40.758,-73.8329]],["brooklyn",[40.678,-73.944]],["medford",[40.812,-73.008]],["shirley",[40.798,-72.871]],["commack",[40.842,-73.292]],["babylon",[40.695,-73.326]],["oakdale",[40.741,-73.149]],["bohemia",[40.771,-73.117]],["bayport",[40.748,-73.054]],["mineola",[40.749,-73.641]],["syosset",[40.822,-73.503]],["merrick",[40.663,-73.551]],["wantagh",[40.673,-73.509]],["seaford",[40.673,-73.489]],["astoria",[40.764,-73.923]],["bayside",[40.768,-73.774]],["jamaica",[40.702,-73.799]],["mastic",[40.798,-72.846]],["selden",[40.865,-73.045]],["queens",[40.7282,-73.7949]],["coram",[40.868,-73.003]],["islip",[40.73,-73.21]],["bronx",[40.8448,-73.8648]]];
-function revenueTown(area){
-  const text=String(area??'').trim().toLowerCase();
-  const town=text.split(',')[1]?.trim();
-  return revenueTownCenters.find(([name])=>name===town)??
-    revenueTownCenters.find(([name])=>text.includes(name));
+// TIGERweb ACS25 representative points for additional places in Nassau and Suffolk counties.
+// https://tigerweb.geo.census.gov/tigerwebmain/Files/acs25/tigerweb_acs25_cdp_ny.html
+// https://tigerweb.geo.census.gov/tigerwebmain/Files/acs26/tigerweb_acs26_incplace_2025_acs25_ny.html
+const additionalTownCenters=[
+  ["albertson", [40.7716, -73.6482]],
+  ["amagansett", [40.9834, -72.1301]],
+  ["amityville", [40.6698, -73.4158]],
+  ["aquebogue", [40.944, -72.6154]],
+  ["asharoken", [40.9393, -73.3851]],
+  ["atlantic beach", [40.5861, -73.7251]],
+  ["baiting hollow", [40.9628, -72.7443]],
+  ["baldwin", [40.6501, -73.6077]],
+  ["barnum island", [40.6049, -73.6431]],
+  ["baxter estates", [40.8338, -73.6948]],
+  ["bay park", [40.6318, -73.6685]],
+  ["bayville", [40.9073, -73.5612]],
+  ["baywood", [40.7534, -73.2899]],
+  ["belle terre", [40.9607, -73.0673]],
+  ["bellerose", [40.7243, -73.7167]],
+  ["bellerose terrace", [40.7221, -73.7252]],
+  ["bridgehampton", [40.9411, -72.3057]],
+  ["brookhaven", [40.7767, -72.9078]],
+  ["brookville", [40.8079, -73.5701]],
+  ["calverton", [40.9199, -72.7734]],
+  ["captree", [40.6461, -73.2571]],
+  ["carle place", [40.7499, -73.6124]],
+  ["cedarhurst", [40.6252, -73.7278]],
+  ["centerport", [40.9024, -73.3714]],
+  ["centre island", [40.8985, -73.5219]],
+  ["cold spring harbor", [40.8643, -73.4564]],
+  ["copiague", [40.6704, -73.3928]],
+  ["cove neck", [40.8858, -73.4973]],
+  ["cutchogue", [41.0212, -72.487]],
+  ["dering harbor", [41.0922, -72.3413]],
+  ["east atlantic beach", [40.5856, -73.7122]],
+  ["east farmingdale", [40.7367, -73.4114]],
+  ["east hampton", [40.9515, -72.1961]],
+  ["east hampton north", [40.9728, -72.1891]],
+  ["east hills", [40.7958, -73.6292]],
+  ["east marion", [41.1353, -72.3352]],
+  ["east massapequa", [40.6762, -73.4371]],
+  ["east northport", [40.8791, -73.3232]],
+  ["east norwich", [40.8495, -73.5289]],
+  ["east quogue", [40.8459, -72.5754]],
+  ["east rockaway", [40.6439, -73.6668]],
+  ["east setauket", [40.921, -73.0937]],
+  ["east shoreham", [40.9502, -72.8754]],
+  ["east williston", [40.7608, -73.6336]],
+  ["eastport", [40.8351, -72.7351]],
+  ["eatons neck", [40.931, -73.4018]],
+  ["elmont", [40.6992, -73.7062]],
+  ["elwood", [40.8462, -73.3389]],
+  ["fire island", [40.6371, -73.2033]],
+  ["fishers island", [41.2677, -71.9928]],
+  ["flanders", [40.8888, -72.6042]],
+  ["floral park", [40.722, -73.7028]],
+  ["flower hill", [40.8075, -73.6756]],
+  ["fort salonga", [40.9114, -73.2956]],
+  ["franklin square", [40.7002, -73.6775]],
+  ["garden city park", [40.7429, -73.6633]],
+  ["garden city south", [40.7122, -73.6605]],
+  ["gilgo", [40.6362, -73.3838]],
+  ["glen head", [40.8449, -73.618]],
+  ["glenwood landing", [40.8295, -73.6377]],
+  ["gordon heights", [40.8636, -72.9621]],
+  ["great neck", [40.8024, -73.7331]],
+  ["great neck estates", [40.7865, -73.7402]],
+  ["great neck gardens", [40.797, -73.7225]],
+  ["great neck plaza", [40.7869, -73.7262]],
+  ["great river", [40.7135, -73.176]],
+  ["greenlawn", [40.8635, -73.3658]],
+  ["greenport", [41.1024, -72.3668]],
+  ["greenport west", [41.0902, -72.3846]],
+  ["greenvale", [40.812, -73.6263]],
+  ["halesite", [40.8863, -73.4125]],
+  ["harbor hills", [40.7886, -73.749]],
+  ["harbor isle", [40.6025, -73.6647]],
+  ["head of the harbor", [40.8977, -73.1615]],
+  ["herricks", [40.7567, -73.6635]],
+  ["hewlett", [40.642, -73.6944]],
+  ["hewlett bay park", [40.6351, -73.6958]],
+  ["hewlett harbor", [40.6336, -73.6859]],
+  ["hewlett neck", [40.6245, -73.6989]],
+  ["huntington bay", [40.9057, -73.3978]],
+  ["inwood", [40.6213, -73.757]],
+  ["island park", [40.6052, -73.6553]],
+  ["islandia", [40.8069, -73.1711]],
+  ["islip terrace", [40.7503, -73.1869]],
+  ["jamesport", [40.961, -72.5832]],
+  ["jericho", [40.7874, -73.5416]],
+  ["kensington", [40.7931, -73.7222]],
+  ["kings park", [40.887, -73.2456]],
+  ["kings point", [40.8179, -73.7393]],
+  ["lake success", [40.7639, -73.7111]],
+  ["lakeview", [40.6777, -73.6497]],
+  ["lattingtown", [40.8946, -73.5953]],
+  ["laurel", [40.9729, -72.5545]],
+  ["laurel hollow", [40.8567, -73.4775]],
+  ["lawrence", [40.6022, -73.7159]],
+  ["lido beach", [40.5891, -73.6043]],
+  ["lloyd harbor", [40.9215, -73.4434]],
+  ["locust valley", [40.8781, -73.5893]],
+  ["malverne", [40.6745, -73.6721]],
+  ["malverne park oaks", [40.6817, -73.6644]],
+  ["manhasset hills", [40.7591, -73.6809]],
+  ["manorhaven", [40.8352, -73.7107]],
+  ["manorville", [40.8623, -72.7875]],
+  ["matinecock", [40.8594, -73.5805]],
+  ["mattituck", [41.0073, -72.5435]],
+  ["middle island", [40.8925, -72.9512]],
+  ["mill neck", [40.8821, -73.559]],
+  ["miller place", [40.9431, -72.9933]],
+  ["montauk", [41.0475, -71.9464]],
+  ["moriches", [40.8054, -72.827]],
+  ["mount sinai", [40.9418, -73.0202]],
+  ["munsey park", [40.799, -73.6799]],
+  ["muttontown", [40.8254, -73.5363]],
+  ["napeague", [40.9985, -72.0642]],
+  ["new cassel", [40.7602, -73.5649]],
+  ["new suffolk", [40.9968, -72.4775]],
+  ["nissequogue", [40.9035, -73.1857]],
+  ["north amityville", [40.7005, -73.4119]],
+  ["north bay shore", [40.7602, -73.2617]],
+  ["north bellmore", [40.6903, -73.539]],
+  ["north bellport", [40.7868, -72.9457]],
+  ["north great river", [40.7562, -73.1631]],
+  ["north haven", [41.0233, -72.314]],
+  ["north hills", [40.7764, -73.6778]],
+  ["north lindenhurst", [40.7072, -73.386]],
+  ["north lynbrook", [40.6686, -73.6736]],
+  ["north massapequa", [40.703, -73.4691]],
+  ["north merrick", [40.6884, -73.5606]],
+  ["north new hyde park", [40.7458, -73.6878]],
+  ["north patchogue", [40.784, -73.0239]],
+  ["north sea", [40.9315, -72.406]],
+  ["north valley stream", [40.6843, -73.7081]],
+  ["north wantagh", [40.6939, -73.5164]],
+  ["northampton", [40.8752, -72.6841]],
+  ["northport", [40.904, -73.345]],
+  ["northville", [40.9756, -72.6302]],
+  ["northwest harbor", [41.0138, -72.2204]],
+  ["noyack", [40.9787, -72.346]],
+  ["oak beach", [40.6386, -73.2765]],
+  ["ocean beach", [40.6463, -73.1565]],
+  ["old bethpage", [40.7508, -73.4584]],
+  ["old brookville", [40.8365, -73.6051]],
+  ["old field", [40.9667, -73.131]],
+  ["old westbury", [40.7865, -73.5975]],
+  ["orient", [41.1489, -72.2494]],
+  ["oyster bay", [40.8681, -73.5311]],
+  ["oyster bay cove", [40.8605, -73.5054]],
+  ["peconic", [41.0391, -72.4644]],
+  ["plainedge", [40.724, -73.477]],
+  ["plandome", [40.8066, -73.7016]],
+  ["plandome heights", [40.8021, -73.7049]],
+  ["plandome manor", [40.814, -73.6992]],
+  ["point lookout", [40.5906, -73.5794]],
+  ["poquott", [40.953, -73.0909]],
+  ["port jefferson station", [40.9259, -73.0652]],
+  ["port washington", [40.8275, -73.68]],
+  ["port washington north", [40.843, -73.7001]],
+  ["quiogue", [40.8197, -72.6282]],
+  ["quogue", [40.821, -72.5995]],
+  ["remsenburg-speonk", [40.8162, -72.7058]],
+  ["ridge", [40.9038, -72.8859]],
+  ["riverside", [40.9051, -72.6717]],
+  ["rocky point", [40.9398, -72.9363]],
+  ["roosevelt", [40.6794, -73.5834]],
+  ["roslyn", [40.7998, -73.6504]],
+  ["roslyn estates", [40.7937, -73.6612]],
+  ["roslyn harbor", [40.8112, -73.6398]],
+  ["roslyn heights", [40.7787, -73.6396]],
+  ["russell gardens", [40.7809, -73.7255]],
+  ["saddle rock", [40.7944, -73.7493]],
+  ["saddle rock estates", [40.7939, -73.7415]],
+  ["sag harbor", [40.9943, -72.2885]],
+  ["sagaponack", [40.9309, -72.2687]],
+  ["salisbury", [40.7458, -73.5603]],
+  ["saltaire", [40.6399, -73.1951]],
+  ["sands point", [40.8534, -73.7036]],
+  ["sea cliff", [40.8462, -73.6504]],
+  ["searingtown", [40.7705, -73.6603]],
+  ["setauket", [40.9489, -73.1151]],
+  ["shelter island", [41.0553, -72.2971]],
+  ["shelter island heights", [41.0555, -72.3604]],
+  ["shinnecock hills", [40.8886, -72.4528]],
+  ["shoreham", [40.9571, -72.9071]],
+  ["sound beach", [40.9629, -72.9708]],
+  ["south farmingdale", [40.7169, -73.4486]],
+  ["south floral park", [40.7135, -73.7004]],
+  ["south hempstead", [40.6813, -73.6233]],
+  ["south huntington", [40.8225, -73.3922]],
+  ["south valley stream", [40.6558, -73.7185]],
+  ["southold", [41.0654, -72.4298]],
+  ["springs", [41.0311, -72.1597]],
+  ["st. james", [40.8764, -73.1521]],
+  ["stewart manor", [40.7201, -73.6854]],
+  ["stony brook university", [40.9098, -73.1217]],
+  ["terryville", [40.9093, -73.0487]],
+  ["thomaston", [40.7875, -73.7152]],
+  ["tuckahoe", [40.9035, -72.4355]],
+  ["uniondale", [40.7176, -73.5947]],
+  ["university gardens", [40.7751, -73.7279]],
+  ["upper brookville", [40.8475, -73.5629]],
+  ["village of the branch", [40.8526, -73.1829]],
+  ["wading river", [40.9536, -72.8149]],
+  ["wainscott", [40.9548, -72.2553]],
+  ["water mill", [40.9224, -72.3507]],
+  ["west bay shore", [40.7017, -73.2601]],
+  ["west hampton dunes", [40.7769, -72.715]],
+  ["west hempstead", [40.6958, -73.6505]],
+  ["west hills", [40.8199, -73.4339]],
+  ["westhampton beach", [40.807, -72.6451]],
+  ["wheatley heights", [40.7624, -73.3706]],
+  ["williston park", [40.7588, -73.6466]],
+  ["woodbury", [40.8202, -73.4724]],
+  ["woodmere", [40.6374, -73.7212]],
+  ["woodsburgh", [40.6212, -73.7062]],
+  ["yaphank", [40.831, -72.9317]]
+];
+function townKey(value){
+  return String(value??'').toLowerCase().trim().replaceAll('.', '').replaceAll('’', "'").replace(/\s+/g,' ');
+}
+const townCenterByName=new Map([...additionalTownCenters,...revenueTownCenters].map(entry=>[townKey(entry[0]),entry]));
+const townSuffixes=[...townCenterByName.keys()].sort((a,b)=>b.length-a.length);
+function revenueTown(area,explicitTown){
+  const explicit=townCenterByName.get(townKey(explicitTown));
+  if(explicit)return explicit;
+  const text=townKey(area).replace(/[\s,]+(?:usa|united states)$/,'')
+    .replace(/[\s,]+\d{5}(?:-\d{4})?$/,'').replace(/[\s,]+(?:ny|new york)$/,'');
+  const name=text.slice(text.lastIndexOf(',')+1).trim();
+  const exact=townCenterByName.get(name);
+  if(exact||text.includes(','))return exact;
+  // Without commas, a known town may appear after the street address.
+  return townCenterByName.get(townSuffixes.find(town=>text.endsWith(' '+town)));
 }
 function revenueMiles(trip){
-  if(typeof trip.driveMiles==='number'&&Number.isFinite(trip.driveMiles)&&trip.driveMiles>=0)
-    return {miles:Math.round(trip.driveMiles*10)/10,source:trip.driveMilesEstimated?'Town-based loaded mileage estimate':'Saved loaded mileage'};
+  const savedMiles=Number.isFinite(trip.driveMiles)&&trip.driveMiles>=0?Math.round(trip.driveMiles*10)/10:null;
+  if(savedMiles!=null&&!trip.driveMilesEstimated)return {miles:savedMiles,source:'Saved loaded mileage'};
   const route=trip.loadedRoute;
   if(route?.pickup===trip.pickupArea&&route?.dropoff===trip.dropArea&&Number.isFinite(route?.miles)&&route.miles>=0)
     return {miles:route.miles,source:'Google Routes · pickup to drop-off'};
-  const pickup=revenueTown(trip.pickupArea),drop=revenueTown(trip.dropArea);
+  if(savedMiles!=null)return {miles:savedMiles,source:'Town-based loaded mileage estimate'};
+  const pickup=revenueTown(trip.pickupArea,trip.pickupTown),drop=revenueTown(trip.dropArea,trip.dropTown);
   if(pickup&&drop&&pickup[0]!==drop[0]){
     const rad=value=>value*Math.PI/180;
     const [lat1,lon1]=pickup[1],[lat2,lon2]=drop[1];
@@ -431,7 +662,7 @@ function revenueMiles(trip){
 function runMileageBox(trip){
   const distance=revenueMiles(trip);
   const estimated=distance&&!['Saved loaded mileage','Google Routes · pickup to drop-off'].includes(distance.source);
-  return '<div class="run-mileage" title="'+esc(distance?.source??'Pickup-to-drop-off distance unavailable')+'">'+
+  return '<div class="run-mileage" title="'+esc(distance?.source??'Use Update ETAs or enter pickup-to-drop-off mileage in trip corrections.')+'">'+
     (estimated?'Est. run mileage':'Run mileage')+'<strong>'+
     (distance?distance.miles.toFixed(1)+' mi':'Unavailable')+'</strong></div>';
 }
@@ -1623,7 +1854,7 @@ function editTrip(t){modal('Edit fictional assignment · '+t.id,'<div class="two
   quickField('eApproachMiles','Previous stop → pickup mileage','miles',t.repositionMiles,{optional:true})+
   quickField('eCombined','Combined drive from previous pickup via drop-off (minutes)','minutes',t.combinedApproach,{min:1,optional:true})+
   quickField('eEarly','Early-arrival exception (minutes, optional)','minutes',t.earlyArrivalOverride,{min:0,optional:true})+
-  quickField('eFare','Fictional trip fare ($)','dollars',t.fare??'',{optional:true})+'</div>','<button class="btn primary" id="saveTrip">Save Correction</button><button class="btn" id="closeModal">Cancel</button>');$('eKind').value=t.kind;$('closeModal').onclick=closeModal;$('saveTrip').onclick=()=>{const a=$('eWho').value.trim(),tm=parse24($('eTime').value),scheduledDrop=readOptionalTime('eDropTime'),d=readMinutes('eDrive',1),r=readMinutes('eReposition',0),combinedApproach=readMinutes('eCombined',1),driveMiles=readMiles('eDriveMiles',0.1),repositionMiles=readMiles('eApproachMiles',0),earlyArrivalOverride=readMinutes('eEarly',0),fareInput=$('eFare').value.trim(),fare=fareInput===''?null:Number(fareInput);if(!a||tm==null||Number.isNaN(scheduledDrop)||Number.isNaN(d)||Number.isNaN(r)||Number.isNaN(combinedApproach)||Number.isNaN(driveMiles)||Number.isNaN(repositionMiles)||Number.isNaN(earlyArrivalOverride)||(earlyArrivalOverride!==null&&earlyArrivalOverride>180)||(fare!==null&&(!Number.isFinite(fare)||fare<0||fare>10000))){alert('Check all fields, fare and HH:MM time');return}change('Edit '+t.id,()=>reviseSchedule(()=>Object.assign(t,{who:a,scheduled:tm,scheduledDrop,kind:$('eKind').value,drive:d,reposition:r,driveMiles,repositionMiles,combinedApproach,fare,earlyArrivalOverride}),t.id));closeModal()}}
+  quickField('eFare','Fictional trip fare ($)','dollars',t.fare??'',{optional:true})+'</div>','<button class="btn primary" id="saveTrip">Save Correction</button><button class="btn" id="closeModal">Cancel</button>');$('eKind').value=t.kind;$('closeModal').onclick=closeModal;$('saveTrip').onclick=()=>{const a=$('eWho').value.trim(),tm=parse24($('eTime').value),scheduledDrop=readOptionalTime('eDropTime'),d=readMinutes('eDrive',1),r=readMinutes('eReposition',0),combinedApproach=readMinutes('eCombined',1),driveMiles=readMiles('eDriveMiles',0.1),repositionMiles=readMiles('eApproachMiles',0),earlyArrivalOverride=readMinutes('eEarly',0),fareInput=$('eFare').value.trim(),fare=fareInput===''?null:Number(fareInput);if(!a||tm==null||Number.isNaN(scheduledDrop)||Number.isNaN(d)||Number.isNaN(r)||Number.isNaN(combinedApproach)||Number.isNaN(driveMiles)||Number.isNaN(repositionMiles)||Number.isNaN(earlyArrivalOverride)||(earlyArrivalOverride!==null&&earlyArrivalOverride>180)||(fare!==null&&(!Number.isFinite(fare)||fare<0||fare>10000))){alert('Check all fields, fare and HH:MM time');return}change('Edit '+t.id,()=>reviseSchedule(()=>Object.assign(t,{who:a,scheduled:tm,scheduledDrop,kind:$('eKind').value,drive:d,reposition:r,driveMiles,driveMilesEstimated:driveMiles===t.driveMiles&&!!t.driveMilesEstimated,repositionMiles,combinedApproach,fare,earlyArrivalOverride}),t.id));closeModal()}}
 function wireDynamic(){
   document.querySelectorAll('[data-trip]').forEach(el=>{
     el.onclick=()=>{state.selected=el.dataset.trip;selectedTab='customer';persist();render()};
