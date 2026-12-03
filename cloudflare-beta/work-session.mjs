@@ -5,6 +5,11 @@ const day = 86400000;
 const receiptAge = 300;
 const publicKeyBytes = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEiYzgKBtNgqNVYCCWM7L6EiEs5kS83W7OGikJCCreyyBkA4AFKn1wmUbDHjFG1JYCSjnT6IN/Z2ej0YhGrg1zdA==';
 const decode = encoded => Uint8Array.from(atob(encoded.replace(/-/g, '+').replace(/_/g, '/')), character => character.charCodeAt(0));
+const activityId = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
+const activityStatuses = new Set(['available', 'to-pickup', 'at-pickup', 'on-board', 'to-drop-off', 'at-drop-off', 'break', 'assigned-work', 'unrecorded']);
+const activityJSON = (value, status = 200) => Response.json(value, {
+  status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+});
 
 function seeOther(url, ...cookies) {
   const headers = new Headers({ Location: url, 'Cache-Control': 'no-store' });
@@ -45,13 +50,14 @@ function shiftFrom(ticket) {
   return { started: shift.started, ended: shift.ended };
 }
 
-async function driverPage(request, env, shift) {
+async function driverPage(request, env, shift, ticket) {
   const { origin } = new URL(request.url);
   const asset = await env.ASSETS.fetch(new Request(origin + '/', { method: request.method }));
   const headers = new Headers(asset.headers);
   headers.set('Cache-Control', 'no-store');
   if (!shift || request.method === 'HEAD' || !asset.ok) return new Response(asset.body, { status: asset.status, headers });
-  const data = '<meta name="serenity-payroll-shift" content="' + shift.started + ',' + (shift.ended ?? '') + '">';
+  const data = '<meta name="serenity-payroll-shift" content="' + shift.started + ',' + (shift.ended ?? '') + '">' +
+    (activityId(ticket?.shift?.id) ? '<meta name="serenity-work-activity" content="' + ticket.shift.id + '">' : '');
   const body = (await asset.text()).replace('</head>', data + '</head>');
   headers.delete('Content-Length');
   headers.delete('Content-Encoding');
@@ -66,11 +72,11 @@ export async function serveWorkSession(request, env, path) {
     if (path === '/api/work-ended') {
       const ticket = await readTicket(readCookie(request, finishedCookie), origin, 'sign-out', receiptAge * 1000);
       const shift = shiftFrom(ticket);
-      return shift ? driverPage(request, env, shift) : seeOther('/');
+      return shift ? driverPage(request, env, shift, ticket) : seeOther('/');
     }
     const ticket = await readTicket(readCookie(request, browserCookie), origin, 'sign-in', day);
     if (path === '/') return ticket ? seeOther('/api/work-driver') : env.ASSETS.fetch(request);
-    return ticket ? driverPage(request, env, shiftFrom(ticket)) : seeOther(portal + '/work/start');
+    return ticket ? driverPage(request, env, shiftFrom(ticket), ticket) : seeOther(portal + '/work/start');
   }
   if (request.method !== 'POST') return new Response(null, { status: 405 });
   if (request.headers.get('Origin') !== portal) return new Response('Open Serenity Home to manage your work session.', { status: 403 });
@@ -87,4 +93,70 @@ export async function serveWorkSession(request, env, path) {
   const shift = shiftFrom(ticket);
   return seeOther(shift ? '/api/work-ended' : portal + '/work/signed-out',
     sessionCookie(browserCookie, '', 0), sessionCookie(finishedCookie, shift ? value : '', shift ? receiptAge : 0));
+}
+
+export async function serveWorkActivity(request, env, path) {
+  if (request.method !== 'POST') return activityJSON({ error: 'Unsupported request' }, 405);
+  const origin = new URL(request.url).origin;
+  const read = path.endsWith('/read');
+  if (!read && request.headers.get('Origin') !== origin) return activityJSON({ error: 'Same-origin request required' }, 403);
+  if (!request.headers.get('Content-Type')?.startsWith('application/json')) return activityJSON({ error: 'JSON required' }, 415);
+  const active = !read && await readTicket(readCookie(request, browserCookie), origin, 'sign-in', day);
+  const ticket = read
+    ? await readTicket(request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1], origin, 'activity-read', 60000)
+    : active || await readTicket(readCookie(request, finishedCookie), origin, 'sign-out', receiptAge * 1000);
+  if (!ticket || !/^[a-f0-9]{64}$/.test(ticket.owner ?? '')) return activityJSON({ error: 'Activity session required' }, 401);
+  if (!env.ROUTING_BUDGET) return activityJSON({ error: 'Work activity unavailable' }, 503);
+  try {
+    const raw = await request.text();
+    if (raw.length > 48000) return activityJSON({ error: 'Request too large' }, 413);
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== 'object') return activityJSON({ error: 'Invalid activity request' }, 400);
+    let body;
+    if (read) {
+      if (!Array.isArray(data.sessions) || data.sessions.length > 1000 || !data.sessions.every(activityId))
+        return activityJSON({ error: 'Invalid activity sessions' }, 400);
+      body = { sessions: [...new Set(data.sessions)] };
+    } else {
+      const shift = shiftFrom(ticket);
+      if (!shift || !activityId(ticket.shift.id) || data.session !== ticket.shift.id)
+        return activityJSON({ error: 'Activity session required' }, 401);
+      if (!Array.isArray(data.events) || !data.events.length || data.events.length > 120)
+        return activityJSON({ error: 'Invalid activity events' }, 400);
+      const latest = shift.ended ?? Date.now() + 30000;
+      if (!data.events.every(event => activityId(event?.id) && activityStatuses.has(event.status) &&
+          Number.isSafeInteger(event.at) && event.at >= shift.started - 30000 && event.at <= latest + 1000))
+        return activityJSON({ error: 'Invalid activity timestamp or status' }, 400);
+      body = { session: ticket.shift.id, events: data.events.map(({ id, at, status }) =>
+        ({ id, at: Math.max(shift.started, Math.min(at, latest)), status })) };
+    }
+    return await env.ROUTING_BUDGET.getByName('work-activity:' + ticket.owner).fetch(
+      new Request('https://activity.internal/activity/' + (read ? 'read' : 'write'), {
+        method: 'POST', body: JSON.stringify(body),
+      }));
+  } catch {
+    return activityJSON({ error: 'Could not sync work activity' }, 503);
+  }
+}
+
+export async function storeWorkActivity(request, storage) {
+  const data = await request.json();
+  const key = id => 'shift:' + id;
+  if (new URL(request.url).pathname === '/activity/read') {
+    const batches = [];
+    for (let i = 0; i < data.sessions.length; i += 100) {
+      batches.push(await storage.get(data.sessions.slice(i, i + 100).map(key)));
+    }
+    return activityJSON(Object.fromEntries(batches.flatMap(batch => Array.from(batch, ([id, events]) =>
+      [id.slice(6), events.map(({ at, status }) => ({ at, status }))]))));
+  }
+  return storage.transaction(async tx => {
+    const id = key(data.session);
+    const existing = await tx.get(id) ?? [];
+    const events = new Map(existing.map(event => [event.id, event]));
+    for (const event of data.events) if (!events.has(event.id)) events.set(event.id, event);
+    if (events.size > 1200) return activityJSON({ error: 'Activity limit reached for this shift' }, 409);
+    await tx.put(id, [...events.values()].sort((a, b) => a.at - b.at));
+    return activityJSON({ saved: true });
+  });
 }

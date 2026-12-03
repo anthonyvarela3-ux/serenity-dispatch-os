@@ -319,6 +319,14 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 <div class="toolbar" id="workSessionActions">
   <button class="btn warn" id="shift" type="button" aria-describedby="workShiftStatus">Start Shift</button>
   <span class="small muted" id="workShiftStatus" role="status" hidden></span>
+  <label class="small" id="workActivityControl" hidden>Work status
+    <select class="btn" id="workActivityStatus">
+      <option value="available">Available</option>
+      <option value="break">Break</option>
+      <option value="assigned-work">Assigned work</option>
+    </select>
+  </label>
+  <span class="small muted" id="workActivitySync" role="status" hidden></span>
 </div>
 <div class="toolbar workspace-actions"><button class="btn" id="refresh">Update Day</button><button class="btn" id="routingRefresh" hidden>Refresh Traffic</button><button class="btn" id="undo">Undo Last</button><button class="btn" id="uploadNewManifest">Upload New Manifest</button><button class="btn" id="changeManifest">Change Existing Manifest</button><button class="btn danger" id="clearManifest" type="button">Clear Manifest</button></div>
 
@@ -428,8 +436,8 @@ function adjustTextSize(change){
   try{localStorage.setItem(TEXT_SIZE_STORE,textSize)}catch{}
   applyTextSize();
 }
-let routingProvider=null,pickupReminderController=null,addressReportController=null,payrollHoursController=null;
-let selectedTab='dispatch',revenueOpen=false,rosterFilter='All',lastRenderedTime=null,selectedMessageType='10',lastRenderedDate=null;const $=id=>document.getElementById(id);function persist(){try{localStorage.setItem(STORE,JSON.stringify(state))}catch(e){console.warn('Local save unavailable',e)}}
+let routingProvider=null,pickupReminderController=null,addressReportController=null,payrollHoursController=null,workActivityController=null;
+let selectedTab='dispatch',revenueOpen=false,rosterFilter='All',lastRenderedTime=null,selectedMessageType='10',lastRenderedDate=null;const $=id=>document.getElementById(id);function persist(){try{localStorage.setItem(STORE,JSON.stringify(state))}catch(e){console.warn('Local save unavailable',e)}workActivityController?.capture()}
 function change(label,fn){const previous=deep(state);previous.events=previous.events.map(({restore,...e})=>e);state.clock=currentTime();fn();state.seq=(state.seq||0)+1;state.events.push({seq:state.seq,time:state.clock,label,restore:previous});if(state.events.length>100)state.events=state.events.slice(-100);payrollHoursController?.record(previous,label);persist();render()}
 function clearCurrentManifest(){
   const count=state.trips.length;
@@ -2277,7 +2285,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=leave-now-location-2"></script><script src="/manifest-core.js?v=overlap-2"></script><script src="/manifest-import.js?v=field-review-1"></script><script src="/pickup-reminder.js?v=late-pickup-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
+</script><script src="/routing.js?v=leave-now-location-2"></script><script src="/manifest-core.js?v=overlap-2"></script><script src="/manifest-import.js?v=field-review-1"></script><script src="/pickup-reminder.js?v=late-pickup-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
 <div class="gas-dialog-header">
 <h2 id="gasTitle">Find Gas</h2>
 <p class="small muted">Closest stations within 10 miles · straight-line distance</p>
