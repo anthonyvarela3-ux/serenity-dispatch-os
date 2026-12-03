@@ -200,28 +200,38 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .gap-row .gap-basis{order:1}
 .trip .ride-scheduled-pickup{display:table;max-width:100%;margin-top:.28rem;padding:.38rem .6rem;border-radius:.5rem;background:#173449;color:#fff;font-size:.75rem;font-weight:750;line-height:1.15}
 .trip .ride-scheduled-pickup strong{display:block;margin-top:.15rem;color:#fff;font-size:clamp(1.3rem,calc(2vw * var(--text-scale,1)),1.7rem);line-height:1.06;font-weight:950;font-variant-numeric:tabular-nums;white-space:nowrap}
-.pickup-timing-badge{display:block;margin-top:.35rem;padding:.28rem .36rem;border-radius:.35rem;background:#e3eaf0;color:#25394b;font-size:.8rem;font-weight:850;line-height:1.2;overflow-wrap:anywhere}
+.pickup-timing-badge,.pickup-outlook-status{
+  --pickup-timing-bg:#e3eaf0;--pickup-timing-text:#25394b;--pickup-timing-edge:#8197aa;
+}
+.pickup-timing-badge{display:block;margin-top:.35rem;padding:.28rem .36rem;border-radius:.35rem;background:var(--pickup-timing-bg);color:var(--pickup-timing-text);font-size:.8rem;font-weight:850;line-height:1.2;overflow-wrap:anywhere}
 .pickup-timing-badge small{display:block;margin-top:.1rem;font-size:.72rem}
 .pickup-outlook h2{margin:0;font-size:1.125rem}
-.pickup-outlook-note{margin:.45rem 0 0;font-size:.875rem;color:var(--muted)}
+.pickup-outlook-summary{
+  display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.3rem 1rem;
+  padding:.55rem .75rem;border-radius:.55rem;border-inline-start:.4rem solid var(--pickup-timing-edge);
+  background:var(--pickup-timing-bg);color:var(--pickup-timing-text);
+}
+.pickup-outlook-summary strong{font-size:.875rem}
 .pickup-outlook-list{
   display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));
   gap:.5rem;margin:.6rem 0 0;padding:0;list-style:none;
 }
 .pickup-outlook-list li{
   display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem .75rem;
-  padding:.55rem .7rem;border:1px solid var(--border);border-radius:.55rem;background:var(--inset);
+  padding:.55rem .7rem;border:1px solid var(--border);border-radius:.55rem;
+  border-inline-start:.4rem solid var(--pickup-timing-edge);
+  background:color-mix(in srgb,var(--pickup-timing-bg) 19%,var(--inset));
 }
 .pickup-outlook-rider{min-width:0;overflow-wrap:anywhere}
-.pickup-outlook-rider small{display:block;font-size:.8rem;color:var(--muted);margin-top:.12rem}
+.pickup-outlook-rider small{display:block;font-size:.8rem;margin-top:.12rem}
 .pickup-outlook-list .pickup-timing-badge{margin:0}
-.pickup-timing-badge[data-timing="on-time"]{background:#caefd7;color:#123f2a}
-.pickup-timing-badge[data-timing="grace"]{background:#ffe69c;color:#322000}
-.pickup-timing-badge[data-timing="grace"][data-shade="2"]{background:#f9ce5e}
-.pickup-timing-badge[data-timing="grace"][data-shade="3"]{background:#edb443}
-.pickup-timing-badge[data-timing="late"]{background:#b6323b;color:#fff}
-.pickup-timing-badge[data-timing="late"][data-shade="2"]{background:#9b2531}
-.pickup-timing-badge[data-timing="late"][data-shade="3"]{background:#741722}
+:is(.pickup-timing-badge,.pickup-outlook-status)[data-timing="on-time"]{--pickup-timing-bg:#caefd7;--pickup-timing-text:#123f2a;--pickup-timing-edge:#288254}
+:is(.pickup-timing-badge,.pickup-outlook-status)[data-timing="grace"]{--pickup-timing-bg:#ffe69c;--pickup-timing-text:#322000;--pickup-timing-edge:#a56e00}
+:is(.pickup-timing-badge,.pickup-outlook-status)[data-timing="grace"][data-shade="2"]{--pickup-timing-bg:#f9ce5e}
+:is(.pickup-timing-badge,.pickup-outlook-status)[data-timing="grace"][data-shade="3"]{--pickup-timing-bg:#edb443}
+:is(.pickup-timing-badge,.pickup-outlook-status)[data-timing="late"]{--pickup-timing-bg:#b6323b;--pickup-timing-text:#fff;--pickup-timing-edge:#d44953}
+:is(.pickup-timing-badge,.pickup-outlook-status)[data-timing="late"][data-shade="2"]{--pickup-timing-bg:#9b2531}
+:is(.pickup-timing-badge,.pickup-outlook-status)[data-timing="late"][data-shade="3"]{--pickup-timing-bg:#741722}
 .ride-timing tbody td{font-size:1.2rem;font-weight:850}
 .ride-timing .timing-detail{font-size:.78rem;line-height:1.25;font-weight:650}
 .trip.active-run{
@@ -301,7 +311,10 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 
 <main id="overview" class="page"><div class="section-heading"><div><h1>Day overview</h1><p class="small muted">Your daily totals, forecast and progress.</p></div><div class="actions"><button class="btn primary" id="endOfDayReport" type="button">End of Day Report</button><button class="btn" id="exportPayrollHours" type="button">Export Payroll Hours</button></div></div><p id="payrollExportStatus" class="small muted" role="status"></p>
 <section class="panel pickup-outlook" aria-labelledby="pickupOutlookTitle">
-  <h2 id="pickupOutlookTitle">Upcoming pickup delays</h2>
+  <div id="pickupOutlookSummary" class="pickup-outlook-summary pickup-outlook-status">
+    <h2 id="pickupOutlookTitle">Upcoming pickup delays</h2>
+    <strong id="pickupOutlookSummaryText"></strong>
+  </div>
   <div id="pickupOutlook"></div>
 </section>
 <div class="metrics"><div class="metric"><div class="m-title">Progress</div><div class="m-value" id="mProgress">0 / 8</div></div><div class="metric"><div class="m-title">Next pickup variance</div><div class="m-value" id="mVariance">—</div></div><div class="metric"><div class="m-title">Remaining trips</div><div class="m-value" id="mRemaining">8</div></div><div class="metric"><div class="m-title">Shift duration</div><div class="m-value" id="mShift">—</div></div><div class="metric"><div class="m-title">Projected home</div><div class="m-value" id="mHome">—</div></div></div><section class="panel"><div class="paneltitle">DAILY TIMING · ESTIMATED</div><div class="checkpoints" id="checkpoints"></div></section>
@@ -1191,10 +1204,9 @@ function plannedPickupOffset(trip,forecast){
   if(forecast?.conflict||!Number.isFinite(trip.scheduled)||!Number.isFinite(forecast?.pickup))return null;
   return Math.round(forecast.pickup-trip.scheduled);
 }
-function pickupTimingBadge(trip,forecast){
-  const delay=plannedPickupOffset(trip,forecast);
+function pickupTiming(delay,orderPending){
   let timing='unknown', shade=1, label='ETA unknown';
-  if(forecast?.conflict){
+  if(orderPending&&!(delay>0)){
     label='Order pending';
   }else if(delay!==null){
     if(delay<=0){
@@ -1206,18 +1218,29 @@ function pickupTimingBadge(trip,forecast){
       label=delay+' min late';
     }
   }
+  return {timing,shade,label};
+}
+function pickupTimingBadge(trip,forecast){
+  return pickupTimingMarkup(pickupTiming(plannedPickupOffset(trip,forecast),forecast?.conflict));
+}
+function pickupTimingMarkup({timing,shade,label}){
   const detail=timing==='grace'?'<small>Within grace</small>':'';
   return '<span class="pickup-timing-badge" data-timing="'+timing+'" data-shade="'+shade+'">'+label+detail+'</span>';
 }
 function renderPickupOutlook(trips,forecasts){
   const upcoming=trips.filter(trip=>!trip.outcome&&trip.status<2&&trip.actual?.['Arrived at Pickup']==null)
     .sort((a,b)=>(a.scheduled??Infinity)-(b.scheduled??Infinity));
+  const counts={grace:0,late:0,unknown:0};
+  let maxDelay=0;
   const rows=upcoming.flatMap(trip=>{
     const forecast=forecasts[trip.id];
     const offset=plannedPickupOffset(trip,forecast);
     const orderPending=forecast?.orderPending||forecast?.conflict;
     if(offset!==null&&offset<=0&&!orderPending)return [];
 
+    const timing=pickupTiming(offset,orderPending);
+    counts[timing.timing]++;
+    maxDelay=Math.max(maxDelay,offset??0);
     const isLate=offset>0;
     const eta=forecast?.pickup;
     const days=Number.isFinite(eta)?Math.floor(eta/1440):0;
@@ -1225,13 +1248,20 @@ function renderPickupOutlook(trips,forecasts){
     const details=Number.isFinite(trip.scheduled)?'Scheduled '+time:'Pickup time missing';
     const estimate=isLate?' · ETA '+fmt(eta)+(days>0?' (+'+days+'d)':''):'';
     const context=isLate&&orderPending?' · Order pending':isLate&&forecast.pickupRough?' · Rough ETA':'';
-    const badge=isLate?pickupTimingBadge(trip,forecast):
-      '<span class="pickup-timing-badge" data-timing="unknown">'+(orderPending?'Order pending':'ETA unknown')+'</span>';
-    return '<li><div class="pickup-outlook-rider"><strong>'+esc(trip.who)+'</strong>'+
-      '<small>'+esc(trip.id)+' · '+esc(trip.kind)+'</small><small>'+details+estimate+context+'</small></div>'+badge+'</li>';
+    return '<li class="pickup-outlook-status" data-timing="'+timing.timing+'" data-shade="'+timing.shade+'">'+
+      '<div class="pickup-outlook-rider"><strong>'+esc(trip.who)+'</strong>'+
+      '<small>'+esc(trip.id)+' · '+esc(trip.kind)+'</small><small>'+details+estimate+context+'</small></div>'+
+      pickupTimingMarkup(timing)+'</li>';
   });
-  $('pickupOutlook').innerHTML=rows.length?'<ul class="pickup-outlook-list" role="list">'+rows.join('')+'</ul>':
-    '<p class="pickup-outlook-note">'+(upcoming.length?'No upcoming pickups are projected late.':'No pickups remaining.')+'</p>';
+  const summary=pickupTiming(maxDelay||(!rows.length&&upcoming.length?0:null));
+  $('pickupOutlookSummary').dataset.timing=summary.timing;
+  $('pickupOutlookSummary').dataset.shade=summary.shade;
+  $('pickupOutlookSummaryText').textContent=rows.length?[
+    counts.late?counts.late+' past grace':'',
+    counts.grace?counts.grace+' within grace':'',
+    counts.unknown?counts.unknown+' to check':'',
+  ].filter(Boolean).join(' · '):upcoming.length?'No upcoming pickups are projected late.':'No pickups remaining.';
+  $('pickupOutlook').innerHTML=rows.length?'<ul class="pickup-outlook-list" role="list">'+rows.join('')+'</ul>':'';
 }
 function pendingTiming(t,p,compare){
   const detail=p.conflict?'If first':p.orderPending?'Order pending':'';
