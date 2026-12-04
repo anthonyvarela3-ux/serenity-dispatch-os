@@ -84,6 +84,29 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.equal(run('JSON.stringify(state)'),original);
  console.log('Manifest UI passes screenshot review, merge, Undo, file validation, OCR timeout and cleanup, and canceled file reads.');
 
+ ids.uploadNewManifest.onclick();
+ readText=[
+   'ASSIGNED TOMORROW','Q Search',
+   'PU: 07:50 AM','1 Sample Plaza, Alpha, NY 11701','DO: 08:50 AM','2 Sample Road, Beta, NY 11702',
+   'MORGAN EXAMPLE','PU: 02:00 PM','3 Sample Avenue, Gamma, NY 11703','B0: 02:11 PM','4 Sample Lane, Delta, NY 11704',
+   'JAMIE EXAMPLE','PU: 03:00 PM','2 Sample Road, Beta, NY 11702','DO: 03:11 PM','1 Sample Plaza, Alpha, NY 11701',
+ ].join('\n');
+ await ids.manifestFiles.onchange({target:{files:[file],value:file.name}});
+ assert.equal(ids.mrName0.value,'');
+ assert.equal(ids.mrFrom1.value,'3 Sample Avenue, Gamma, NY 11703');
+ assert.equal(ids.mrTo1.value,'4 Sample Lane, Delta, NY 11704');
+ assert.equal(ids.mrDrop1.value,'14:11');
+ ids.acceptManifestTop.onclick();
+ assert.match(ids.manifestApplyError.textContent,/Run 1.*rider name/);
+ ids.mrConfirm0.onclick();
+ assert.equal(ids.mrName0.value,'JAMIE EXAMPLE');
+ assert.equal(ids.mrKind2.value,'Return');
+ ids.acceptManifestTop.onclick();
+ assert.equal(ids.modalRoot.hidden,true);
+ assert.equal(run('state.trips.length'),3);
+ assert.equal(run('state.trips[2].kind'),'Return');
+ console.log('Manifest UI recovers both stops and saves the paired trip after confirming the rider.');
+
  const payrollKey=run("STORE+'_payroll_hours_v1'");
  let exported;
  context.crypto=globalThis.crypto;

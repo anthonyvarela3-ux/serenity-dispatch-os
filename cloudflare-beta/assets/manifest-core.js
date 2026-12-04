@@ -15,12 +15,22 @@
     return (+m[1]%12+(m[3].toUpperCase()==='P'?12:0))*60+ +m[2];
   }
   const clean=s=>s.replace(/\b(?:Tomorrow|Today)\b/gi,'').replace(/\s+/g,' ').trim();
+  const streetLine=/^\d[\w-]*\s+[^,]+,\s*[^,]+,?\s+[A-Z]{2}\s+\d{5}(?:-\d{4})?\s*$/i;
+  function recoverStops(lines){
+    const pickupArea=streetLine.test(lines[0]??'')?lines[0]:'';
+    const last=lines.at(-1);
+    const divider=lines.length===3?lines[1]:'';
+    const dropClock=divider.match(/^(?:[a-z0-9]{1,3}\s*[:;]?\s*)?(\d{1,2}\s*[:.]\s*[0-5]\d\s*[AP]\s*\.?M\.?)$/i);
+    const hasTwoStops=pickupArea&&streetLine.test(last??'')&&
+      (lines.length===2||lines.length===3&&(dropClock||/^[a-z0-9]{1,3}\s*[:;]\s*[\do]{1,2}\s*[:.]/i.test(divider)));
+    return {pickupArea,dropArea:hasTwoStops?last:'',scheduledDrop:dropClock&&hasTwoStops?time(dropClock[1]):null};
+  }
   function parse(text){
     const lines=String(text).replace(/\r/g,'').split('\n').map(clean).filter(Boolean), pick=[];
     const label=/\b(?:PU|PICK\s*UP)\s*[:;]?\s*(\d{1,2}\s*[:.]\s*\d{2}\s*[AP]\s*\.?M\.?)/i;
     const dropLabel=/\b(?:DO|D0|DROP\s*OFF)\s*[:;]?\s*(\d{1,2}\s*[:.]\s*\d{2}\s*[AP]\s*\.?M\.?)/i;
     function nameLine(line){return /[a-z]/i.test(line)&&!/[\d,:]/.test(line)&&!label.test(line)&&!dropLabel.test(line)&&
-      !/^(?:assigned|search|no trips|routingbox|anthony$|pending$|outbound$|return$|back\b|chrome\b)/i.test(line.replace(/^[^a-z]+/i,''));}
+      !/^(?:assigned|(?:[oq]\s+)?search|no trips|routingbox|anthony$|pending$|outbound$|return$|back\b|chrome\b)/i.test(line.replace(/^[^a-z]+/i,''));}
     for(let i=0;i<lines.length;i++)if(label.test(lines[i])){
       let name=i-1;while(name>=0&&!nameLine(lines[name])&&i-name<5)name--;
       pick.push({index:i,nameIndex:name>=0&&nameLine(lines[name])?name:i,name:name>=0&&nameLine(lines[name])?lines[name]:'',match:lines[i].match(label)});
@@ -29,15 +39,22 @@
     for(let n=0;n<pick.length;n++){
       const p=pick[n],end=pick[n+1]?.nameIndex??lines.length;
       let di=-1;for(let k=p.index+1;k<end;k++)if(dropLabel.test(lines[k])){di=k;break;}
-      const scheduled=time(p.match[1]),scheduledDrop=di<0?null:time(lines[di].match(dropLabel)[1]);
       const address=a=>a.filter(l=>!/^(?:assigned|no trips|pending|search|back\b)/i.test(l)).join(' ').trim();
+      const stops=di<0?recoverStops(lines.slice(p.index+1,end)):{
+        scheduledDrop:time(lines[di].match(dropLabel)[1]),
+        pickupArea:address(lines.slice(p.index+1,di)),
+        dropArea:address(lines.slice(di+1,end)),
+      };
       const first=p.name.split(/\s+/)[0]||'';
-      const row={riderName:p.name,who:first===first.toUpperCase()?first.slice(0,1)+first.slice(1).toLowerCase():first,scheduled,scheduledDrop,
-        pickupArea:di<0?'':address(lines.slice(p.index+1,di)),dropArea:di<0?'':address(lines.slice(di+1,end)),kind:null};
+      const row={riderName:p.name,who:first===first.toUpperCase()?first.slice(0,1)+first.slice(1).toLowerCase():first,
+        scheduled:time(p.match[1]),...stops,kind:null};
       const previous=rows.find(r=>samePerson(r,row)&&normalized(r.pickupArea)===normalized(row.dropArea)&&normalized(r.dropArea)===normalized(row.pickupArea));
       if(previous)row.kind='Return';
       rows.push(row);
-      if(di<0)warnings.push('Run '+rows.length+': drop-off section was not read. Correct it before applying.');
+      if(di<0){
+        row._recoveredStops=Boolean(stops.dropArea);
+        if(!stops.dropArea)warnings.push('Run '+rows.length+': verify the missing drop-off address.');
+      }
     }
     if(!rows.length)warnings.push('No complete pickup labels were found. Check the recognized text or enter the run below.');
     return {rows,warnings};
@@ -83,9 +100,18 @@
     if(sameTime&&sameDrop&&name.length>=5&&oneCharacterApart(name,other))return true;
     return name===other&&sameDrop&&Math.abs(a.scheduled-b.scheduled)===1;
   }
-  function isReturn(a,b){
-    return samePerson(a,b)&&!!normalized(a.pickupArea)&&!!normalized(a.dropArea)&&
+  function reversedRoute(a,b){
+    return !!normalized(a.pickupArea)&&!!normalized(a.dropArea)&&
       normalized(a.pickupArea)===normalized(b.dropArea)&&normalized(a.dropArea)===normalized(b.pickupArea);
+  }
+  function isReturn(a,b){return samePerson(a,b)&&reversedRoute(a,b);}
+  function suggestReturnRider(rows,index){
+    const trip=rows[index];
+    if(!trip||person(trip).trim()||!Number.isInteger(trip.scheduled)||normalized(trip.pickupArea)===normalized(trip.dropArea))return null;
+    const matches=rows.flatMap((candidate,otherIndex)=>(
+      person(candidate).trim()&&Number.isInteger(candidate.scheduled)&&candidate.scheduled>trip.scheduled&&reversedRoute(trip,candidate)
+        ?[{index:otherIndex,name:person(candidate),scheduled:candidate.scheduled}]:[]));
+    return matches.length===1?matches[0]:null;
   }
   function deduplicate(rows){
     const found=new Set();
@@ -173,5 +199,5 @@
     out.manifestUpdatedAt=now;
     return {day:out,changes};
   }
-  return {parse,time,validate,match,deduplicate,combineScreenshotRows,possibleDuplicate,isReturn,merge,newTrip,locked};
+  return {parse,time,validate,match,deduplicate,combineScreenshotRows,possibleDuplicate,isReturn,suggestReturnRider,merge,newTrip,locked};
 });

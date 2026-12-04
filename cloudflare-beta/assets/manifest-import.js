@@ -132,7 +132,10 @@
   }
   function review(warnings=[]){
     if(!draft.length)draft=[{riderName:'',scheduled:null,scheduledDrop:null,pickupArea:'',dropArea:'',kind:'Outbound'}];
+    const suggestionRows=draft.map(row=>row._overlap||row._ocrConflicts?{}:row);
+    const suggestions=mode==='new'&&sourceText?suggestionRows.map((_,i)=>M.suggestReturnRider(suggestionRows,i)):[];
     const rows=draft.map((row,i)=>{
+      const suggested=suggestions[i];
       const match=mode==='merge'?M.match(row,state.trips):{reason:'New day run'};
       row.pickupNotice=row.pickupNotice??(row.dialysisReturn===true?'dialysis':match.id?(state.trips.find(t=>t.id===match.id)?.pickupNotice||(state.trips.find(t=>t.id===match.id)?.dialysisReturn===true?'dialysis':'auto')):'auto');
       row.kind=row.kind||(match.id?state.trips.find(t=>t.id===match.id)?.kind:null)||'Outbound';
@@ -146,8 +149,14 @@
         '<div class="two">'+field('mrName'+i,'Rider name',row.riderName||row.who||'')+field('mrPickup'+i,'Scheduled pickup',timeValue(row.scheduled),'time')+
         field('mrDrop'+i,'Scheduled drop-off (optional)',timeValue(row.scheduledDrop),'time')+
         '<div class="field"><label for="mrKind'+i+'">Leg</label><select id="mrKind'+i+'"><option>Outbound</option><option>Return</option></select></div></div>'+
+        (suggested?'<div class="notice" id="mrSuggestion'+i+'"><p>The '+esc(fmt(suggested.scheduled))+
+          ' ride reverses these stops. Confirm it’s the same rider to fill in the name and mark the later ride as Return.</p>'+
+          '<button type="button" class="btn" id="mrConfirm'+i+'">Confirm '+esc(suggested.name)+'</button></div>':
+          !row.riderName&&!row.who?'<p class="notice">Rider name needed for this run.</p>':'')+
         '<div class="field"><label for="mrNotice'+i+'">Pickup reminder - information only</label><select id="mrNotice'+i+'">'+pickupNoticeOptions()+'</select></div>'+
         field('mrFrom'+i,'Pickup address',row.pickupArea)+field('mrTo'+i,'Drop-off address',row.dropArea)+
+        (row._recoveredStops?'<p class="notice">Both addresses were recovered from the screenshot. Check the stops'+
+          (row.scheduledDrop===null?' and add a drop-off time if available.':' and drop-off time.')+'</p>':'')+
         (M.validate(row).includes('drop-off address')?'<p class="notice">Drop-off address needed. Enter it here, or re-upload with a screenshot that shows the full run.</p>':'')+'</section>';
     }).join('');
     modal(mode==='merge'?'Review Manifest Changes':'Review New Manifest',
@@ -164,6 +173,25 @@
       '',
       '<button class="btn primary" id="applyManifest">'+(mode==='merge'?'Apply Manifest Changes':'Start New Day')+'</button><button class="btn" id="closeModal">Cancel</button>');
     draft.forEach((row,i)=>{$('mrNotice'+i).value=row.pickupNotice;$('mrTarget'+i).value=row._target;$('mrKind'+i).value=row.kind==='Return'?'Return':'Outbound';});
+    suggestions.forEach((suggested,i)=>{
+      if(!suggested)return;
+      $('mrConfirm'+i).onclick=()=>{
+        const current=suggestionRows.map((row,index)=>!Number.isInteger(row.scheduled)||$('mrTarget'+index).value!=='new'?{}:{
+          riderName:$('mrName'+index).value.trim(),scheduled:fromTime($('mrPickup'+index).value),
+          pickupArea:$('mrFrom'+index).value,dropArea:$('mrTo'+index).value,
+        });
+        const checked=M.suggestReturnRider(current,i);
+        if(checked?.index!==suggested.index||checked.name!==suggested.name){
+          $('mrSuggestion'+i).textContent='The matching ride changed. Verify the rider name.';
+          return;
+        }
+        $('mrName'+i).value=checked.name;
+        $('mrKind'+checked.index).value='Return';
+        $('mrSuggestion'+i).textContent='Rider confirmed. The '+fmt(checked.scheduled)+' ride is marked Return.';
+        $('mrName'+i).focus();
+        $('manifestApplyError').textContent='';
+      };
+    });
     function updateRideCount(){
       const targets=draft.map((_,index)=>$('mrTarget'+index).value);
       const included=targets.filter(target=>target&&target!=='skip').length;
