@@ -6,12 +6,14 @@ const manifest = require('./assets/manifest-core.js');
 
 test('the local roster matches by reference and protects saved verification', async () => {
   const nodes = Object.fromEntries(
-    ['contactRosterStatus','contactRosterFile','linkRider','copyPhoneFeedback'].map(id=>[id,{}])
+    ['contactRosterStatus','contactRosterFile','linkRider','copyPhoneFeedback',
+      'contactReference','rememberRiderRoute','linkRiderError','saveContactReference','closeModal'].map(id=>[id,{}])
   );
   const data = new Map();
   let denyWrite=false;
   const context=vm.createContext({
     STORE:'test',contactRoster:null,$:id=>nodes[id],render(){},
+    modal(){},closeModal(){},esc:String,toast(){},change(label,apply){apply();},
     window:{addEventListener(){}},
     localStorage:{
       getItem:key=>data.get(key),
@@ -69,6 +71,39 @@ test('the local roster matches by reference and protects saved verification', as
   assert.equal(resolve(trip).verified,true);
   vm.runInContext(rosterScript,context);
   assert.equal(resolve({id:'another-run',riderReference:'DEMO-003'}).phone,'+16315550105');
+
+  const repeat={id:'F-001',who:'Kai',riderName:'Kai Lane',pickupArea:'Public Library, Bay Shore, NY',
+    dropArea:'Public Park, Islip, NY'};
+  context.state={trips:[repeat]};
+  context.selected=()=>repeat;
+  assert.equal(context.contactRoster.repeatMatch(repeat),null);
+  const remember=reference=>{
+    nodes.linkRider.onclick();
+    nodes.contactReference.value=reference;
+    nodes.rememberRiderRoute.checked=true;
+    nodes.saveContactReference.onclick();
+  };
+  remember('DEMO-001');
+  assert.equal(repeat.riderReference,'DEMO-001');
+  assert.equal(context.contactRoster.repeatMatch({...repeat,riderName:'  KAI   LANE '}).reference,'DEMO-001');
+  assert.equal(context.contactRoster.repeatMatch({...repeat,pickupArea:repeat.dropArea,dropArea:repeat.pickupArea}).reference,'DEMO-001');
+  assert.equal(context.contactRoster.repeatMatch({...repeat,riderName:'Kai L.'}),null);
+  assert.equal(context.contactRoster.repeatMatch({...repeat,riderName:'Kai Laine'}),null);
+  assert.equal(context.contactRoster.repeatMatch({...repeat,pickupArea:repeat.pickupArea+' Apt 2'}),null);
+  await importCsv(csv('DEMO-001,Kai,L,631-555-0106,2026-12-07'));
+  vm.runInContext(rosterScript,context);
+  assert.equal(context.contactRoster.repeatMatch(repeat).reference,'DEMO-001','A roster edit and page reload retain a confirmed match');
+  assert.equal(context.contactRoster.resolve(repeat).phone,'+16315550106');
+  remember('DEMO-002');
+  assert.equal(context.contactRoster.repeatMatch(repeat),null,'Conflicting confirmed contacts require manual matching');
+  nodes.linkRider.onclick();
+  nodes.contactReference.value='';
+  nodes.saveContactReference.onclick();
+  assert.equal(repeat.riderReference,undefined);
+  assert.equal(context.contactRoster.repeatMatch(repeat).reference,'DEMO-001','Unlinking clears the association for that contact');
+  await importCsv(csv('DEMO-001,Casey,T,631-555-0106,2026-12-07'));
+  assert.equal(context.contactRoster.repeatMatch(repeat),null,'An identity change clears the saved association');
+
 });
 
 test('manifest contact metadata never becomes a verified number', () => {
