@@ -132,6 +132,34 @@
   function field(id,label,value,type='text'){
     return '<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" value="'+esc(value)+'" autocomplete="off"></div>';
   }
+  function repeatContact(index){
+    const saved=draft[index];
+    if(saved.riderReference||saved._overlap||saved._ocrConflicts||$('mrTarget'+index).value!=='new')return null;
+    return contactRoster?.repeatMatch({
+      riderName:$('mrName'+index).value,
+      pickupArea:$('mrFrom'+index).value,
+      dropArea:$('mrTo'+index).value,
+    })??null;
+  }
+  function renderRepeatContact(index,preselect=false){
+    const match=repeatContact(index);
+    const choice=$('mrRepeatContact'+index);
+    if(choice.dataset.reference!==match?.reference)choice.checked=preselect&&Boolean(match);
+    choice.dataset.reference=match?.reference??'';
+    $('mrRepeatLabel'+index).textContent=match?'Use saved contact for '+match.name:'';
+    $('mrRepeatField'+index).hidden=!match;
+  }
+  function reviewedRepeatContact(index){
+    const choice=$('mrRepeatContact'+index);
+    if(!choice.checked)return undefined;
+    const match=repeatContact(index);
+    if(match?.reference!==choice.dataset.reference){
+      renderRepeatContact(index);
+      choice.checked=false;
+      throw Error('The saved rider match changed on run '+(index+1)+'. Review the rider and addresses before saving.');
+    }
+    return match?.reference;
+  }
   function review(warnings=[]){
     if(!draft.length)draft=[{riderName:'',scheduled:null,scheduledDrop:null,pickupArea:'',dropArea:'',kind:'Outbound'}];
     const suggestionRows=draft.map(row=>row._overlap||row._ocrConflicts?{}:row);
@@ -157,6 +185,7 @@
           !row.riderName&&!row.who?'<p class="notice">Rider name needed for this run.</p>':'')+
         '<div class="field"><label for="mrNotice'+i+'">Pickup reminder - information only</label><select id="mrNotice'+i+'">'+pickupNoticeOptions()+'</select></div>'+
         field('mrFrom'+i,'Pickup address',row.pickupArea)+field('mrTo'+i,'Drop-off address',row.dropArea)+
+        '<label id="mrRepeatField'+i+'" class="field" hidden><span><input type="checkbox" id="mrRepeatContact'+i+'"> <span id="mrRepeatLabel'+i+'"></span></span></label>'+
         (row._recoveredStops?'<p class="notice">Both addresses were recovered from the screenshot. Check the stops'+
           (row.scheduledDrop===null?' and add a drop-off time if available.':' and drop-off time.')+'</p>':'')+
         (M.validate(row).includes('drop-off address')?'<p class="notice">Drop-off address needed. Enter it here, or re-upload with a screenshot that shows the full run.</p>':'')+'</section>';
@@ -190,6 +219,7 @@
         $('mrName'+i).value=checked.name;
         $('mrKind'+checked.index).value='Return';
         $('mrSuggestion'+i).textContent='Rider confirmed. The '+fmt(checked.scheduled)+' ride is marked Return.';
+        renderRepeatContact(i);
         $('mrName'+i).focus();
         $('manifestApplyError').textContent='';
       };
@@ -206,11 +236,13 @@
     draft.forEach((row,index)=>{
       const target=$('mrTarget'+index);
       const button=$('mrDelete'+index);
-      function updateRow(){
+      function updateRow(preselect=false){
         if(button)button.textContent=target.value==='skip'?'Restore Run':'Delete Run';
+        renderRepeatContact(index,preselect);
         updateRideCount();
       }
-      target.onchange=updateRow;
+      target.onchange=()=>updateRow();
+      for(const field of ['mrName','mrFrom','mrTo'])$(field+index).onchange=()=>renderRepeatContact(index);
       if(button)button.onclick=()=>{
         if(target.value==='skip')target.value=row._beforeDelete??'';
         else {row._beforeDelete=target.value;target.value='skip';}
@@ -218,7 +250,7 @@
         $('manifestDuplicateResult').textContent='';
         updateRow();
       };
-      updateRow();
+      updateRow(true);
     });
     if($('manifestReparse'))$('manifestReparse').onclick=()=>{sourceText=$('manifestRawText').value;readScreenshotText();};
     $('applyManifest').onclick=apply;
@@ -255,7 +287,7 @@
         const riderName=$('mrName'+i).value.trim();
         const contactUnchanged=riderName===(saved.riderName||saved.who||'').trim();
         return {target:$('mrTarget'+i).value,row:{riderName,who:riderName.split(/\s+/)[0],
-          riderReference:contactUnchanged?saved.riderReference:undefined,
+          riderReference:(contactUnchanged?saved.riderReference:undefined)||reviewedRepeatContact(i),
           manifestPhone:contactUnchanged?saved.manifestPhone:undefined,scheduled:fromTime($('mrPickup'+i).value),scheduledDrop:fromTime($('mrDrop'+i).value),
           pickupArea:$('mrFrom'+i).value.trim(),dropArea:$('mrTo'+i).value.trim(),kind:$('mrKind'+i).value,pickupNotice:$('mrNotice'+i).value,dialysisReturn:$('mrNotice'+i).value==='dialysis',driveMiles:saved.driveMiles??null,driveMilesEstimated:!!saved.driveMilesEstimated}};
       });

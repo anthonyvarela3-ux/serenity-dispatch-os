@@ -1,5 +1,9 @@
 # Serenity beta requirements
 
+## Single-driver iPad pilot
+
+- Use the iPad workflow to learn from real shifts and validate the product at low cost. Revisit paid dispatch, contact sync, and messaging integrations once Serenity is ready to charge for the product and the required approvals are in place.
+
 ## Revenue
 
 - Current operating type is livery, confirmed by Anthony on November 18, 2026.
@@ -26,6 +30,7 @@ Reuse original CV4 town centers. Prefer saved loaded mileage. Otherwise estimate
 - Show an unverified roster number as unverified and disable its copy action. The driver can save a newly verified number in Customer. Linked edits persist across manifests. Legacy per-run verified numbers remain available.
 - The work iPad shows or copies the verified recipient and prepares EN/ES drafts. Calls and texts are made manually on the separate phone. The test build opens no dialer, device SMS, Google Messages, or Google Voice integration.
 - One-tap templates include 10m Out, Running Early, At Curb, Running Late and Confirm Pickup. Keep courtesy wording stable across clock updates, trip states, missing forecasts and completed runs.
+- An explicit rider link can remember a full manifest name and both stops in this browser. Future imports show one saved match during review, including a reverse leg. Initials, changed stops and competing matches require the driver to link the rider again.
 - The Settings download contains fictional riders and reserved numbers. Testing uses fictional data. Roster data is excluded from Google routing requests and the manifest backup.
 
 ## Persistent daily controls and display

@@ -85,6 +85,36 @@ contactRoster=(()=>{
     return result;
   }
 
+  function repeatKey(trip){
+    const clean=value=>String(value??'').normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
+    const name=clean(trip.riderName||trip.who);
+    const parts=name.split(' ');
+    const stops=[clean(trip.pickupArea),clean(trip.dropArea)];
+    if(parts.length<2||[parts[0],parts.at(-1)].some(part=>(part.match(/\p{L}/gu)?.length??0)<2)||
+      stops.some(stop=>stop.length<5)||stops[0]===stops[1])return null;
+    return JSON.stringify([name,...stops.sort()]);
+  }
+
+  function repeatMatch(trip){
+    const route=repeatKey(trip);
+    if(!route)return null;
+    const matches=[...contacts.values()].filter(entry=>Array.isArray(entry.confirmedRoutes)&&entry.confirmedRoutes.includes(route));
+    if(matches.length!==1)return null;
+    const entry=matches[0];
+    return {reference:entry.reference,name:label(entry)};
+  }
+
+  function updateRepeatLink(reference,route,remember){
+    if(!reference||!route)return;
+    const next=load(),entry=next.get(reference);
+    if(!entry)throw Error('The roster changed. Open the rider link again.');
+    const routes=Array.isArray(entry.confirmedRoutes)?entry.confirmedRoutes:[];
+    if(routes.includes(route)===remember)return;
+    const confirmedRoutes=remember?[...routes,route]:routes.filter(item=>item!==route);
+    next.set(reference,{...entry,confirmedRoutes});
+    write(next);
+  }
+
   function resolve(trip){
     const entry=contacts.get(trip?.riderReference);
     const saved=messagePhone(trip?.phone);
@@ -125,7 +155,9 @@ contactRoster=(()=>{
           kept++;
           continue;
         }
-        next.set(reference,record);
+        const sameName=previous?.firstName.toLowerCase()===record.firstName.toLowerCase()&&
+          previous.lastInitial===record.lastInitial;
+        next.set(reference,sameName?{...previous,...record}:record);
       }
       write(next);
       render();
@@ -139,20 +171,35 @@ contactRoster=(()=>{
     const trip=selected();
     if(!trip)return;
     if(!contacts.size){toast('Import a Contact Roster CSV in Settings first.');return;}
+    const route=repeatKey(trip);
     const options=[...contacts.values()].map(entry=>'<option value="'+esc(entry.reference)+'">'+
       esc(label(entry)+' · '+entry.reference)+'</option>').join('');
     modal('Link a roster contact',
-      '<p>Confirm the rider reference for '+esc(trip.who)+' on '+esc(trip.id)+'.</p>'+
+      '<p>Confirm the rider reference for '+esc(trip.riderName||trip.who)+' on '+esc(trip.id)+'.</p>'+
+      (route?'<p class="small muted">'+esc(trip.pickupArea)+' → '+esc(trip.dropArea)+'</p>':'')+
       '<div class="field"><label for="contactReference">Roster contact</label><select id="contactReference">'+
-      '<option value="">No roster link</option>'+options+'</select></div>',
+      '<option value="">No roster link</option>'+options+'</select></div>'+
+      (route?'<label><input type="checkbox" id="rememberRiderRoute" checked> Remember this name and both stops for future manifests</label>':'')+
+      '<p id="linkRiderError" role="alert"></p>',
       '<button class="btn primary" id="saveContactReference">Save Rider Link</button><button class="btn" id="closeModal">Cancel</button>');
     $('contactReference').value=contacts.has(trip.riderReference)?trip.riderReference:'';
+    if(route&&contacts.has(trip.riderReference)){
+      const checkbox=$('rememberRiderRoute');
+      checkbox.checked=!!contacts.get(trip.riderReference).confirmedRoutes?.includes(route);
+    }
     $('closeModal').onclick=closeModal;
     $('saveContactReference').onclick=()=>{
       const reference=$('contactReference').value;
       if(!state.trips.includes(trip)||trip!==selected()||(reference&&!contacts.has(reference))){
         closeModal();
         toast('The trip or roster changed. Open the rider link again.');
+        return;
+      }
+      try{
+        const saved=contacts.has(trip.riderReference)?trip.riderReference:'';
+        updateRepeatLink(reference||saved,route,!!reference&&!!$('rememberRiderRoute')?.checked);
+      }catch(error){
+        $('linkRiderError').textContent=error.message;
         return;
       }
       closeModal();
@@ -185,6 +232,6 @@ contactRoster=(()=>{
   window.addEventListener('storage',event=>{
     if(event.key===key||event.key===null){reload();render();}
   });
-  return {resolve,saveVerified};
+  return {resolve,saveVerified,repeatMatch};
 })();
 render();
