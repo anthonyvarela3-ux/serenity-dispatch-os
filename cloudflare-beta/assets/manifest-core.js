@@ -157,6 +157,43 @@
     }
     return combined.sort((a,b)=>(a.scheduled??Infinity)-(b.scheduled??Infinity));
   }
+  function validHistoryDate(value){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value??''))return false;
+    const date=new Date(value+'T00:00:00Z');
+    return Number.isFinite(+date)&&date.toISOString().slice(0,10)===value;
+  }
+  const exactText=value=>String(value??'').normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
+  function fullHistoryName(trip){
+    const name=exactText(person(trip));
+    const words=name.split(' ');
+    return words.length>1&&[words[0],words.at(-1)].every(word=>(word.match(/\p{L}/gu)?.length??0)>=2)?name:'';
+  }
+  const savedTime=value=>Number.isInteger(value)&&value>=0&&value<1440;
+  function completedRoutes(day){
+    if(day?.clockMode!=='device'||!validHistoryDate(day.serviceDate)||!Array.isArray(day.trips))return [];
+    return day.trips.slice(0,100).filter(t=>t?.outcome==='Completed'&&t.status===6&&Number.isFinite(t.actual?.Finished)&&
+      savedTime(t.scheduled)&&savedTime(t.scheduledDrop)&&validate(t).length===0&&
+      (t.riderReference||fullHistoryName(t))).map(t=>({
+      serviceDate:day.serviceDate,riderName:person(t),riderReference:t.riderReference??'',
+      scheduled:t.scheduled,scheduledDrop:t.scheduledDrop,pickupArea:t.pickupArea,dropArea:t.dropArea,kind:t.kind,
+    }));
+  }
+  function historicalDrop(row,serviceDate,routes){
+    if(exactText(row.dropArea)||!validHistoryDate(serviceDate)||!savedTime(row.scheduled)||!savedTime(row.scheduledDrop))return null;
+    const name=fullHistoryName(row),pickup=exactText(row.pickupArea);
+    if(!pickup||(!name&&!row.riderReference))return null;
+    const matches=routes.filter(trip=>{
+      if(!validHistoryDate(trip.serviceDate)||trip.serviceDate>=serviceDate||
+        trip.scheduled!==row.scheduled||trip.scheduledDrop!==row.scheduledDrop||exactText(trip.pickupArea)!==pickup||
+        !exactText(trip.dropArea))return false;
+      return row.riderReference&&trip.riderReference?row.riderReference===trip.riderReference:
+        !!name&&name===fullHistoryName(trip);
+    });
+    if(new Set(matches.map(t=>exactText(t.dropArea))).size>1||
+      new Set(matches.map(t=>t.riderReference).filter(Boolean)).size>1)return {conflict:true};
+    const latest=matches.sort((a,b)=>b.serviceDate.localeCompare(a.serviceDate))[0];
+    return latest?{dropArea:latest.dropArea,serviceDate:latest.serviceDate,kind:latest.kind}:null;
+  }
   function newTrip(row,id){const first=row.who||person(row).split(/\s+/)[0];return {id,who:/^[A-Z][A-Z']+$/.test(first)?first.slice(0,1)+first.slice(1).toLowerCase():first,riderName:person(row),scheduled:row.scheduled,scheduledDrop:row.scheduledDrop??null,
     pickupArea:row.pickupArea.trim(),dropArea:row.dropArea.trim(),kind:row.kind==='Return'?'Return':'Outbound',pickupNotice:row.pickupNotice||(row.dialysisReturn===true?'dialysis':'auto'),dialysisReturn:row.dialysisReturn===true,
     ...(row.riderReference?{riderReference:row.riderReference}:{}),
@@ -208,5 +245,5 @@
     out.manifestUpdatedAt=now;
     return {day:out,changes};
   }
-  return {parse,time,validate,match,deduplicate,combineScreenshotRows,possibleDuplicate,isReturn,suggestReturnRider,merge,newTrip,locked};
+  return {parse,time,validate,match,deduplicate,combineScreenshotRows,possibleDuplicate,isReturn,suggestReturnRider,completedRoutes,historicalDrop,merge,newTrip,locked};
 });

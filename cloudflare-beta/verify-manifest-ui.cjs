@@ -107,6 +107,40 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.equal(run('state.trips[2].kind'),'Return');
  console.log('Manifest UI recovers both stops and saves the paired trip after confirming the rider.');
 
+ context.fictionalCompletedDay={serviceDate:'2026-11-20',clockMode:'device',trips:[{
+   id:'F-001',riderName:'KAI LANE',who:'Kai',scheduled:900,scheduledDrop:911,
+   pickupArea:'Bay Shore Public Library, Bay Shore, NY',dropArea:'Belmont Lake State Park, North Babylon, NY',
+   status:6,outcome:'Completed',actual:{Finished:926},kind:'Return'
+ }]};
+ saved[run("STORE+'_before_manifest'")]=JSON.stringify({format:'serenity-001',data:context.fictionalCompletedDay});
+ run("localServiceDate=()=> '2026-12-06';state=seed();state.serviceDate='2026-12-06'");
+ readText='ASSIGNED TOMORROW\nKAI LANE\nPU: 03:00 PM\nBay Shore Public Library, Bay Shore, NY\nDO: 03:11 PM';
+ ids.uploadNewManifest.onclick();
+ await ids.manifestFiles.onchange({target:{files:[file],value:file.name}});
+ assert.equal(ids.mrTo0.value,'Belmont Lake State Park, North Babylon, NY');
+ assert.equal(ids.mrKind0.value,'Return');
+ assert.match(ids.modalRoot.innerHTML,/Filled from the completed run on Friday, November 20, 2026/);
+ assert.doesNotMatch(ids.modalRoot.innerHTML,/Drop-off address needed/);
+ const historyKey=run("STORE+'_completed_route_history'");
+ assert.equal(saved[historyKey],undefined,'The review itself does not archive');
+ ids.mrFrom0.value+=' Apt 2';
+ ids.applyManifest.onclick();
+ assert.match(ids.manifestApplyError.textContent,/Run 1 changed/);
+ assert.equal(ids.mrTo0.value,'');
+ assert.equal(run('state.serviceDate'),'2026-12-06');
+ ids.uploadNewManifest.onclick();
+ await ids.manifestFiles.onchange({target:{files:[file],value:file.name}});
+ ids.applyManifest.onclick();
+ assert.equal(run('state.serviceDate'),'2026-12-07');
+ assert.equal(run("state.trips[0].dropArea"),'Belmont Lake State Park, North Babylon, NY');
+ assert.match(saved[historyKey],/Bay Shore Public Library/,'A previous backup survives starting a later day');
+ run("localServiceDate=()=> '2026-12-07';state=seed();state.serviceDate='2026-12-07'");
+ ids.uploadNewManifest.onclick();
+ await ids.manifestFiles.onchange({target:{files:[file],value:file.name}});
+ assert.equal(ids.mrTo0.value,'Belmont Lake State Park, North Babylon, NY');
+ console.log('Screenshot review fills a missing destination from completed history, rechecks edited evidence, and retains the earlier day after import.');
+
+
  const payrollKey=run("STORE+'_payroll_hours_v1'");
  let exported;
  context.crypto=globalThis.crypto;

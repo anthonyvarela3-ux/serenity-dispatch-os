@@ -61,3 +61,30 @@ const unusual=JSON.parse(snapshot);unusual.trips[0].status=0;unusual.trips[0].ac
 const retained=M.merge(unusual,[{row:newRow,target:'new'}],650).day.trips;
 assert.deepEqual(retained.slice(0,2).map(t=>t.id),['F-001','F-002'],'An existing earlier pending row is not moved around recorded active progress');
 console.log('Manifest parsing and merge pass OCR labels, times, same-location returns, duplicates, partial screenshots, explicit matching, ambiguous names, protected actuals/contacts/earnings, schedule revision audit, cancellation preservation and input validation.');
+
+const incompleteRide={riderName:'Kai Lane',scheduled:900,scheduledDrop:911,
+  pickupArea:'Bay Shore Public Library, Bay Shore, NY',dropArea:''};
+const completedRide={...incompleteRide,dropArea:'Belmont Lake State Park, North Babylon, NY',
+  kind:'Return',riderReference:'DEMO-001',status:6,outcome:'Completed',actual:{Finished:926},phone:'+16315550101'};
+const pastDay={serviceDate:'2026-11-20',clockMode:'device',trips:[completedRide]};
+const completed=M.completedRoutes(pastDay);
+assert.equal(completed.length,1);
+assert.equal(Object.hasOwn(completed[0],'phone'),false);
+assert.deepEqual(M.historicalDrop(incompleteRide,'2026-12-07',completed),
+  {dropArea:completedRide.dropArea,serviceDate:'2026-11-20',kind:'Return'});
+assert.equal(M.historicalDrop({...incompleteRide,riderName:'K.L.',riderReference:'DEMO-001'},'2026-12-07',completed).dropArea,completedRide.dropArea);
+for(const edits of [
+  {riderName:'Kai'}, {riderName:'Kai Laine'}, {riderReference:'DEMO-002'},
+  {pickupArea:incompleteRide.pickupArea+' Apt 4'}, {scheduled:901}, {scheduledDrop:912},
+  {scheduledDrop:null}, {dropArea:'Public station, Islip, NY'},
+])assert.equal(M.historicalDrop({...incompleteRide,...edits},'2026-12-07',completed),null);
+assert.equal(M.historicalDrop(incompleteRide,'2026-11-20',completed),null);
+assert.deepEqual(M.historicalDrop(incompleteRide,'2026-12-07',
+  [...completed,{...completed[0],serviceDate:'2026-12-01',dropArea:'Public station, Islip, NY'}]),{conflict:true});
+assert.deepEqual(M.historicalDrop(incompleteRide,'2026-12-07',
+  [...completed,{...completed[0],riderReference:'DEMO-002'}]),{conflict:true});
+assert.equal(M.completedRoutes({...pastDay,clockMode:'simulation'}).length,0);
+assert.equal(M.completedRoutes({...pastDay,trips:[{...completedRide,outcome:'Canceled at Door'}]}).length,0);
+assert.equal(M.completedRoutes({...pastDay,trips:[{...completedRide,actual:{}}]}).length,0);
+assert.equal(M.completedRoutes({...pastDay,serviceDate:'2026-02-30'}).length,0);
+console.log('Missing destinations use an exact earlier completed match; conflicts, simulation, cancellations and source addresses stay protected.');

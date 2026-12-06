@@ -1,7 +1,45 @@
 (() => {
   'use strict';
   const M=ManifestImport;
-  let mode='merge',job=null,libraryPromise=null,draft=[],sourceText='',sourceDate='';
+  let mode='merge',job=null,libraryPromise=null,draft=[],sourceText='',sourceDate='',importedHistory=[];
+  const historyKey=STORE+'_completed_route_history';
+  const priorDayKey=STORE+'_before_manifest';
+
+  function savedObject(key){
+    try{return JSON.parse(localStorage.getItem(key));}catch{return null;}
+  }
+  function historyRecords(){
+    const saved=savedObject(historyKey);
+    return [...(Array.isArray(saved)?saved.filter(record=>typeof record?.serviceDate==='string'):[]),
+      ...M.completedRoutes(savedObject(priorDayKey)?.data),...M.completedRoutes(state),...importedHistory];
+  }
+  function saveHistory(records){
+    const byRoute=new Map();
+    for(const item of records){
+      const key=JSON.stringify([item.riderReference,item.riderName,item.scheduled,item.scheduledDrop,item.pickupArea,item.dropArea]);
+      if(!byRoute.has(key)||byRoute.get(key).serviceDate<item.serviceDate)byRoute.set(key,item);
+    }
+    if(!byRoute.size)return true;
+    const recent=[...byRoute.values()].sort((a,b)=>b.serviceDate.localeCompare(a.serviceDate)).slice(0,500);
+    try{localStorage.setItem(historyKey,JSON.stringify(recent));return true;}catch{return false;}
+  }
+  function reviewDate(){
+    return mode==='merge'?(state.serviceDate||localServiceDate()):(sourceDate||localServiceDate());
+  }
+  function fillHistoricalStops(){
+    const records=historyRecords(),date=reviewDate();
+    for(const row of draft){
+      if(row._overlap||row._ocrConflicts)continue;
+      const candidate=row._preparedHistory?{...row,dropArea:''}:row;
+      const match=M.historicalDrop(candidate,date,records);
+      if(!match)continue;
+      if(match.conflict){row._historyConflict=true;continue;}
+      if(row.dropArea&&row.dropArea!==match.dropArea)continue;
+      row._historicalDrop=match;
+      row.dropArea=match.dropArea;
+      if(!row.kind&&match.kind==='Return')row.kind='Return';
+    }
+  }
   const timeValue=m=>Number.isInteger(m)?String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'):'';
   const fromTime=value=>/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)?+value.slice(0,2)*60+ +value.slice(3):null;
   const datePlusOne=()=>{const d=new Date(localServiceDate()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);};
@@ -47,7 +85,7 @@
     if(event.target.id==='closeModal'||event.target.id==='cancelManifestOCR'||event.target.classList.contains('modalshade'))stop();
   });
   function open(nextMode){
-    stop();mode=nextMode;draft=[];sourceText='';sourceDate='';
+    stop();mode=nextMode;draft=[];sourceText='';sourceDate='';importedHistory=[];
     modal(mode==='merge'?'Change Existing Manifest':'Upload New Manifest',
       '<p>'+(mode==='merge'?'Add or revise today’s remaining runs. Existing runs and all recorded progress stay saved.':'Start a new service day. Your current day is backed up before replacement.')+'</p>'+
       '<p class="small muted">Choose one or more RoutingBox screenshots, or a Serenity JSON file. Screenshot text is read on this device; the OCR engine downloads when first needed. Review names, times and addresses before applying.</p>'+
@@ -82,8 +120,12 @@
         draft=M.deduplicate(obj.data.trips.map(t=>({riderName:String(t.riderName||t.who||''),who:String(t.who||''),scheduled:t.scheduled,
           riderReference:validRiderReference(t.riderReference)?t.riderReference:'',
           manifestPhone:messagePhone(t.manifestPhone||t.phone),
-          scheduledDrop:t.scheduledDrop??null,pickupArea:String(t.pickupArea||''),dropArea:String(t.dropArea||''),kind:t.kind,pickupNotice:t.pickupNotice||(t.dialysisReturn===true?'dialysis':'auto'),dialysisReturn:t.dialysisReturn===true,driveMiles:Number.isFinite(t.driveMiles)?t.driveMiles:null,driveMilesEstimated:!!t.driveMilesEstimated})));
-        sourceDate=obj.data.serviceDate||'';review([]);job=null;return;
+          scheduledDrop:t.scheduledDrop??null,pickupArea:String(t.pickupArea||''),dropArea:String(t.dropArea||''),
+          _preparedHistory:t.dropAreaSource==='completed-run',kind:t.kind,pickupNotice:t.pickupNotice||(t.dialysisReturn===true?'dialysis':'auto'),dialysisReturn:t.dialysisReturn===true,driveMiles:Number.isFinite(t.driveMiles)?t.driveMiles:null,driveMilesEstimated:!!t.driveMilesEstimated})));
+        importedHistory=Array.isArray(obj.data.completedRunHistory)?
+          obj.data.completedRunHistory.slice(0,20).flatMap(M.completedRoutes):[];
+        sourceDate=obj.data.serviceDate||'';
+        fillHistoricalStops();review([]);job=null;return;
       }
       const T=await readStep(token,library,50000,'OCR download timed out. Check your connection and try again.');
       if(token.cancelled)return;
@@ -127,7 +169,7 @@
       if(suspected)row._overlap=true;
       if(!row.kind&&draft.slice(0,index).some(previous=>M.isReturn(previous,row)))row.kind='Return';
     }
-    review(warnings);
+    fillHistoricalStops();review(warnings);
   }
   function field(id,label,value,type='text'){
     return '<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" value="'+esc(value)+'" autocomplete="off"></div>';
@@ -157,16 +199,21 @@
           !row.riderName&&!row.who?'<p class="notice">Rider name needed for this run.</p>':'')+
         '<div class="field"><label for="mrNotice'+i+'">Pickup reminder - information only</label><select id="mrNotice'+i+'">'+pickupNoticeOptions()+'</select></div>'+
         field('mrFrom'+i,'Pickup address',row.pickupArea)+field('mrTo'+i,'Drop-off address',row.dropArea)+
+        (row._historicalDrop?'<p class="notice" id="mrDropHistory'+i+'">Filled from the completed run on '+
+          esc(dispatchDateFormatter.format(new Date(row._historicalDrop.serviceDate+'T00:00:00Z')))+
+          '. Review this address with the rest of the run.</p>':'')+
         (row._recoveredStops?'<p class="notice">Both addresses were recovered from the screenshot. Check the stops'+
           (row.scheduledDrop===null?' and add a drop-off time if available.':' and drop-off time.')+'</p>':'')+
-        (M.validate(row).includes('drop-off address')?'<p class="notice">Drop-off address needed. Enter it here, or re-upload with a screenshot that shows the full run.</p>':'')+'</section>';
+        (M.validate(row).includes('drop-off address')?'<p class="notice" id="mrDropIssue'+i+'">'+
+          (row._historyConflict?'Completed runs have different saved drop-offs. Confirm this run’s destination.':
+            'Drop-off address needed. Enter it here, or re-upload with a screenshot that shows the full run.')+'</p>':'')+'</section>';
     }).join('');
     modal(mode==='merge'?'Review Manifest Changes':'Review New Manifest',
       '<div class="actions"><button class="btn primary" type="button" id="acceptManifestTop">Accept Runs</button>'+
       (draft.some(row=>row._overlap)?'<button class="btn" type="button" id="skipManifestDuplicates">Delete All Duplicates</button>':'')+
       '</div><p id="manifestRideCount" role="status"></p><p id="manifestDuplicateResult" role="status"></p><p id="manifestApplyError" role="alert"></p>'+
       '<p>'+(mode==='merge'?'Missing rows will not be removed or canceled. Completed, canceled and active runs keep their saved information.':'Applying starts a new day after saving a backup of the current day.')+'</p>'+
-      '<div class="field"><label for="manifestServiceDate">Service date</label><input id="manifestServiceDate" type="date" value="'+esc(mode==='merge'?(state.serviceDate||localServiceDate()):(sourceDate||localServiceDate()))+'" '+(mode==='merge'?'readonly':'')+'></div>'+
+      '<div class="field"><label for="manifestServiceDate">Service date</label><input id="manifestServiceDate" type="date" value="'+esc(reviewDate())+'" '+(mode==='merge'?'readonly':'')+'></div>'+
       (mode==='merge'&&sourceDate&&sourceDate!==(state.serviceDate||localServiceDate())?'<p class="notice">The source date differs from this saved day. Check that you chose the correct screenshot.</p>':'')+
       warnings.map(w=>'<p class="notice">'+esc(w)+'</p>').join('')+
       '<div id="manifestReviewRows">'+rows+'</div>'+
@@ -211,6 +258,11 @@
         updateRideCount();
       }
       target.onchange=updateRow;
+      const drop=$('mrTo'+index),notice=$('mrDropHistory'+index),issue=$('mrDropIssue'+index);
+      if(notice||issue)drop.oninput=()=>{
+        if(notice)notice.hidden=drop.value.trim()!==row._historicalDrop.dropArea;
+        if(issue)issue.hidden=drop.value.trim().length>=5;
+      };
       if(button)button.onclick=()=>{
         if(target.value==='skip')target.value=row._beforeDelete??'';
         else {row._beforeDelete=target.value;target.value='skip';}
@@ -243,21 +295,32 @@
   }
   function backup(){
     const snapshot=deep(state);snapshot.events=snapshot.events.map(({restore,...event})=>event);
-    const key=STORE+'_before_manifest';
-    localStorage.setItem(key,JSON.stringify({format:'serenity-001',data:snapshot}));
+    localStorage.setItem(priorDayKey,JSON.stringify({format:'serenity-001',data:snapshot}));
   }
   function apply(){
     try{
       const serviceDate=$('manifestServiceDate').value;
       if(!/^\d{4}-\d{2}-\d{2}$/.test(serviceDate))throw Error('Choose a service date.');
       if(mode==='merge'&&serviceDate!==(state.serviceDate||localServiceDate()))throw Error('Changes must use the current saved service date.');
+      const records=draft.some(row=>row._historicalDrop)?historyRecords():[];
       const entries=draft.map((saved,i)=>{
         const riderName=$('mrName'+i).value.trim();
         const contactUnchanged=riderName===(saved.riderName||saved.who||'').trim();
-        return {target:$('mrTarget'+i).value,row:{riderName,who:riderName.split(/\s+/)[0],
+        const target=$('mrTarget'+i).value;
+        const row={riderName,who:riderName.split(/\s+/)[0],
           riderReference:contactUnchanged?saved.riderReference:undefined,
           manifestPhone:contactUnchanged?saved.manifestPhone:undefined,scheduled:fromTime($('mrPickup'+i).value),scheduledDrop:fromTime($('mrDrop'+i).value),
-          pickupArea:$('mrFrom'+i).value.trim(),dropArea:$('mrTo'+i).value.trim(),kind:$('mrKind'+i).value,pickupNotice:$('mrNotice'+i).value,dialysisReturn:$('mrNotice'+i).value==='dialysis',driveMiles:saved.driveMiles??null,driveMilesEstimated:!!saved.driveMilesEstimated}};
+          pickupArea:$('mrFrom'+i).value.trim(),dropArea:$('mrTo'+i).value.trim(),kind:$('mrKind'+i).value,pickupNotice:$('mrNotice'+i).value,dialysisReturn:$('mrNotice'+i).value==='dialysis',driveMiles:saved.driveMiles??null,driveMilesEstimated:!!saved.driveMilesEstimated};
+        if(target!=='skip'&&saved._historicalDrop?.dropArea===row.dropArea){
+          const match=M.historicalDrop({...row,dropArea:''},serviceDate,records);
+          if(match?.dropArea!==row.dropArea){
+            $('mrTo'+i).value='';
+            $('mrDropHistory'+i).hidden=true;
+            $('mrTo'+i).focus();
+            throw Error('Run '+(i+1)+' changed. Confirm its drop-off before saving.');
+          }
+        }
+        return {target,row};
       });
       const unresolved=entries.findIndex(entry=>!entry.target);
       if(unresolved>=0){
@@ -290,13 +353,15 @@
         result=M.merge(fresh,entries.map(e=>({...e,target:e.target==='skip'?'skip':'new'})),clock);
         result.day.selected=result.day.trips[0]?.id??null;
       }
+      const previousHistory=mode==='new'?historyRecords():null;
       backup();
+      const historySaved=!previousHistory||saveHistory(previousHistory);
       const summary=result.changes.added.length+' added · '+result.changes.updated.length+' updated';
       selectedTab='dispatch';rosterFilter='All';
       change((mode==='merge'?'Merge manifest changes':'Start manifest '+serviceDate)+' · '+summary,()=>{state=loadRouteScenario(result.day);state.clock=currentTime();state.forecastClock=state.clock;});
       closeModal();
       routingProvider?.manifestChanged?.();
-      toast(summary+' · Undo restores the previous manifest');
+      toast(summary+(historySaved?' · Undo restores the previous manifest':' · Completed-run history could not be saved'));
     }catch(error){
       const message=$('manifestApplyError');
       if(!message){toast('Manifest saved. Traffic or display could not refresh.');return;}
