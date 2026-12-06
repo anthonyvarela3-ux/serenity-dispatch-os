@@ -119,7 +119,7 @@
         if(obj?.format!=='serenity-001'||!Array.isArray(obj.data?.trips)||obj.data.trips.length>100)throw Error('Choose a Serenity manifest JSON backup.');
         draft=M.deduplicate(obj.data.trips.map(t=>({riderName:String(t.riderName||t.who||''),who:String(t.who||''),scheduled:t.scheduled,
           riderReference:validRiderReference(t.riderReference)?t.riderReference:'',
-          manifestPhone:messagePhone(t.manifestPhone||t.phone),
+          manifestPhone:messagePhone(t.manifestPhone||t.phone),notes:typeof t.notes==='string'?t.notes.slice(0,2000):'',
           scheduledDrop:t.scheduledDrop??null,pickupArea:String(t.pickupArea||''),dropArea:String(t.dropArea||''),
           _preparedHistory:t.dropAreaSource==='completed-run',kind:t.kind,pickupNotice:t.pickupNotice||(t.dialysisReturn===true?'dialysis':'auto'),dialysisReturn:t.dialysisReturn===true,driveMiles:Number.isFinite(t.driveMiles)?t.driveMiles:null,driveMilesEstimated:!!t.driveMilesEstimated})));
         importedHistory=Array.isArray(obj.data.completedRunHistory)?
@@ -197,6 +197,7 @@
           ' ride reverses these stops. Confirm it’s the same rider to fill in the name and mark the later ride as Return.</p>'+
           '<button type="button" class="btn" id="mrConfirm'+i+'">Confirm '+esc(suggested.name)+'</button></div>':
           !row.riderName&&!row.who?'<p class="notice">Rider name needed for this run.</p>':'')+
+        '<p id="mrContact'+i+'" class="small muted" hidden></p>'+
         '<div class="field"><label for="mrNotice'+i+'">Pickup reminder - information only</label><select id="mrNotice'+i+'">'+pickupNoticeOptions()+'</select></div>'+
         field('mrFrom'+i,'Pickup address',row.pickupArea)+field('mrTo'+i,'Drop-off address',row.dropArea)+
         (row._historicalDrop?'<p class="notice" id="mrDropHistory'+i+'">Filled from the completed run on '+
@@ -221,6 +222,15 @@
       (sourceText?'<details><summary>Recognized text · edit if needed</summary><label class="sr-only" for="manifestRawText">Recognized text</label><textarea id="manifestRawText" rows="10">'+esc(sourceText)+'</textarea><button class="btn" id="manifestReparse">Re-read corrected text</button></details>':'')+
       '',
       '<button class="btn primary" id="applyManifest">'+(mode==='merge'?'Apply Manifest Changes':'Start New Day')+'</button><button class="btn" id="closeModal">Cancel</button>');
+    function showContact(row,index){
+      const name=$('mrName'+index).value.trim();
+      const riderReference=name===(row.riderName||row.who||'').trim()?row.riderReference:undefined;
+      const existing=state.trips.find(t=>t.id===$('mrTarget'+index).value);
+      const hint=$('mrTarget'+index).value==='skip'?'':contactRoster?.hint(existing||{riderName:name,riderReference})??'';
+      const message=$('mrContact'+index);
+      message.textContent=hint;
+      message.hidden=!hint;
+    }
     draft.forEach((row,i)=>{$('mrNotice'+i).value=row.pickupNotice;$('mrTarget'+i).value=row._target;$('mrKind'+i).value=row.kind==='Return'?'Return':'Outbound';});
     suggestions.forEach((suggested,i)=>{
       if(!suggested)return;
@@ -237,6 +247,7 @@
         $('mrName'+i).value=checked.name;
         $('mrKind'+checked.index).value='Return';
         $('mrSuggestion'+i).textContent='Rider confirmed. The '+fmt(checked.scheduled)+' ride is marked Return.';
+        showContact(draft[i],i);
         $('mrName'+i).focus();
         $('manifestApplyError').textContent='';
       };
@@ -255,9 +266,11 @@
       const button=$('mrDelete'+index);
       function updateRow(){
         if(button)button.textContent=target.value==='skip'?'Restore Run':'Delete Run';
+        showContact(row,index);
         updateRideCount();
       }
       target.onchange=updateRow;
+      $('mrName'+index).oninput=()=>showContact(row,index);
       const drop=$('mrTo'+index),notice=$('mrDropHistory'+index),issue=$('mrDropIssue'+index);
       if(notice||issue)drop.oninput=()=>{
         if(notice)notice.hidden=drop.value.trim()!==row._historicalDrop.dropArea;
@@ -309,7 +322,8 @@
         const target=$('mrTarget'+i).value;
         const row={riderName,who:riderName.split(/\s+/)[0],
           riderReference:contactUnchanged?saved.riderReference:undefined,
-          manifestPhone:contactUnchanged?saved.manifestPhone:undefined,scheduled:fromTime($('mrPickup'+i).value),scheduledDrop:fromTime($('mrDrop'+i).value),
+          manifestPhone:contactUnchanged?saved.manifestPhone:undefined,notes:contactUnchanged?saved.notes:undefined,
+          scheduled:fromTime($('mrPickup'+i).value),scheduledDrop:fromTime($('mrDrop'+i).value),
           pickupArea:$('mrFrom'+i).value.trim(),dropArea:$('mrTo'+i).value.trim(),kind:$('mrKind'+i).value,pickupNotice:$('mrNotice'+i).value,dialysisReturn:$('mrNotice'+i).value==='dialysis',driveMiles:saved.driveMiles??null,driveMilesEstimated:!!saved.driveMilesEstimated};
         if(target!=='skip'&&saved._historicalDrop?.dropArea===row.dropArea){
           const match=M.historicalDrop({...row,dropArea:''},serviceDate,records);

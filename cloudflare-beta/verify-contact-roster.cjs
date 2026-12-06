@@ -32,10 +32,15 @@ test('the local roster matches by reference and protects saved verification', as
   await importCsv(fs.readFileSync('assets/contact-roster-example.csv','utf8'));
   assert.match(status.textContent,/4 total/);
   assert.equal(resolve({who:'Kai L.'}).phone,null,'The same name never supplies a number');
+  assert.equal(resolve({riderName:'  KAI   LANE '}).phone,'+16315550101');
+  assert.match(resolve({riderName:'Kai Lane'}).notes,/main entrance/);
+  assert.equal(resolve({riderName:'Kai Lane',skipRosterMatch:true}).phone,null);
+  assert.equal(resolve({riderName:'Kai Lane',riderReference:'MISSING'}).phone,null);
   assert.equal(resolve({riderReference:'DEMO-001',manifestPhone:'+16315550102'}).phone,'+16315550101');
   assert.match(resolve({riderReference:'DEMO-001',manifestPhone:'+16315550102'}).label,/Manifest number differs/);
   assert.equal(resolve({riderReference:'DEMO-001',manifestPhone:'631-555-0101'}).label.includes('differs'),false);
   assert.equal(resolve({riderReference:'DEMO-002'}).phone,'+16315550102');
+  assert.equal(resolve({riderName:'Kai Lewis'}).phone,'+16315550102','A five-column refresh keeps the saved full name');
   assert.equal(resolve({riderReference:'DEMO-003'}).verified,false);
   assert.equal(resolve({riderReference:'DEMO-004'}).phone,null);
   assert.equal(resolve({phone:'(631) 555-0104'}).verified,true);
@@ -69,6 +74,18 @@ test('the local roster matches by reference and protects saved verification', as
   assert.equal(resolve(trip).verified,true);
   vm.runInContext(rosterScript,context);
   assert.equal(resolve({id:'another-run',riderReference:'DEMO-003'}).phone,'+16315550105');
+
+  await importCsv(csv('LEGACY,Blair,E,631-555-0107,'));
+  assert.match(context.contactRoster.hint({riderName:'Blair Example'}),/Confirm/);
+  assert.equal(resolve({riderName:'Blair Example'}).phone,null);
+  await importCsv('Full Name,Phone Number,Verified On,Notes\nBlair Example,631-555-0107,,Use the side entrance.');
+  assert.equal(resolve({riderName:'Blair Example'}).phone,'+16315550107');
+  assert.equal(resolve({riderName:'Blair Example'}).notes,'Use the side entrance.');
+  await importCsv('Full Name,Phone Number,Verified On,Notes\nBlair Example,631-555-0107,,Ask at the desk.');
+  assert.equal(resolve({riderName:'Blair Example'}).notes,'Ask at the desk.');
+  await importCsv('Full Name,Phone Number\nBlair Example,631-555-0107\nBlair Example,631-555-0108');
+  assert.match(context.contactRoster.hint({riderName:'Blair Example'}),/Confirm/);
+  assert.equal(resolve({riderName:'Blair Example'}).phone,null);
 });
 
 test('manifest contact metadata never becomes a verified number', () => {
@@ -78,6 +95,7 @@ test('manifest contact metadata never becomes a verified number', () => {
   assert.equal(newTrip.phone,'');
   assert.equal(newTrip.riderReference,'DEMO-001');
   assert.equal(newTrip.manifestPhone,'+16315550109');
+  assert.equal(manifest.newTrip({...row,notes:'Wait by the station entrance.'},'F-002').notes,'Wait by the station entrance.');
   const other={...row,riderReference:'DEMO-002'};
   assert.equal(manifest.possibleDuplicate(row,other),false);
   assert.throws(()=>manifest.merge({trips:[newTrip]},[{row:other,target:newTrip.id}],480),/Rider references differ/);

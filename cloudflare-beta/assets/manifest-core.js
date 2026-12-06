@@ -198,7 +198,7 @@
     pickupArea:row.pickupArea.trim(),dropArea:row.dropArea.trim(),kind:row.kind==='Return'?'Return':'Outbound',pickupNotice:row.pickupNotice||(row.dialysisReturn===true?'dialysis':'auto'),dialysisReturn:row.dialysisReturn===true,
     ...(row.riderReference?{riderReference:row.riderReference}:{}),
     ...(row.manifestPhone?{manifestPhone:row.manifestPhone}:{}),
-    status:0,actual:{},outcome:null,notes:'',phone:'',fare:null,drive:null,driveMiles:row.driveMiles??null,driveMilesEstimated:!!row.driveMilesEstimated,reposition:null,repositionMiles:null,combinedApproach:null};}
+    status:0,actual:{},outcome:null,notes:row.notes||'',phone:'',fare:null,drive:null,driveMiles:row.driveMiles??null,driveMilesEstimated:!!row.driveMilesEstimated,reposition:null,repositionMiles:null,combinedApproach:null};}
   function merge(day,entries,now){
     const out=clone(day),before=clone(day.trips),used=new Set(),scheduleChanged=new Set(),changes={added:[],updated:[],preserved:[]};
     let seq=Math.max(out.tripSeq||0,...out.trips.map(t=>+(String(t.id).match(/(\d+)$/)?.[1]||0)));
@@ -220,6 +220,7 @@
       if(locked(t)){changes.preserved.push(t.id);continue;}
       const oldRoute=[t.pickupArea,t.dropArea].join('|');
       const patch={pickupNotice:row.pickupNotice??t.pickupNotice??(t.dialysisReturn===true?'dialysis':'auto'),dialysisReturn:row.dialysisReturn===undefined?t.dialysisReturn===true:row.dialysisReturn,scheduled:row.scheduled,scheduledDrop:row.scheduledDrop??t.scheduledDrop??null,pickupArea:row.pickupArea.trim(),dropArea:row.dropArea.trim(),kind:row.kind||t.kind||'Outbound'};
+      if(row.notes&&!t.notes&&samePerson(t,row))patch.notes=row.notes;
       if(row.manifestPhone&&samePerson(t,row)&&
         (t.riderReference||'')===(row.riderReference||''))t.manifestPhone=row.manifestPhone;
       if(Object.keys(patch).some(k=>t[k]!==patch[k])){

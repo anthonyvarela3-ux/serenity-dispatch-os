@@ -1,5 +1,5 @@
-Rider Reference,First Name,Last Initial,Phone Number,Verified On
-DEMO-001,Kai,L,(631) 555-0101,2026-12-01
-DEMO-002,Kai,L,(631) 555-0102,2026-12-01
-DEMO-003,Riley,T,(631) 555-0103,
-DEMO-004,Parker,C,,
+Rider Reference,First Name,Last Initial,Phone Number,Verified On,Full Name,Notes
+DEMO-001,Kai,L,(631) 555-0101,2026-12-01,Kai Lane,Meet at the library's main entrance.
+DEMO-002,Kai,L,(631) 555-0102,2026-12-01,Kai Lewis,
+DEMO-003,Riley,T,(631) 555-0103,,Riley Trent,
+DEMO-004,Parker,C,,,Parker Cole,

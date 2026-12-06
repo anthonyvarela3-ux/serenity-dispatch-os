@@ -21,8 +21,9 @@ Reuse original CV4 town centers. Prefer saved loaded mileage. Otherwise estimate
 
 ## Customer contacts and separate-phone testing
 
-- Import the contact roster CSV from Settings. Store it separately in browser storage and match by Rider Reference. For trips without a reference, the driver explicitly links the roster entry from Customer. A matching name alone never supplies a number.
-- Show the roster's first name and last initial in the Customer contact view. Prefer the roster number when verified, preserve a saved verified number against an older or unverified roster import, and flag a differing manifest number without using it.
+- Import the contact roster CSV from Settings and store it in browser storage. Use a unique full-name match, a remembered name confirmed by the driver, or an existing Rider Reference. Keep the legacy roster format and ask for confirmation in Customer when the roster supplies only a first name and initial or more than one entry matches. The driver does not assign customer IDs.
+- Show contact details in Customer. A saved rider note fills an empty run note; notes supplied for a specific run take precedence. A saved customer note is reused on later runs.
+- Prefer the roster number when verified, preserve a saved verified number against an older or unverified roster import, and flag a differing manifest number without using it.
 - Show an unverified roster number as unverified and disable its copy action. The driver can save a newly verified number in Customer. Linked edits persist across manifests. Legacy per-run verified numbers remain available.
 - The work iPad shows or copies the verified recipient and prepares EN/ES drafts. Calls and texts are made manually on the separate phone. The test build opens no dialer, device SMS, Google Messages, or Google Voice integration.
 - One-tap templates include 10m Out, Running Early, At Curb, Running Late and Confirm Pickup. Keep courtesy wording stable across clock updates, trip states, missing forecasts and completed runs.

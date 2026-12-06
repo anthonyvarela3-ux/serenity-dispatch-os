@@ -4,7 +4,12 @@ contactRoster=(()=>{
   const key=STORE+'_contact_roster_v1';
   const status=$('contactRosterStatus');
   const picker=$('contactRosterFile');
-  const label=contact=>contact.firstName+(contact.lastInitial?' '+contact.lastInitial+'.':'');
+  const label=contact=>contact.fullName||contact.firstName+(contact.lastInitial?' '+contact.lastInitial+'.':'');
+  const nameKey=value=>String(value??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+  function fullNameKey(value){
+    const name=nameKey(value),parts=name.split(' ');
+    return parts.length>1&&[parts[0],parts.at(-1)].every(part=>(part.match(/\p{L}/gu)?.length??0)>1)?name:'';
+  }
   let contacts=new Map();
   let readSequence=0;
 
@@ -61,32 +66,60 @@ contactRoster=(()=>{
   function parse(text){
     const [header=[],...rows]=csvRows(text.replace(/^\uFEFF/,''));
     const columns=header.map(value=>value.toLowerCase());
-    const fields=['rider reference','first name','last initial','phone number','verified on'];
-    const indices=fields.map(name=>columns.indexOf(name));
-    if(indices.includes(-1)||fields.some(name=>columns.indexOf(name)!==columns.lastIndexOf(name))){
-      throw Error('Use the contact roster template with the five named columns.');
+    const legacyFields=['rider reference','first name','last initial','phone number','verified on'];
+    const fields=[...legacyFields,'full name','notes'];
+    const fullNames=columns.includes('full name');
+    if((!fullNames&&!legacyFields.every(name=>columns.includes(name)))||
+      fields.some(name=>columns.indexOf(name)!==columns.lastIndexOf(name))){
+      throw Error('Use the contact roster template or a CSV with a Full Name column.');
     }
     if(!rows.length||rows.length>2000)throw Error('Use a roster with 1 to 2,000 contact rows.');
-    const result=new Map();
-    rows.forEach((row,i)=>{
-      const [reference,firstName,rawInitial,rawPhone,verifiedOn]=indices.map(index=>row[index]??'');
-      const lastInitial=rawInitial.replace(/\.$/,'').toUpperCase();
+    const references=new Set(),namesWithoutReference=new Set();
+    const indices=fields.map(name=>columns.indexOf(name));
+    return rows.map((row,i)=>{
+      const [reference,firstName,rawInitial,rawPhone,verifiedOn,fullName,notes]=indices.map(index=>row[index]??'');
+      const lastInitial=(rawInitial.replace(/\.$/,'')||(fullName?[...fullName.split(/\s+/).at(-1)][0]:'')).toUpperCase();
       const phone=messagePhone(rawPhone);
+      const fullKey=fullNameKey(fullName);
       const date=new Date(verifiedOn+'T00:00:00Z');
       const validDate=/^\d{4}-\d{2}-\d{2}$/.test(verifiedOn)&&
         Number.isFinite(+date)&&date.toISOString().slice(0,10)===verifiedOn&&verifiedOn<=localServiceDate();
-      if(!validRiderReference(reference)||!firstName||firstName.length>80||
+      if((reference&&!validRiderReference(reference))||(!fullKey&&(!reference||!firstName))||
+        (fullName&&!fullKey)||fullName.length>160||firstName.length>80||notes.length>2000||
         (lastInitial&&!/^\p{L}$/u.test(lastInitial))||(rawPhone&&!phone)||(verifiedOn&&(!phone||!validDate))){
-        throw Error('Check the rider reference, name, phone and verification date in contact row '+(i+1)+'.');
+        throw Error('Check the name, phone, verification date or notes in contact row '+(i+1)+'.');
       }
-      if(result.has(reference))throw Error('Duplicate rider reference in contact row '+(i+1)+'.');
-      result.set(reference,{reference,firstName,lastInitial,phone,verifiedOn});
+      const nameAndPhone=JSON.stringify([fullKey,phone]);
+      if(reference&&references.has(reference))throw Error('Duplicate rider reference in contact row '+(i+1)+'.');
+      if(!reference&&namesWithoutReference.has(nameAndPhone))throw Error('Duplicate name and phone in contact row '+(i+1)+'.');
+      if(reference)references.add(reference);
+      else namesWithoutReference.add(nameAndPhone);
+      return {reference,firstName:firstName||fullName.split(/\s+/)[0],lastInitial,phone,verifiedOn,fullName,notes};
     });
-    return result;
+  }
+
+  function match(trip){
+    if(trip?.riderReference)return {entry:contacts.get(trip.riderReference),candidates:[]};
+    if(trip?.skipRosterMatch)return {entry:null,candidates:[]};
+    const name=fullNameKey(trip?.riderName||trip?.who);
+    if(!name)return {entry:null,candidates:[]};
+    const matches=[...contacts.values()].filter(entry=>fullNameKey(entry.fullName)===name||entry.confirmedNames?.includes(name));
+    if(matches.length)return {entry:matches.length===1?matches[0]:null,candidates:matches};
+    const parts=name.split(' ');
+    const candidates=[...contacts.values()].filter(entry=>!entry.fullName&&!entry.confirmedNames?.length&&
+      nameKey(entry.firstName)===parts[0]&&nameKey(entry.lastInitial)===[...parts.at(-1)][0]);
+    return {entry:null,candidates};
+  }
+
+  function hint(trip){
+    const {entry,candidates}=match(trip);
+    if(entry)return 'Saved customer found. Phone and notes are available in Customer when saved.';
+    if(candidates.length)return 'Confirm the roster contact in Customer before using saved details.';
+    return '';
   }
 
   function resolve(trip){
-    const entry=contacts.get(trip?.riderReference);
+    const {entry,candidates}=match(trip);
     const saved=messagePhone(trip?.phone);
     const name=entry?label(entry):'';
     const verified=!!(entry?.verifiedOn||saved);
@@ -100,8 +133,9 @@ contactRoster=(()=>{
     else if(phone)details.push('Roster number unverified.');
     else details.push('No verified number saved.');
     if(trip?.riderReference&&!entry)details.push('Rider reference is absent from this roster.');
+    if(!entry&&candidates.length)details.push('Use Link Saved Customer to confirm this rider.');
     if(mismatch)details.push('Manifest number differs. The verified number is shown.');
-    return {name,phone,verified,label:details.join(' · ')};
+    return {name,phone,verified,notes:entry?.notes??'',linked:!!entry,label:details.join(' · ')};
   }
 
   picker.onchange=async event=>{
@@ -113,23 +147,42 @@ contactRoster=(()=>{
       if(file.size>1024*1024)throw Error('Choose a CSV smaller than 1 MB.');
       const contents=await file.text();
       if(current!==readSequence)return;
-      const incoming=parse(contents);
       const next=load();
+      const incoming=parse(contents);
+      const assigned=new Set(incoming.map(record=>record.reference).filter(Boolean));
       let kept=0;
-      for(const [reference,record] of incoming){
+      let seq=0;
+      for(const record of incoming){
+        if(!record.reference){
+          const name=fullNameKey(record.fullName);
+          const existing=[...next.values()].filter(entry=>entry.generatedReference&&fullNameKey(entry.fullName)===name);
+          const exact=existing.filter(entry=>entry.phone===record.phone);
+          const sameNameCount=incoming.filter(row=>fullNameKey(row.fullName)===name).length;
+          const prior=exact.length===1?exact[0]:existing.length===1&&sameNameCount===1?existing[0]:null;
+          if(prior&&!assigned.has(prior.reference))record.reference=prior.reference;
+          else do{record.reference='LOCAL-'+(++seq);}while(next.has(record.reference)||assigned.has(record.reference));
+          record.generatedReference=true;
+          assigned.add(record.reference);
+        }
+        const reference=record.reference;
         const previous=next.get(reference);
         if(previous?.verifiedOn&&(
           !record.verifiedOn||record.verifiedOn<previous.verifiedOn||
           (record.verifiedOn===previous.verifiedOn&&record.phone!==previous.phone)
         )){
           kept++;
-          continue;
+          record.phone=previous.phone;
+          record.verifiedOn=previous.verifiedOn;
         }
-        next.set(reference,record);
+        const samePerson=previous&&(previous.fullName&&record.fullName?
+          fullNameKey(previous.fullName)===fullNameKey(record.fullName):
+          nameKey(previous.firstName)===nameKey(record.firstName)&&previous.lastInitial===record.lastInitial);
+        if(previous&&!samePerson&&previous.verifiedOn)throw Error('A saved verified contact has a different name. Check the roster before importing.');
+        next.set(reference,samePerson?{...previous,...record,fullName:record.fullName||previous.fullName,notes:record.notes||previous.notes}:record);
       }
       write(next);
       render();
-      status.textContent=incoming.size+' contacts read. '+kept+' saved verified numbers kept. '+next.size+' total on this device.';
+      status.textContent=incoming.length+' contacts read. '+kept+' saved verified numbers kept. '+next.size+' total on this device.';
     }catch(error){
       if(current===readSequence)status.textContent='Roster unchanged. '+(error.message||'Could not save the file in this browser.');
     }
@@ -139,39 +192,61 @@ contactRoster=(()=>{
     const trip=selected();
     if(!trip)return;
     if(!contacts.size){toast('Import a Contact Roster CSV in Settings first.');return;}
-    const options=[...contacts.values()].map(entry=>'<option value="'+esc(entry.reference)+'">'+
-      esc(label(entry)+' · '+entry.reference)+'</option>').join('');
-    modal('Link a roster contact',
-      '<p>Confirm the rider reference for '+esc(trip.who)+' on '+esc(trip.id)+'.</p>'+
+    const {entry,candidates}=match(trip);
+    const name=fullNameKey(trip.riderName||trip.who);
+    const options=[...new Set([...candidates,...contacts.values()])].map(contact=>'<option value="'+esc(contact.reference)+'">'+
+      esc(label(contact)+(contact.phone?' · phone ends in '+contact.phone.slice(-4):''))+'</option>').join('');
+    modal('Link saved customer',
+      '<p>Choose the saved customer for '+esc(trip.riderName||trip.who)+'.</p>'+
       '<div class="field"><label for="contactReference">Roster contact</label><select id="contactReference">'+
-      '<option value="">No roster link</option>'+options+'</select></div>',
-      '<button class="btn primary" id="saveContactReference">Save Rider Link</button><button class="btn" id="closeModal">Cancel</button>');
-    $('contactReference').value=contacts.has(trip.riderReference)?trip.riderReference:'';
+      '<option value="">Choose a customer</option><option value="!none">Use no saved contact for this run</option>'+options+'</select></div>'+
+      (name?'<label><input type="checkbox" id="rememberRiderName" '+(!entry&&candidates.length<=1?'checked':'')+'> Remember this name for future imports</label>':'')+
+      '<p id="linkRiderError" role="alert"></p>',
+      '<button class="btn primary" id="saveContactReference">Save Customer Link</button><button class="btn" id="closeModal">Cancel</button>');
+    $('contactReference').value=entry?.reference||(trip.skipRosterMatch?'!none':'');
     $('closeModal').onclick=closeModal;
     $('saveContactReference').onclick=()=>{
-      const reference=$('contactReference').value;
+      const choice=$('contactReference').value;
+      if(!choice){$('linkRiderError').textContent='Choose a customer or use no saved contact.';return;}
+      const reference=choice==='!none'?'':choice;
       if(!state.trips.includes(trip)||trip!==selected()||(reference&&!contacts.has(reference))){
         closeModal();
         toast('The trip or roster changed. Open the rider link again.');
         return;
       }
+      if(reference&&name&&$('rememberRiderName')?.checked){
+        try{
+          const next=load(),saved=next.get(reference);
+          if(!saved)throw Error('The roster changed. Open the customer link again.');
+          const names=saved.confirmedNames??[];
+          if(!names.includes(name)&&fullNameKey(saved.fullName)!==name){
+            next.set(reference,{...saved,confirmedNames:[...names,name]});
+            write(next);
+          }
+        }catch(error){$('linkRiderError').textContent=error.message;return;}
+      }
       closeModal();
-      if(reference===(trip.riderReference??''))return;
-      change('Update roster link for '+trip.id,()=>{
-        if(reference)trip.riderReference=reference;
-        else delete trip.riderReference;
+      change('Update saved customer for '+trip.id,()=>{
+        if(reference){
+          trip.riderReference=reference;
+          delete trip.skipRosterMatch;
+        }else{
+          delete trip.riderReference;
+          trip.skipRosterMatch=true;
+        }
       });
     };
   };
 
   function saveVerified(trip,phone){
-    if(!contacts.has(trip.riderReference))return false;
+    const {entry}=match(trip);
+    if(!entry)return false;
     const feedback=$('copyPhoneFeedback');
     if(!phone){feedback.textContent='Enter a number to verify for this roster contact.';return true;}
     try{
-      const next=load(),entry=next.get(trip.riderReference);
-      if(!entry)throw Error('The roster changed. Link this rider again.');
-      next.set(entry.reference,{...entry,phone,verifiedOn:localServiceDate()});
+      const next=load(),saved=next.get(entry.reference);
+      if(!saved)throw Error('The roster changed. Link this rider again.');
+      next.set(saved.reference,{...saved,phone,verifiedOn:localServiceDate()});
       write(next);
       render();
       feedback.textContent='Verified number saved to the roster on this device.';
@@ -181,10 +256,24 @@ contactRoster=(()=>{
     return true;
   }
 
+  function saveNote(trip,notes){
+    const {entry}=match(trip);
+    if(!entry||trip.notes)return false;
+    try{
+      const next=load(),saved=next.get(entry.reference);
+      if(!saved)throw Error('The roster changed. Link this rider again.');
+      next.set(saved.reference,{...saved,notes});
+      write(next);
+      render();
+      toast('Customer note saved.');
+    }catch(error){toast('Note unchanged. '+error.message);}
+    return true;
+  }
+
   reload();
   window.addEventListener('storage',event=>{
     if(event.key===key||event.key===null){reload();render();}
   });
-  return {resolve,saveVerified};
+  return {resolve,hint,saveVerified,saveNote};
 })();
 render();
