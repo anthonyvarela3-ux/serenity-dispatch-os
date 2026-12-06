@@ -135,6 +135,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .header-info{width:auto;margin-right:105px}.header-info > .flex{margin:0}.quickdock{padding:4px;box-shadow:none}
 .quickdock .btn{min-width:80px;min-height:44px}.mainnav{top:0;margin-top:8px;padding:8px 0}.mainnav .btn{font-size:1rem;min-width:110px}
 .workspace-actions{margin:9px 0}.workspace-actions .btn{min-height:44px}.section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:5px 0 14px}
+.manifest-service-day{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin-top:6px;font-size:1rem;font-weight:800}
+.manifest-service-day .small,.manifest-service-day .tag{font-size:.8125rem}
 .section-heading h1{font-size:1.3125rem;margin:0}.section-heading p{margin:5px 0 0}.overview-grid{grid-template-columns:minmax(0,1.2fr) minmax(300px,1fr)}
 #overview .checkpoints{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.checkpoint-info{padding:12px;background:var(--inset);border:1px solid var(--border);border-radius:10px}
 .checkpoint-label{display:block;font-size:0.875rem;color:var(--muted)}.checkpoint-time{display:block;font-size:1.5625rem;font-weight:800;margin-top:5px}
@@ -301,7 +303,13 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 </style></head><body><div class="quickdock" role="group" aria-label="Display theme">
 
 <button class="btn" id="themeToggle" type="button">☾ Night</button>
-</div><div class="shell"><header class="top"><div><div class="brand">SERENITY <span class="brand-name">DISPATCH OS</span></div><div class="sub">Cloudflare Demo 003 · Pickup-anchored planning · Public-landmark simulation · NO REAL PATIENT DATA</div></div><div class="header-info"><div class="flex"><span class="pill" id="modeBadge">DEVICE TIME · AUTO</span><strong id="clockTop">—</strong></div></div></header>
+</div><div class="shell"><header class="top"><div><div class="brand">SERENITY <span class="brand-name">DISPATCH OS</span></div><div class="sub">Cloudflare Demo 003 · Pickup-anchored planning · Public-landmark simulation · NO REAL PATIENT DATA</div>
+<div class="manifest-service-day" aria-live="polite">
+  <span class="small muted" id="manifestDateLabel" hidden>Manifest date</span>
+  <time id="dispatchServiceDate" hidden></time>
+  <span id="dispatchDateMissing" class="muted">No manifest date set</span>
+  <span id="dispatchServiceDay" class="tag" hidden></span>
+</div></div><div class="header-info"><div class="flex"><span class="pill" id="modeBadge">DEVICE TIME · AUTO</span><strong id="clockTop">—</strong></div></div></header>
 <nav class="mainnav"><a class="btn" id="serenityHome" href="https://serenity-fleet-dispatch.trustworthybiscuit.chatgpt.site/">← Serenity Home</a><button class="btn" data-tab="overview">Overview</button><button class="btn active" data-tab="dispatch">Dispatch</button><button class="btn" data-tab="customer">Customer</button><button class="btn" data-tab="settings">Settings</button><button class="btn" id="openAskDispatch">Ask Dispatch</button><button class="btn" id="findGas" type="button" aria-haspopup="dialog">Find Gas</button><div class="eta-toolbar" aria-label="Traffic estimates"><button class="btn primary" id="updateEtas" title="Use available device location and refresh all remaining routes">Update ETAs</button><span id="etaFreshness" role="status">Traffic last updated: —</span>
   <div class="text-size-controls" role="group" aria-label="Text size">
     <span id="textSizeValue" role="status">Text size 100%</span>
@@ -1819,6 +1827,7 @@ let showLeaveNow=true;
 function render(refreshOnly=false){
 const now=currentTime(),clock=forecastTime(now);
 lastRenderedTime=now;lastRenderedDate=localServiceDate();
+renderDispatchDate(lastRenderedDate);
 const focus=refreshOnly?document.activeElement:null;
 const proj=project(clock,now),unfinished=state.trips.filter(t=>!t.outcome&&t.status<6),finished=state.trips.filter(t=>t.outcome||t.status===6),next=unfinished[0];
 renderPickupOutlook(unfinished,proj);
@@ -2114,6 +2123,34 @@ const serviceDateFormatter=new Intl.DateTimeFormat('en-CA',{
   timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'
 });
 function localServiceDate(at=Date.now()){return serviceDateFormatter.format(new Date(at))}
+const dispatchDateFormatter=new Intl.DateTimeFormat('en-US',{
+  timeZone:'UTC',weekday:'long',month:'long',day:'numeric',year:'numeric'
+});
+function renderDispatchDate(today){
+  const date=state.serviceDate;
+  const day=new Date(date+'T00:00:00Z');
+  const valid=/^\d{4}-\d{2}-\d{2}$/.test(date??'')&&Number.isFinite(+day)&&day.toISOString().slice(0,10)===date;
+  const time=$('dispatchServiceDate'),missing=$('dispatchDateMissing'),status=$('dispatchServiceDay');
+  time.hidden=status.hidden=$('manifestDateLabel').hidden=!valid;
+  missing.hidden=valid;
+  if(!valid){
+    time.removeAttribute('datetime');
+    time.textContent='';
+    status.textContent='';
+    return;
+  }
+  const formatted=dispatchDateFormatter.format(day);
+  if(time.textContent!==formatted){
+    time.textContent=formatted;
+    time.setAttribute('datetime',date);
+  }
+  const past=date<today;
+  const relative=past?'Past manifest':date===today?'Today':
+    +day-Date.parse(today+'T00:00:00Z')===86400000?'Tomorrow':'Upcoming';
+  if(status.textContent!==relative)status.textContent=relative;
+  status.classList.toggle('yellow',past);
+}
+
 
 function previewingServiceDay(){
   return usesDeviceTime()&&/^\d{4}-\d{2}-\d{2}$/.test(state.serviceDate??'')&&state.serviceDate>localServiceDate();
@@ -2123,13 +2160,19 @@ function currentTime(){
 }
 const activePointers=new Set();
 function refreshLiveClock(){
-  if(document.visibilityState!=='hidden')updateWeather();
-  if(!usesDeviceTime()||document.visibilityState==='hidden'||activePointers.size)return;
+  if(document.visibilityState==='hidden')return;
+  updateWeather();
+  if(activePointers.size)return;
+  const today=localServiceDate();
+  if(!usesDeviceTime()){
+    if(today!==lastRenderedDate){renderDispatchDate(today);lastRenderedDate=today;}
+    return;
+  }
   if(!$('modalRoot').hidden){
     pickupReminderController?.refreshOpenDraft();
     return;
   }
-  if(currentTime()!==lastRenderedTime||localServiceDate()!==lastRenderedDate)render(true);
+  if(currentTime()!==lastRenderedTime||today!==lastRenderedDate)render(true);
   else pickupReminderController?.offerDraft();
 }
 $('leaveNowToggle').onclick=()=>{showLeaveNow=!showLeaveNow;render();};
