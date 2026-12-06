@@ -4,6 +4,7 @@
   const normalized=x=>String(x??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
   const person=t=>t.riderName||t.who||'';
   const samePerson=(a,b)=>{
+    if(a.riderReference&&b.riderReference)return a.riderReference===b.riderReference;
     const x=person(a).trim(),y=person(b).trim();
     return !!x&&!!y&&(normalized(x)===normalized(y)||(!x.includes(' ')||!y.includes(' '))&&normalized(x.split(/\s+/)[0])===normalized(y.split(/\s+/)[0]));
   };
@@ -91,6 +92,7 @@
     return a.slice(index)===b.slice(index+1);
   }
   function possibleDuplicate(a,b,{ocrOverlap=false}={}){
+    if(a.riderReference&&b.riderReference&&a.riderReference!==b.riderReference)return false;
     const name=normalized(person(a)),other=normalized(person(b));
     if(!name||!other||!Number.isInteger(a.scheduled)||!Number.isInteger(b.scheduled))return false;
     const sameTime=a.scheduled===b.scheduled;
@@ -157,6 +159,8 @@
   }
   function newTrip(row,id){const first=row.who||person(row).split(/\s+/)[0];return {id,who:/^[A-Z][A-Z']+$/.test(first)?first.slice(0,1)+first.slice(1).toLowerCase():first,riderName:person(row),scheduled:row.scheduled,scheduledDrop:row.scheduledDrop??null,
     pickupArea:row.pickupArea.trim(),dropArea:row.dropArea.trim(),kind:row.kind==='Return'?'Return':'Outbound',pickupNotice:row.pickupNotice||(row.dialysisReturn===true?'dialysis':'auto'),dialysisReturn:row.dialysisReturn===true,
+    ...(row.riderReference?{riderReference:row.riderReference}:{}),
+    ...(row.manifestPhone?{manifestPhone:row.manifestPhone}:{}),
     status:0,actual:{},outcome:null,notes:'',phone:'',fare:null,drive:null,driveMiles:row.driveMiles??null,driveMilesEstimated:!!row.driveMilesEstimated,reposition:null,repositionMiles:null,combinedApproach:null};}
   function merge(day,entries,now){
     const out=clone(day),before=clone(day.trips),used=new Set(),scheduleChanged=new Set(),changes={added:[],updated:[],preserved:[]};
@@ -173,9 +177,14 @@
       }
       if(used.has(target))throw Error('Two screenshot rows are assigned to '+target+'. Choose the correct match.');used.add(target);
       const t=out.trips.find(t=>t.id===target);if(!t)throw Error('The selected run no longer exists. Review again.');
+      if(t.riderReference&&row.riderReference&&t.riderReference!==row.riderReference){
+        throw Error('Rider references differ for '+t.id+'. Choose the correct run or add a separate assignment.');
+      }
       if(locked(t)){changes.preserved.push(t.id);continue;}
       const oldRoute=[t.pickupArea,t.dropArea].join('|');
       const patch={pickupNotice:row.pickupNotice??t.pickupNotice??(t.dialysisReturn===true?'dialysis':'auto'),dialysisReturn:row.dialysisReturn===undefined?t.dialysisReturn===true:row.dialysisReturn,scheduled:row.scheduled,scheduledDrop:row.scheduledDrop??t.scheduledDrop??null,pickupArea:row.pickupArea.trim(),dropArea:row.dropArea.trim(),kind:row.kind||t.kind||'Outbound'};
+      if(row.manifestPhone&&samePerson(t,row)&&
+        (t.riderReference||'')===(row.riderReference||''))t.manifestPhone=row.manifestPhone;
       if(Object.keys(patch).some(k=>t[k]!==patch[k])){
         t.manifestRevisions??=[];t.manifestRevisions.push({at:now,before:{scheduled:t.scheduled,scheduledDrop:t.scheduledDrop??null,pickupArea:t.pickupArea,dropArea:t.dropArea,kind:t.kind},after:clone(patch)});
         if(t.scheduled!==patch.scheduled||(t.scheduledDrop??null)!==patch.scheduledDrop||oldRoute!==[patch.pickupArea,patch.dropArea].join('|')||t.kind!==patch.kind)scheduleChanged.add(t.id);

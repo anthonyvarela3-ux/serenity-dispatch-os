@@ -350,17 +350,24 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   <div class="driving-outlook-links"><a href="https://511ny.org/" target="_blank" rel="noopener noreferrer">511NY live traffic &amp; closures</a></div>
 </section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
 <main id="dispatch" class="page hidden"><section class="panel dispatch-panel"><div class="section-heading"><div><h1>Dispatch</h1><p class="small muted">Full-day schedule · Tap a rider for Customer · Hold ◇ for corrections</p></div></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><div class="notice" id="pickupConflicts" role="status" hidden></div><div class="rosthead"><span>Trip</span><span>Rider</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Leave-now ETAs</button></div><p id="leaveNowNote" class="small muted"></p><div id="roster"></div></div></section></main>
-<main id="customer" class="page hidden"><div class="grid"><div class="panel"><div id="customerMain"></div><div class="actions" style="margin-top:14px"><button class="btn" id="reportAddress">Report Wrong Address</button><button class="btn" id="pickupGuidanceButton">Pickup Guidance</button></div><p id="addressReportHint" class="small muted" role="status"></p></div><div class="panel"><div class="paneltitle">DRIVER NOTES <span class="muted small">· Fictional test data only</span></div><div class="field"><label>Customer / facility instructions</label><textarea id="notes" placeholder="Door, pickup point, call preference…"></textarea></div><button class="btn primary" id="saveNotes">Save Notes</button><div class="field"><label for="phone">Verified phone</label><input id="phone" type="tel" autocomplete="off" placeholder="Phone number"></div><div class="actions"><button class="btn" id="copyPhone" type="button">Copy Phone Number</button><button class="btn" id="savePhone">Save Verified Number</button></div><p id="copyPhoneFeedback" class="small muted" role="status"></p><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
+<main id="customer" class="page hidden"><div class="grid"><div class="panel"><div id="customerMain"></div><div class="actions" style="margin-top:14px"><button class="btn" id="reportAddress">Report Wrong Address</button><button class="btn" id="pickupGuidanceButton">Pickup Guidance</button></div><p id="addressReportHint" class="small muted" role="status"></p></div><div class="panel"><div class="paneltitle">DRIVER NOTES <span class="muted small">· Fictional test data only</span></div><div class="field"><label>Customer / facility instructions</label><textarea id="notes" placeholder="Door, pickup point, call preference…"></textarea></div><button class="btn primary" id="saveNotes">Save Notes</button><div class="field"><label for="phone">Verified phone</label><input id="phone" type="tel" autocomplete="off" placeholder="Phone number"></div><p id="contactStatus" class="small" role="status"></p><div class="actions"><button class="btn" id="savePhone">Save Verified Number</button><button class="btn" id="linkRider" type="button">Link Rider Reference</button></div><p id="copyPhoneFeedback" class="small muted" role="status"></p><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
 <div class="actions" aria-label="Message language"><button class="btn" id="messageEn" aria-pressed="true">English</button><button class="btn" id="messageEs" aria-pressed="false">Español</button></div>
 <div class="actions" style="margin-top:10px" aria-label="Message templates">
 <button class="btn" id="macro10">10m Out</button><button class="btn" id="macroEarly">Running Early</button><button class="btn" id="macroCurb">At Curb</button><button class="btn" id="macroLate">Running Late</button><button class="btn" id="macroConfirm">Confirm Pickup</button></div>
 <div class="field"><label for="messagePreview">Message preview</label><textarea id="messagePreview" rows="7" readonly></textarea></div>
 <p id="messageContext" class="small muted" role="status"></p>
 <p class="small" id="messageRecipient"></p>
-<div class="actions"><a class="btn primary" id="openSms" aria-disabled="true">Open SMS Draft</a><a class="btn" id="openMessagesWeb" href="https://messages.google.com/web/" target="_blank" rel="noopener noreferrer" aria-disabled="true">Copy &amp; Open Google Messages</a><button class="btn" id="copyMessage">Copy Message</button><button class="btn" id="openVoice">Copy &amp; Open Google Voice</button><button class="btn" id="voiceAccount" type="button">Google Voice Account</button><button class="btn" id="copyRecipient">Copy Number</button><button class="btn" id="messageMode" type="button">Mode: Review &amp; Send</button></div>
+<div class="actions"><button class="btn" id="copyRecipient">Copy Number</button><button class="btn" id="copyMessage">Copy Message</button><button class="btn" id="messageMode" type="button">Test Sending Rules</button></div>
 <p id="messageFeedback" class="small muted" role="status"></p>
-<p class="micro muted">Review the draft in your messaging app. For Google Voice, paste the copied message and select the recipient.</p></div></div></main>
+<p class="micro muted">Use your separate phone for calls and texts. Serenity displays the number and prepares the message on this device.</p></div></div></main>
 <main id="settings" class="page hidden"><div class="section-heading"><h1>Settings</h1><button class="btn" id="clockMode" aria-pressed="false">Use Device Time</button></div>
+<section class="panel" aria-labelledby="contactRosterTitle">
+  <div class="paneltitle" id="contactRosterTitle">CONTACT ROSTER</div>
+  <div class="field"><label for="contactRosterFile">Import Contact Roster CSV</label><input id="contactRosterFile" type="file" accept=".csv,text/csv"></div>
+  <p id="contactRosterStatus" class="small muted" role="status">Contacts are stored in this browser.</p>
+  <p class="small muted">Use YYYY-MM-DD for Verified On. Leave it blank for an unverified number.</p>
+  <a class="btn" href="/contact-roster-example.csv" download>Download Fictional Roster</a>
+</section>
 <section class="panel" aria-labelledby="latePickupSettingsTitle">
   <div class="paneltitle" id="latePickupSettingsTitle">LATE PICKUP WARNINGS</div>
   <p class="small muted" id="latePickupSettingsStatus" role="status">Late pickup pop-ups are on.</p>
@@ -1867,7 +1874,7 @@ $('customerMain').innerHTML=handoff?
   '<div class="statusline">'+rideStatus(sel,'Status: ')+'<strong>Scheduled '+fmt(sel.scheduled)+'</strong></div>'+
   '<p>'+esc(sel.pickupArea)+'</p>'+pickupGuidance(sel,true)+chainedPickupText(sel,sp)+connectionLabel(sp)+
   '<button class="btn primary big" id="openNextRun">Open Next Run</button>'
-  :sel?'<div class="customer-heading">'+esc(sel.id)+' · '+esc(sel.who)+'</div><div class="statusline">'+rideStatus(sel,'Status: ')+'<span class="small muted">'+esc(sel.kind)+'</span></div>'+pickupGuidance(sel,true)+customerTimes(sel,sp)+pickupWaitForecast(sel,sp,now)+tripWaits(sel)+'<div class="actions"><button class="btn primary big" id="customerAdvance" '+(sel.outcome||sel.status===6?'disabled':'')+'>'+esc(sel.status===0&&!sel.outcome?'Start Pickup':stepLabels[sel.status]||'Done')+'</button><button class="btn" id="customerBack" '+(sel.status===0?'disabled':'')+'>↶ Back</button>'+(sel.status===2&&!sel.outcome?'<button class="btn warn" id="customerNoShow">No Show</button>':'')+'</div>':'<div class="paneltitle" role="status">'+(unfinished.length?'Confirm order with dispatch, then select the trip in Dispatch':'No runs remaining')+'</div>';
+  :sel?'<div class="customer-heading">'+esc(sel.id)+' · '+esc(tripContact(sel).name||sel.who)+'</div><div class="statusline">'+rideStatus(sel,'Status: ')+'<span class="small muted">'+esc(sel.kind)+'</span></div>'+pickupGuidance(sel,true)+customerTimes(sel,sp)+pickupWaitForecast(sel,sp,now)+tripWaits(sel)+'<div class="actions"><button class="btn primary big" id="customerAdvance" '+(sel.outcome||sel.status===6?'disabled':'')+'>'+esc(sel.status===0&&!sel.outcome?'Start Pickup':stepLabels[sel.status]||'Done')+'</button><button class="btn" id="customerBack" '+(sel.status===0?'disabled':'')+'>↶ Back</button>'+(sel.status===2&&!sel.outcome?'<button class="btn warn" id="customerNoShow">No Show</button>':'')+'</div>':'<div class="paneltitle" role="status">'+(unfinished.length?'Confirm order with dispatch, then select the trip in Dispatch':'No runs remaining')+'</div>';
 $('openNextRun')?.addEventListener('click',()=>{
   state.handoff = null;
   persist();
@@ -1878,7 +1885,13 @@ $('customerNoShow')?.addEventListener('click',()=>modifyOutcome(selected(),'No S
 $('customerAdvance')?.addEventListener('click',()=>logStep(selected()));$('customerBack')?.addEventListener('click',()=>backTrip(selected()));if($('customerAdvance')&&!$('customerAdvance').disabled)installHold($('customerAdvance'),()=>stepMenu(selected()));
 if(!refreshOnly){
 $('pickupGuidanceButton').disabled=!sel;
-$('notes').value=sel?.notes||'';$('phone').value=sel?.phone||'';if($('copyPhoneFeedback'))$('copyPhoneFeedback').textContent='';
+$('notes').value=sel?.notes||'';
+const contact=tripContact(sel);
+$('phone').value=contact.phone??'';
+$('linkRider').disabled=!sel;
+$('savePhone').disabled=!sel;
+$('contactStatus').textContent=sel?contact.label:'';
+$('copyPhoneFeedback').textContent='';
 $('manifestRows').innerHTML=state.trips.map(t=>'<div class="event"><strong>'+esc(t.id)+'</strong> · '+esc(t.who)+' · '+fmt(t.scheduled)+' · '+esc(t.kind)+' · '+rideStatus(t)+' <button class="btn" data-edit="'+esc(t.id)+'" style="float:right;padding:4px 7px">Edit</button></div>').join('');for(const k of ['commute','garagePrep','early','firstDrive','hourlyRate','overtimeAfter','overtimeMultiplier'])$(k).value=(k==='early'?Math.max(0,Math.min(15,state.settings.early??10)):state.settings[k])??({hourlyRate:22.5,overtimeAfter:8,overtimeMultiplier:1.5}[k]);
 document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===selectedTab));document.querySelectorAll('.page').forEach(e=>e.classList.toggle('hidden',e.id!==selectedTab));
 }
@@ -1894,7 +1907,8 @@ if(focus&&!focus.isConnected){
 }
 function messagePhone(value){
   const digits=String(value??'').trim().replace(/[\s().-]/g,'');
-  if(/^\+[1-9]\d{7,14}$/.test(digits))return digits;
+  if(/^\+1[2-9]\d{2}[2-9]\d{6}$/.test(digits))return digits;
+  if(/^\+[2-9]\d{7,14}$/.test(digits))return digits;
   if(/^[2-9]\d{2}[2-9]\d{6}$/.test(digits))return '+1'+digits;
   if(/^1[2-9]\d{2}[2-9]\d{6}$/.test(digits))return '+'+digits;
   return null;
@@ -1937,9 +1951,14 @@ function messageFor(t,type,language=t?.messageLanguage??'en',personalize=false,d
   };
   return greeting+(messages[type]??messages['10']);
 }
-function smsDraftUrl(phone,body,apple=false){
-  const recipient=messagePhone(phone);
-  return recipient?'sms:'+recipient+(apple?'&':'?')+'body='+encodeURIComponent(body):null;
+let contactRoster=null;
+function validRiderReference(value){
+  return typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(value);
+}
+function tripContact(trip){
+  if(contactRoster)return contactRoster.resolve(trip);
+  const phone=messagePhone(trip?.phone);
+  return {phone,verified:!!phone,label:phone?'Verified for this run.':'No verified number saved.'};
 }
 function appleSmsDevice(){
   if(typeof navigator==='undefined')return false;
@@ -1960,22 +1979,14 @@ function renderMessages(){
   }
   const draft=messageFor(trip,selectedMessageType);
   $('messagePreview').value=draft;
-  const phone=messagePhone(trip?.phone);
-  $('messageRecipient').textContent=phone?(es?'Destinatario · ':'Recipient · ')+trip.who+' · '+phone:
-    (es?'Guarde un número verificado para abrir SMS.':'Save a verified number to open SMS.');
-  const useMessagesWeb=appleSmsDevice();
-  const link=smsDraftUrl(phone,draft,useMessagesWeb);
-  $('openSms').setAttribute('aria-disabled',String(!link));
-  if(link)$('openSms').setAttribute('href',link);
-  else $('openSms').removeAttribute('href');
-  $('openSms').classList.toggle('primary',!useMessagesWeb);
-  $('openMessagesWeb').classList.toggle('primary',useMessagesWeb);
-  $('openMessagesWeb').setAttribute('aria-disabled',String(!trip));
-  for(const id of ['copyMessage','openVoice'])$(id).disabled=!trip;
-  $('copyRecipient').disabled=!phone;
-  $('messageContext').textContent=!trip?'':
-    (es?'Elija el mensaje que corresponda. Revíselo antes de enviarlo.':
-      'Choose the message that fits. Review it before sending.');
+  const {phone,verified,name}=tripContact(trip);
+  const prefix=es?'Destinatario · ':'Recipient · ';
+  $('messageRecipient').textContent=trip&&phone?prefix+(name||trip.who)+' · '+phone+
+    (verified?'':(es?' · Sin verificar':' · Unverified')):'';
+  $('copyMessage').disabled=!trip;
+  $('copyRecipient').disabled=!verified;
+  $('messageContext').textContent=!trip?'':(es?'Revise el mensaje antes de usar su teléfono.':
+    'Review the message before using your phone.');
 }
 function selectMacro(type){
   selectedMessageType=type;
@@ -1998,86 +2009,24 @@ async function copyMessageText(text){
     return false;
   }
 }
-async function copyForGoogleMessages(text,feedback){
-  // Start copying within the link click so the browser can open the paired tab.
-  const copied=await copyMessageText(text);
-  feedback.textContent=copied?'Message copied. Select the recipient in Google Messages and paste.':
-    'Return to this tab and use Copy Message or copy the preview manually.';
-  return copied;
-}
-$('openMessagesWeb').onclick=async event=>{
-  const trip=selected(),type=selectedMessageType;
-  if(!trip){event.preventDefault();return;}
-  if(await copyForGoogleMessages(messageFor(trip,type),$('messageFeedback')))
-    pickupReminderController?.prepared(trip,type);
-};
-if($('copyPhone'))$('copyPhone').onclick=async()=>{
-  const field=$('phone'),feedback=$('copyPhoneFeedback'),trip=selected();
-  const value=field.value;
-  const number=messagePhone(value);
-  if(!trip||!number){
-    feedback.textContent=value.trim()?'Enter a valid phone number first.':'No phone number to copy.';
-    return;
-  }
-  const copied=await copyMessageText(number);
-  if(trip!==selected()||field.value!==value)return;
-  if(copied){
-    feedback.textContent='Phone number copied. Paste it into Google Voice.';
-  }else{
-    field.focus();
-    field.select();
-    feedback.textContent='Phone number selected. Use your device’s Copy command.';
-  }
-};
 $('messageEn').onclick=()=>setMessageLanguage('en');
 $('messageEs').onclick=()=>setMessageLanguage('es');
 for(const [id,type] of [['macro10','10'],['macroEarly','early'],['macroCurb','curb'],['macroLate','late'],['macroConfirm','confirm']])
   $(id).onclick=()=>selectMacro(type);
 $('copyMessage').onclick=async()=>{
-  renderMessages();
-  const copied=await copyMessageText($('messagePreview').value);
-  if(copied)pickupReminderController?.prepared(selected(),selectedMessageType);
+  const trip=selected(),type=selectedMessageType,draft=messageFor(trip,type);
+  if(!trip)return;
+  const copied=await copyMessageText(draft);
+  if(copied)pickupReminderController?.prepared(trip,type);
+  if(trip!==selected()||type!==selectedMessageType)return;
   $('messageFeedback').textContent=copied?'Message copied.':'Select and copy the message from the preview.';
 };
 $('copyRecipient').onclick=async()=>{
-  const phone=messagePhone(selected()?.phone);
-  if(!phone)return;
+  const trip=selected(),{phone,verified}=tripContact(trip);
+  if(!verified)return;
   const copied=await copyMessageText(phone);
+  if(trip!==selected()||phone!==tripContact(trip).phone)return;
   $('messageFeedback').textContent=copied?'Number copied.':'Select and copy the recipient number above.';
-};
-const voiceAccountKey=STORE+'_voice_account';
-let preferredVoiceAccount='';
-try{preferredVoiceAccount=localStorage.getItem(voiceAccountKey)||'';}catch{}
-function setVoiceAccount(){
-  const entry=prompt('Enter the Google account email you use for Google Voice.',preferredVoiceAccount);
-  if(entry===null)return false;
-  const email=entry.trim().toLowerCase();
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
-    $('messageFeedback').textContent='Enter a valid Google account email.';
-    return false;
-  }
-  preferredVoiceAccount=email;
-  try{localStorage.setItem(voiceAccountKey,email);}catch{
-    $('messageFeedback').textContent='Google Voice account set for this page only.';
-    return true;
-  }
-  $('messageFeedback').textContent='Google Voice account saved on this device.';
-  return true;
-}
-if($('voiceAccount'))$('voiceAccount').onclick=setVoiceAccount;
-$('openVoice').onclick=async()=>{
-  if(!selected()||(!preferredVoiceAccount&&!setVoiceAccount()))return;
-  renderMessages();
-  pickupReminderController?.prepared(selected(),selectedMessageType);
-  const account=new URL('https://accounts.google.com/AccountChooser');
-  account.searchParams.set('Email',preferredVoiceAccount);
-  account.searchParams.set('continue','https://voice.google.com/messages');
-  const copying=copyMessageText($('messagePreview').value);
-  window.open(account.href,'_blank','noopener,noreferrer');
-  const copied=await copying;
-  $('messageFeedback').textContent=copied?
-    'Message copied. Confirm your Google Voice account, select the recipient, and paste.':
-    'Confirm your Google Voice account. Copy the message from this preview if needed.';
 };
 function autoPickupEligibility({verified,optedIn,canceled,sent}){
   if(canceled)return 'Blocked: the pickup is canceled.';
@@ -2088,7 +2037,7 @@ function autoPickupEligibility({verified,optedIn,canceled,sent}){
 }
 if($('messageMode'))$('messageMode').onclick=()=>{
   modal('Pickup message mode',
-    '<p><strong>Review &amp; Send is active.</strong> Serenity prepares the ten-minute update. You review it and send it through your messaging app.</p>'+
+    '<p>Serenity prepares the message on this device. Use your separate phone to send it.</p>'+
     '<p><strong>Automatic Sending is locked.</strong> It needs a connected company-approved sending service and recorded rider permission.</p>'+
     '<div class="field"><label for="autoMessageScenario">Test with a fictional pickup</label><select id="autoMessageScenario"><option value="ready">Verified number and rider opted in</option><option value="optout">Rider opted out</option><option value="unverified">Number unverified</option><option value="canceled">Pickup canceled</option><option value="duplicate">Notice already sent</option></select></div>'+
     '<p id="autoMessageResult" role="status"></p>',
@@ -2100,13 +2049,6 @@ if($('messageMode'))$('messageMode').onclick=()=>{
     $('autoMessageResult').textContent=autoPickupEligibility(sample)||
       'Simulation only: this pickup would qualify for one automatic ten-minute notice.';
   };
-};
-$('openSms').onclick=event=>{
-  renderMessages();
-  if(!messagePhone(selected()?.phone)){
-    event.preventDefault();
-    $('messageFeedback').textContent='Save a verified phone number first.';
-  }else {pickupReminderController?.prepared(selected(),selectedMessageType);$('messageFeedback').textContent='Opening an SMS draft. Copy the preview if your app leaves the message blank.';}
 };
 function stepMenu(t){if(!t)return;modal('Trip options · '+t.id,'<div class="small muted">Actions use the selected clock and can be undone. Corrections preserve event history unless you use Undo.</div><div class="actions" id="stepOptions" style="margin-top:12px">'+stages.map((x,i)=>'<button class="btn" data-stage="'+i+'">'+esc(i===0?'Set Pending':x)+'</button>').join('')+'<button class="btn warn" id="lateCancel">Canceled at Door</button><button class="btn danger" id="cancelAdvance">Canceled in Advance</button></div><p class="small muted">Use a stage button to correct a timestamp/status. Use the main button in Customer to advance one step.</p>');$('stepOptions').querySelectorAll('[data-stage]').forEach(b=>b.addEventListener('click',()=>{closeModal();overrideStatus(t,+b.dataset.stage)}));$('lateCancel').onclick=()=>{closeModal();modifyOutcome(t,'Canceled at Door')};$('cancelAdvance').onclick=()=>{closeModal();modifyOutcome(t,'Canceled in Advance')}}
 function editTrip(t){modal('Edit fictional assignment · '+t.id,'<div class="two trip-entry"><div class="field"><label for="eWho">Fictional rider label</label><input id="eWho" value="'+esc(t.who)+'"></div>'+
@@ -2262,6 +2204,7 @@ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{selectedTab=b.
   const input=$('phone').value.trim();
   const phone=messagePhone(input);
   if(input&&!phone){alert('Enter a 10-digit US number or an international number beginning with +.');return;}
+  if(contactRoster?.saveVerified(trip,phone))return;
   change('Update verified phone for '+trip.id,()=>trip.phone=phone??'');
 };$('addTrip').onclick=addTrip;
 $('exportData').onclick=()=>{const out=deep(state);out.events=out.events.map(({restore,...e})=>e);out.addressReports=addressReportController?.snapshot()??[];download('Serenity_'+(state.serviceDate??'Day')+'_Backup.json',JSON.stringify({format:'serenity-001',data:out},null,2),'application/json')};$('exportLog').onclick=()=>download('Serenity_CloudflareDemo002_Event_Log.json',JSON.stringify(state.events.map(({restore,...e})=>e),null,2),'application/json');$('importData').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>2e6)throw Error('File too large');const obj=JSON.parse(await file.text());if(obj.format!=='serenity-001'||!Array.isArray(obj.data?.trips)||obj.data.trips.length>100||!obj.data.settings||!Array.isArray(obj.data.events))throw Error('Unsupported backup format');const reports=addressReportController?.validateBackup(obj.data.addressReports);if(!confirm('Replace this test day with backup? Export current data first if needed.'))return;addressReportController?.mergeBackup(reports);const restored=deep(obj.data);delete restored.addressReports;change('Import manifest '+(obj.data.serviceDate??''),()=>state=loadRouteScenario(restored));selectedTab='dispatch';render();toast('Manifest loaded · Undo restores previous day')}catch(err){alert('Import failed: '+err.message)}finally{e.target.value=''}};$('reset').onclick=()=>{if(!confirm('Reset all fictional test data and event history? Export a backup first if needed.'))return;state=seed();persist();render()};$('saveSettings').onclick=()=>{const values={};for(const k of ['commute','garagePrep','early','firstDrive','hourlyRate','overtimeAfter','overtimeMultiplier']){values[k]=Number($(k).value);if(!Number.isFinite(values[k])||values[k]<0||values[k]>(k==='hourlyRate'?500:k==='overtimeAfter'?24:k==='overtimeMultiplier'?3:k==='early'?15:180)){alert('Check all settings');return}}change('Update timing assumptions',()=>state.settings={...state.settings,...values})};
@@ -2286,7 +2229,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=leave-now-location-2"></script><script src="/manifest-core.js?v=ocr-recovery-1"></script><script src="/manifest-import.js?v=ocr-recovery-1"></script><script src="/pickup-reminder.js?v=late-pickup-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=2"></script><script src="/work-activity-recovery.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
+</script><script src="/routing.js?v=leave-now-location-2"></script><script src="/manifest-core.js?v=contact-roster-1"></script><script src="/manifest-import.js?v=contact-roster-1"></script><script src="/contact-roster.js?v=1"></script><script src="/pickup-reminder.js?v=manual-phone-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=2"></script><script src="/work-activity-recovery.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
 <div class="gas-dialog-header">
 <h2 id="gasTitle">Find Gas</h2>
 <p class="small muted">Closest stations within 10 miles · straight-line distance</p>

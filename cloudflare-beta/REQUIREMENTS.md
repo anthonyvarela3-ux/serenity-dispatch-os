@@ -19,15 +19,14 @@ https://www.emedny.org/ProviderManuals/Transportation/PDFS/Transportation_Fee_Sc
 
 Reuse original CV4 town centers. Prefer saved loaded mileage. Otherwise estimate between towns using great-circle distance multiplied by 1.25 for roads. Within one town use saved drive minutes at 30 mph, or a three-mile assumption when no duration is provided. Keep these planning estimates labeled in the beta.
 
-## Customer messaging
+## Customer contacts and separate-phone testing
 
-- English and Spanish courtesy messages use Anthony’s relaxed introduction. Confirm Pickup includes scheduled time and pickup location.
-- One-tap templates include 10m Out, Running Early, At Curb, Running Late and Confirm Pickup.
-- 10m Out always states approximately ten minutes. Running Early, At Curb and Running Late are fixed driver-selected messages, independent of the route forecast.
-- Save the message language per trip. Courtesy wording stays stable across clock updates, trip states, missing forecasts and completed runs.
-- Open a device SMS draft with encoded recipient and message, with copy fallback.
-- Google Voice opens its Messages page and copies the draft for the driver to paste and send. Account selection stays with the driver.
-- Recipient phone numbers and manifests remain in browser storage. Opening messaging apps is a deliberate driver action.
+- Import the contact roster CSV from Settings. Store it separately in browser storage and match by Rider Reference. For trips without a reference, the driver explicitly links the roster entry from Customer. A matching name alone never supplies a number.
+- Show the roster's first name and last initial in the Customer contact view. Prefer the roster number when verified, preserve a saved verified number against an older or unverified roster import, and flag a differing manifest number without using it.
+- Show an unverified roster number as unverified and disable its copy action. The driver can save a newly verified number in Customer. Linked edits persist across manifests. Legacy per-run verified numbers remain available.
+- The work iPad shows or copies the verified recipient and prepares EN/ES drafts. Calls and texts are made manually on the separate phone. The test build opens no dialer, device SMS, Google Messages, or Google Voice integration.
+- One-tap templates include 10m Out, Running Early, At Curb, Running Late and Confirm Pickup. Keep courtesy wording stable across clock updates, trip states, missing forecasts and completed runs.
+- The Settings download contains fictional riders and reserved numbers. Testing uses fictional data. Roster data is excluded from Google routing requests and the manifest backup.
 
 ## Persistent daily controls and display
 
@@ -155,7 +154,7 @@ Reuse original CV4 town centers. Prefer saved loaded mileage. Otherwise estimate
 
 - A foreground banner appears once per current service-day run when exactly one uncanceled run is En Route to Pickup and its projected pickup is within ten minutes. It uses the rolling ETA, not the scheduled pickup clock.
 - Suppress future-day previews, simulation, ambiguous en-route targets, conflicts, canceled/arrived/finished runs, and any heads-up while another passenger is still on board/in handoff.
-- Review Pickup Message opens an independent friendly EN/ES draft for the correct rider without replacing the selected trip or unsaved notes. Existing SMS and Google Voice draft fallbacks remain available; no recipient is contacted automatically.
+- Review Pickup Message opens an independent friendly EN/ES draft for the correct rider without replacing the selected trip or unsaved notes. The tablet shows the number and draft for manual use on the separate phone.
 - A nearby draft avoids claiming ten minutes when under five remain; an overdue estimate uses a neutral on-the-way draft. Missing verified phone numbers keep SMS disabled while allowing copy/Google Voice contact selection.
 - Reviewed/dismissed reminders persist in a browser-local, service-day/run ledger. Preparing the regular 10-minute macro also handles the reminder. Neither draft opening nor copying claims delivery or marks the text sent.
 - Uses existing clock/status/ETA refresh and makes zero Google traffic or messaging API calls. The page must be open; background push, unattended SMS delivery and phone-line/provider integration are not connected.

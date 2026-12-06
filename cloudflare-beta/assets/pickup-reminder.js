@@ -88,74 +88,53 @@
     const latest=view.type==='late'?lateCandidate(project()):candidate(project(),currentTime());
     const valid=latest?.key===view.key;
     const body=valid?messageFor(latest.trip,latest.type,undefined,true,latest.delay):'';
-    const phone=valid?messagePhone(latest.trip.phone):null;
-    const changed=view.text.value!==body||view.phone!==phone;
+    const contact=valid?tripContact(latest.trip):null;
+    const phone=contact?.phone??null;
+    const verified=contact?.verified??false;
+    const changed=view.text.value!==body||view.phone!==phone||view.verified!==verified;
     view.text.value=body;
     view.phone=phone;
+    view.verified=verified;
     view.eta.textContent=valid?'Estimated arrival '+fmt(latest.p.pickup)+(latest.p.pickupRough?' · Rough estimate':'')+'.':
       'This pickup text is no longer due.';
-    view.recipient.textContent=valid?'To '+(latest.trip.riderName?.trim()||latest.trip.who)+(phone?' · '+phone:' · Select the contact in Google Messages'):'';
-    const link=smsDraftUrl(phone,body,view.useMessagesWeb);
-    view.sms.setAttribute('aria-disabled',String(!link));
-    if(link)view.sms.setAttribute('href',link);else view.sms.removeAttribute('href');
-    view.web.setAttribute('aria-disabled',String(!valid));
-    view.voice.disabled=!valid;view.copy.disabled=!valid;
+    view.recipient.textContent=valid?'To '+(contact.name||latest.trip.riderName?.trim()||latest.trip.who)+
+      (phone?' · '+phone+(verified?'':' · Unverified'):' · No verified number saved'):'';
+    view.number.disabled=!verified;
+    view.copy.disabled=!valid;
     return {latest:valid?latest:null,changed};
   }
   function showDraft(current){
     ledger[current.key]={status:'due',recordedAt:Date.now(),tripId:current.trip.id,...ledger[current.key],prompted:true};save();
-    const useMessagesWeb=appleSmsDevice();
     const late=current.type==='late';
-    modal(late?'Review late pickup text':'Ready to send a pickup text?',
+    modal(late?'Review late pickup text':'Review pickup text',
       '<p class="small" id="pickupReminderRecipient"></p><p id="pickupReminderEta"></p>'+
       '<label for="pickupReminderDraft">Message preview</label><textarea id="pickupReminderDraft" rows="5" readonly></textarea>'+
-      '<p class="small muted">'+(useMessagesWeb?'In Google Messages, select the recipient, paste the draft and tap Send.':'Review and send the draft from your messaging app.')+'</p><p id="pickupReminderFeedback" role="status"></p>',
-      '<a class="btn'+(useMessagesWeb?' primary':'')+'" id="pickupReminderMessagesWeb" href="https://messages.google.com/web/" target="_blank" rel="noopener noreferrer">Copy &amp; Open Google Messages</a>'+
-      '<a class="btn'+(useMessagesWeb?'':' primary')+'" id="pickupReminderSms">Open SMS Draft</a>'+
-      '<button class="btn" id="pickupReminderVoice">Copy &amp; Open Google Voice</button>'+
-      '<button class="btn" id="pickupReminderCopy">Copy Message</button><button class="btn" id="closeModal">Later</button>'+
+      '<p class="small muted">Use your separate phone to send this message.</p><p id="pickupReminderFeedback" role="status"></p>',
+      '<button class="btn" id="pickupReminderNumber" type="button">Copy Number</button>'+
+      '<button class="btn primary" id="pickupReminderCopy">Copy Message</button><button class="btn" id="closeModal">Later</button>'+
       '<button class="btn" id="pickupReminderSkip">'+(late?'Ignore This Warning':'Skip This Pickup')+'</button>');
-    const view=draftView={key:current.key,type:current.type,useMessagesWeb,text:$('pickupReminderDraft'),eta:$('pickupReminderEta'),
-      recipient:$('pickupReminderRecipient'),sms:$('pickupReminderSms'),web:$('pickupReminderMessagesWeb'),
-      voice:$('pickupReminderVoice'),copy:$('pickupReminderCopy'),feedback:$('pickupReminderFeedback'),phone:null,handled:false};
+    const view=draftView={key:current.key,type:current.type,text:$('pickupReminderDraft'),eta:$('pickupReminderEta'),
+      recipient:$('pickupReminderRecipient'),number:$('pickupReminderNumber'),copy:$('pickupReminderCopy'),
+      feedback:$('pickupReminderFeedback'),phone:null,verified:false};
     updateDraft();
-    function ready(event){
-      if(view.handled){event?.preventDefault();return null;}
+    function ready(){
       const {latest,changed}=updateDraft();
       if(!latest||changed){
-        event?.preventDefault();
         view.feedback.textContent=latest?'The draft just updated. Review it before continuing.':view.eta.textContent;
         return null;
       }
       return latest;
     }
-    function finish(latest){
-      view.handled=true;handle(latest,'reviewed');
-    }
-    view.web.onclick=async event=>{
-      const latest=ready(event);
-      if(!latest)return;
-      if(await copyForGoogleMessages(view.text.value,view.feedback))finish(latest);
-    };
-    view.sms.onclick=event=>{
-      const latest=ready(event);
-      if(!latest)return;
-      if(!view.phone){event.preventDefault();return;}
-      view.feedback.textContent='Opening SMS draft.';finish(latest);
+    view.number.onclick=async()=>{
+      if(!ready()||!view.verified)return;
+      const copied=await copyMessageText(view.phone);
+      view.feedback.textContent=copied?'Number copied.':'Select and copy the recipient number above.';
     };
     view.copy.onclick=async()=>{
       const latest=ready();if(!latest)return;
       const copied=await copyMessageText(view.text.value);
       view.feedback.textContent=copied?'Message copied.':'Select and copy the message from the preview.';
-      if(copied)finish(latest);
-    };
-    view.voice.onclick=async()=>{
-      const latest=ready();if(!latest)return;
-      const copying=copyMessageText(view.text.value);
-      window.open('https://voice.google.com/messages','_blank','noopener,noreferrer');
-      const copied=await copying;
-      view.feedback.textContent=copied?'Message copied. Choose the recipient in Google Voice and paste.':'Return to this tab and copy from the preview.';
-      if(copied)finish(latest);
+      if(copied)handle(latest,'reviewed');
     };
     $('pickupReminderSkip').onclick=()=>{
       handle(current,'dismissed');closeModal();

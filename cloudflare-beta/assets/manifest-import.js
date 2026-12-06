@@ -80,6 +80,8 @@
         try{obj=JSON.parse(text);}catch{throw Error('Choose a Serenity manifest JSON backup.');}
         if(obj?.format!=='serenity-001'||!Array.isArray(obj.data?.trips)||obj.data.trips.length>100)throw Error('Choose a Serenity manifest JSON backup.');
         draft=M.deduplicate(obj.data.trips.map(t=>({riderName:String(t.riderName||t.who||''),who:String(t.who||''),scheduled:t.scheduled,
+          riderReference:validRiderReference(t.riderReference)?t.riderReference:'',
+          manifestPhone:messagePhone(t.manifestPhone||t.phone),
           scheduledDrop:t.scheduledDrop??null,pickupArea:String(t.pickupArea||''),dropArea:String(t.dropArea||''),kind:t.kind,pickupNotice:t.pickupNotice||(t.dialysisReturn===true?'dialysis':'auto'),dialysisReturn:t.dialysisReturn===true,driveMiles:Number.isFinite(t.driveMiles)?t.driveMiles:null,driveMilesEstimated:!!t.driveMilesEstimated})));
         sourceDate=obj.data.serviceDate||'';review([]);job=null;return;
       }
@@ -251,7 +253,10 @@
       if(mode==='merge'&&serviceDate!==(state.serviceDate||localServiceDate()))throw Error('Changes must use the current saved service date.');
       const entries=draft.map((saved,i)=>{
         const riderName=$('mrName'+i).value.trim();
-        return {target:$('mrTarget'+i).value,row:{riderName,who:riderName.split(/\s+/)[0],scheduled:fromTime($('mrPickup'+i).value),scheduledDrop:fromTime($('mrDrop'+i).value),
+        const contactUnchanged=riderName===(saved.riderName||saved.who||'').trim();
+        return {target:$('mrTarget'+i).value,row:{riderName,who:riderName.split(/\s+/)[0],
+          riderReference:contactUnchanged?saved.riderReference:undefined,
+          manifestPhone:contactUnchanged?saved.manifestPhone:undefined,scheduled:fromTime($('mrPickup'+i).value),scheduledDrop:fromTime($('mrDrop'+i).value),
           pickupArea:$('mrFrom'+i).value.trim(),dropArea:$('mrTo'+i).value.trim(),kind:$('mrKind'+i).value,pickupNotice:$('mrNotice'+i).value,dialysisReturn:$('mrNotice'+i).value==='dialysis',driveMiles:saved.driveMiles??null,driveMilesEstimated:!!saved.driveMilesEstimated}};
       });
       const unresolved=entries.findIndex(entry=>!entry.target);
