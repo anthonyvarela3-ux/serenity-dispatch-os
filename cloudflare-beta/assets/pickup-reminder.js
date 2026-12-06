@@ -49,7 +49,7 @@
     $('latePickupResume').hidden=!muted;
     if(!lateNotice)return;
     const {trip,p}=lateNotice;
-    const title='Next pickup projected late · '+trip.who;
+    const title='Next pickup projected late · '+runDisplayLabel(trip);
     if($('latePickupTitle').textContent!==title)$('latePickupTitle').textContent=title;
     $('latePickupDetail').innerHTML='Scheduled '+fmt(trip.scheduled)+' · ETA '+fmt(p.pickup)+
       (p.pickup>=1440?' (+'+Math.floor(p.pickup/1440)+'d)':'')+(p.pickupRough?' · Rough ETA':'')+
@@ -63,7 +63,7 @@
     if(!ledger[next.key]){
       ledger[next.key]={status:'due',recordedAt:Date.now(),tripId:next.trip.id};save();
     }
-    const title=next.trip.who+' · '+(next.remaining===0?'Pickup ETA reached':next.remaining+' min to pickup');
+    const title=runDisplayLabel(next.trip)+' · '+(next.remaining===0?'Pickup ETA reached':next.remaining+' min to pickup');
     // Do not repeatedly announce the same minute or steal focus from notes.
     if(title!==lastAnnouncement){$('pickupReminderTitle').textContent=title;lastAnnouncement=title;}
     $('pickupReminderDetail').textContent='Pickup text ready to review · ETA '+fmt(next.p.pickup)+(next.p.pickupRough?' · Rough estimate':'')+'.';
@@ -87,7 +87,8 @@
     const view=draftView;
     const latest=view.type==='late'?lateCandidate(project()):candidate(project(),currentTime());
     const valid=latest?.key===view.key;
-    const body=valid?messageFor(latest.trip,latest.type,undefined,true,latest.delay):'';
+    const showName=selectedTab!=='dispatch';
+    const body=valid?messageFor(latest.trip,latest.type,undefined,showName,latest.delay):'';
     const contact=valid?tripContact(latest.trip):null;
     const phone=contact?.phone??null;
     const verified=contact?.verified??false;
@@ -97,7 +98,7 @@
     view.verified=verified;
     view.eta.textContent=valid?'Estimated arrival '+fmt(latest.p.pickup)+(latest.p.pickupRough?' · Rough estimate':'')+'.':
       'This pickup text is no longer due.';
-    view.recipient.textContent=valid?'To '+(contact.name||latest.trip.riderName?.trim()||latest.trip.who)+
+    view.recipient.textContent=valid?'To '+(showName&&(contact.name||latest.trip.riderName?.trim())||runDisplayLabel(latest.trip))+
       (phone?' · '+phone+(verified?'':' · Unverified'):' · No verified number saved'):'';
     view.number.disabled=!verified;
     view.copy.disabled=!valid;

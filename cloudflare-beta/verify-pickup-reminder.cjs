@@ -28,13 +28,15 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  run("document.visibilityState='visible'");
  for(const listener of documentEvents.visibilitychange)listener();
  ids.modalRoot.hidden=true;
- assert.equal(ids.pickupReminder.hidden,false);assert.match(ids.pickupReminderTitle.textContent,/Alex · 10 min/);
+ assert.equal(ids.pickupReminder.hidden,false);assert.match(ids.pickupReminderTitle.textContent,/Run 1 · 10 min/);
  assert.match(ids.pickupReminderDetail.textContent,/9:25 AM/,'The reminder uses delayed ETA, not scheduled 9:00 pickup');
  assert.equal(run('JSON.stringify(state)'),before,'Automatic reminders never alter run status, actuals or selection');
  assert.equal(ids.notes.value,'Unsaved note');assert.equal(ids.phone.value,'Unsaved number');
  assert.equal(opened.length,0);assert.equal(copied.length,0,'An alert cannot open an app, send a message or write the clipboard');
  ids.pickupReminderReview.onclick();
- assert.match(ids.pickupReminderDraft.value,/Hi Alex, it's Anthony from Serenity/);
+ assert.match(ids.pickupReminderDraft.value,/Hi, it's Anthony from Serenity/);
+ assert.doesNotMatch(ids.pickupReminderDraft.value,/Alex/);
+ assert.match(ids.pickupReminderRecipient.textContent,/^To Run 1/);
  assert.match(ids.pickupReminderDraft.value,/approximately ten minutes out/);
  assert.equal(ids.pickupReminderNumber.disabled,false);
  assert.doesNotMatch(ids.modalRoot.innerHTML,/href="(?:sms:|tel:|https:\/\/(?:messages|voice)\.google)/i);
@@ -61,7 +63,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.equal(ids.pickupReminder.hidden,false);ids.pickupReminderReview.onclick();
  assert.match(ids.pickupReminderDraft.value,/just a few minutes out/);assert.doesNotMatch(ids.pickupReminderDraft.value,/ten minutes out/);
  assert.equal(ids.pickupReminderNumber.disabled,true);
- run("closeModal();state.trips[1].who='Spanish test';state.trips[1].messageLanguage='es';pickupReminderController.tick();");ids.pickupReminderReview.onclick();
+ run("closeModal();selectedTab='customer';state.trips[1].who='Spanish test';state.trips[1].messageLanguage='es';pickupReminderController.tick();");ids.pickupReminderReview.onclick();
  assert.match(ids.pickupReminderDraft.value,/Hola Spanish, soy Anthony de Serenity/);assert.match(ids.pickupReminderDraft.value,/solo unos minutos/);
  run("closeModal();deviceTime=()=> '09:29';state.trips[1].who='ETA reached';pickupReminderController.tick();");ids.pickupReminderReview.onclick();
  assert.doesNotMatch(ids.pickupReminderDraft.value,/ten minutes|diez minutos|solo unos minutos/,'An overdue estimate does not pretend the driver is ten minutes away');
@@ -71,7 +73,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  run("closeModal();deviceTime=()=> '09:15';state.trips[1].who='Manual draft';state.selected=state.trips[1].id;selectedMessageType='10';render();");
  await ids.copyMessage.onclick();run('pickupReminderController.tick();');
  assert.equal(ids.pickupReminder.hidden,true,'Preparing the regular 10-minute macro also handles its automatic reminder');
- run("navigator.userAgent='iPad';Object.assign(state.trips[1],{who:'Taylor',riderName:'Taylor Example',phone:'+15555550124',messageLanguage:'en'});deviceTime=()=> '09:14';render();");
+ run("selectedTab='customer';navigator.userAgent='iPad';Object.assign(state.trips[1],{who:'Taylor',riderName:'Taylor Example',phone:'+15555550124',messageLanguage:'en'});deviceTime=()=> '09:14';render();");
  assert.equal(ids.modalRoot.hidden,true,'The iPad does not open a draft at 11 minutes');
  run("modal('Unrelated form','<p>Keep this open</p>');deviceTime=()=> '09:15';pickupReminderController.tick();");
  assert.match(ids.modalRoot.innerHTML,/Unrelated form/);
@@ -124,6 +126,10 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.equal(ids.pickupReminder.hidden,true);
  assert.equal(ids.modalRoot.hidden,true,'No automatic dialog while another rider is on board');
  assert.match(ids.latePickupTitle.textContent,/Next pickup projected late · Next rider/);
+ run("selectedTab='dispatch';pickupReminderController.tick();");
+ assert.match(ids.latePickupTitle.textContent,/Next pickup projected late · Run 2/);
+ assert.doesNotMatch(ids.latePickupTitle.textContent,/Next rider/);
+ run("selectedTab='customer';pickupReminderController.tick();");
  assert.match(ids.latePickupDetail.innerHTML,/Scheduled 9:10 AM · ETA 9:30 AM/);
  assert.match(ids.latePickupDetail.innerHTML,/20 min late/);
  assert.doesNotMatch(ids.latePickupTitle.textContent,/Current rider|Later rider/);
