@@ -65,8 +65,9 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.equal(ids.pickupReminderNumber.disabled,true);
  run("closeModal();selectedTab='customer';state.trips[1].who='Spanish test';state.trips[1].messageLanguage='es';pickupReminderController.tick();");ids.pickupReminderReview.onclick();
  assert.match(ids.pickupReminderDraft.value,/Hola Spanish, soy Anthony de Serenity/);assert.match(ids.pickupReminderDraft.value,/solo unos minutos/);
- run("closeModal();deviceTime=()=> '09:29';state.trips[1].who='ETA reached';pickupReminderController.tick();");ids.pickupReminderReview.onclick();
- assert.doesNotMatch(ids.pickupReminderDraft.value,/ten minutes|diez minutos|solo unos minutos/,'An overdue estimate does not pretend the driver is ten minutes away');
+ run("closeModal();deviceTime=()=> '09:29';state.trips[1].who='ETA expired';pickupReminderController.tick();");
+ assert.equal(ids.pickupReminder.hidden,true,'An expired estimate does not offer an arrival text');
+ assert.equal(ids.modalRoot.hidden,true);
  run("closeModal();deviceTime=()=> '09:15';state.trips[1].who='Predeparture test';state.trips[1].status=0;state.selected=state.trips[1].id;selectedMessageType='10';render();");
  await ids.copyMessage.onclick();run('state.trips[1].status=1;pickupReminderController.tick();');
  assert.equal(ids.pickupReminder.hidden,false,'Testing a draft before departure does not suppress the later driving reminder');
