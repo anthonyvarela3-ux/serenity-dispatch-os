@@ -88,7 +88,7 @@
     stop();mode=nextMode;draft=[];sourceText='';sourceDate='';importedHistory=[];
     modal(mode==='merge'?'Change Existing Manifest':'Upload New Manifest',
       '<p>'+(mode==='merge'?'Add or revise today’s remaining runs. Existing runs and all recorded progress stay saved.':'Start a new service day. Your current day is backed up before replacement.')+'</p>'+
-      '<p class="small muted">Choose one or more RoutingBox screenshots, or a Serenity JSON file. Screenshot text is read on this device; the OCR engine downloads when first needed. Review names, times and addresses before applying.</p>'+
+      '<p class="small muted">Choose one or more RoutingBox screenshots, or a Serenity JSON file. Screenshot text is read on this device. Complete new manifests load automatically. Check the review if a run needs attention.</p>'+
       '<label for="manifestFiles">Choose screenshots or JSON</label><input class="manifest-file-picker" id="manifestFiles" type="file" accept="image/png,image/jpeg,image/webp,application/json,.png,.jpg,.jpeg,.webp,.json" multiple>',
       '<button class="btn" id="closeModal">Cancel</button>');
     $('manifestFiles').onchange=readFiles;
@@ -108,7 +108,7 @@
       if(jsonFiles.length&&files.length!==1)throw Error('Choose a JSON file by itself, or choose screenshots together.');
       if(!jsonFiles.length&&files.some(f=>!isScreenshot(f)))throw Error('Use PNG, JPEG, or WebP screenshots, or a Serenity JSON file.');
       modal(jsonFiles.length?'Reading manifest file':'Reading manifest screenshots',
-        '<p id="manifestOCRProgress" role="status">'+(jsonFiles.length?'Reading saved manifest…':'Loading OCR… The first use may take a little longer.')+'</p><p class="small muted">Your saved runs stay unchanged until you review and apply.</p>',
+        '<p id="manifestOCRProgress" role="status">'+(jsonFiles.length?'Reading saved manifest…':'Loading OCR… The first use may take a little longer.')+'</p><p class="small muted">Serenity checks the schedule and fills in saved customer details.</p>',
         '<button class="btn" id="cancelManifestOCR">Cancel</button>');
       $('cancelManifestOCR').onclick=()=>{stop();closeModal();};
       if(jsonFiles.length){
@@ -125,7 +125,21 @@
         importedHistory=Array.isArray(obj.data.completedRunHistory)?
           obj.data.completedRunHistory.slice(0,20).flatMap(M.completedRoutes):[];
         sourceDate=obj.data.serviceDate||'';
-        fillHistoricalStops();review([]);job=null;return;
+        if(obj.localContactSheet!==undefined){
+          if(!contactRoster)throw Error('The contact roster could not load. Refresh Serenity and try again.');
+          contactRoster.loadSheet(obj.localContactSheet,true);
+          if(mode==='new'&&sourceDate===state.serviceDate&&state.trips.some(trip=>trip.riderName)){
+            job=null;
+            selectedTab='dispatch';rosterFilter='All';
+            let summary;
+            change('Fill saved customer details for '+sourceDate,()=>{summary=contactRoster.fillRuns(state.trips);});
+            closeModal();
+            toast(summary);
+            contactRoster.promptPhoneCheck(true);
+            return;
+          }
+        }
+        fillHistoricalStops();job=null;reviewOrApply([],true);return;
       }
       const T=await readStep(token,library,50000,'OCR download timed out. Check your connection and try again.');
       if(token.cancelled)return;
@@ -154,10 +168,10 @@
       releaseWorker(token.worker);token.worker=null;
       sourceText=texts.join('\n--- Next screenshot ---\n');
       sourceDate=/\bTomorrow\b/i.test(sourceText)?datePlusOne():localServiceDate();
-      readScreenshotText();job=null;
+      job=null;readScreenshotText(true);
     }catch(error){if(token.cancelled)return;stop();errorView(error.message||'The manifest could not be read. Try again with one file.');}
   }
-  function readScreenshotText(){
+  function readScreenshotText(fromUpload=false){
     const pages=sourceText.split(/^--- Next screenshot ---$/m).map(M.parse);
     const rows=pages.flatMap((page,index)=>page.rows.map(row=>({...row,_screenshot:index})));
     draft=M.combineScreenshotRows(rows);
@@ -169,7 +183,18 @@
       if(suspected)row._overlap=true;
       if(!row.kind&&draft.slice(0,index).some(previous=>M.isReturn(previous,row)))row.kind='Return';
     }
-    fillHistoricalStops();review(warnings);
+    fillHistoricalStops();
+    reviewOrApply(warnings,fromUpload&&/\bASSIGNED\s+(?:Tomorrow|Today)\b/i.test(sourceText));
+  }
+  function reviewOrApply(warnings,dateSupplied){
+    const currentDayInUse=state.shift?.start!=null&&state.shift.end==null||
+      state.trips.some(trip=>!trip.outcome&&trip.status>0&&trip.status<6)||
+      state.serviceDate===sourceDate&&state.trips.some(trip=>trip.riderName);
+    const ready=contactRoster&&mode==='new'&&dateSupplied&&!currentDayInUse&&!warnings.length&&
+      /^\d{4}-\d{2}-\d{2}$/.test(sourceDate)&&sourceDate>=localServiceDate()&&draft.length&&
+      draft.every(row=>!row._overlap&&!row._ocrConflicts&&!row._historyConflict&&!M.validate(row).length);
+    review(warnings);
+    if(ready)apply();
   }
   function field(id,label,value,type='text'){
     return '<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" value="'+esc(value)+'" autocomplete="off"></div>';
@@ -371,11 +396,12 @@
       backup();
       const historySaved=!previousHistory||saveHistory(previousHistory);
       const summary=result.changes.added.length+' added · '+result.changes.updated.length+' updated';
+      const contactSummary=contactRoster?.fillRuns(result.day.trips);
       selectedTab='dispatch';rosterFilter='All';
       change((mode==='merge'?'Merge manifest changes':'Start manifest '+serviceDate)+' · '+summary,()=>{state=loadRouteScenario(result.day);state.clock=currentTime();state.forecastClock=state.clock;});
       closeModal();
       routingProvider?.manifestChanged?.();
-      toast(summary+(historySaved?' · Undo restores the previous manifest':' · Completed-run history could not be saved'));
+      toast((contactSummary||summary)+(historySaved?' · Undo restores the previous manifest':' · Completed-run history could not be saved'));
       if(mode==='new')contactRoster?.promptPhoneCheck(true);
     }catch(error){
       const message=$('manifestApplyError');
