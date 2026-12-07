@@ -250,6 +250,14 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   background:var(--active-trip-edge);color:var(--active-trip-label);
   font-size:.75rem;font-weight:850;vertical-align:middle;
 }
+.verified-phone{
+  display:flex;flex-wrap:wrap;align-items:center;gap:.15rem .9rem;
+  margin:.6rem 0;padding:.55rem .8rem;border:1px solid var(--border);
+  border-inline-start:4px solid var(--accent);border-radius:.5rem;
+  background:var(--surface);color:var(--text);
+}
+.verified-phone-label{font-size:.875rem;font-weight:700;color:var(--muted)}
+.verified-phone-number{font-size:1.65rem;font-weight:850;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .trip .status-current{border:2px solid var(--accent);font-weight:850}
 .trip .tag.red,.trip .tag.purple{font-size:.9rem;font-weight:850}
 .trip .run-mileage{display:table;max-width:100%;margin-top:.25rem;padding:.3rem .6rem;border:1px solid var(--border);border-radius:.5rem;background:var(--surface);color:var(--text);font-size:.75rem;font-weight:750}
@@ -357,7 +365,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   </details>
   <div class="driving-outlook-links"><a href="https://511ny.org/" target="_blank" rel="noopener noreferrer">511NY live traffic &amp; closures</a></div>
 </section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
-<main id="dispatch" class="page hidden"><section class="panel dispatch-panel"><div class="section-heading"><div><h1>Dispatch</h1><p class="small muted">Full-day schedule · Tap a run for Customer · Hold ◇ for corrections</p></div><button type="button" class="btn warn" id="dayPhoneCheck" hidden>Check phone numbers</button></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><div class="notice" id="pickupConflicts" role="status" hidden></div><div class="rosthead"><span>Run</span><span>Trip details</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Leave-now ETAs</button></div><p id="leaveNowNote" class="small muted"></p><div id="roster"></div></div></section></main>
+<main id="dispatch" class="page hidden"><section class="panel dispatch-panel"><div class="section-heading"><div><h1>Dispatch</h1><p class="small muted">Full-day schedule · Tap a run for Customer · Hold ◇ for corrections</p></div><button type="button" class="btn warn" id="dayPhoneCheck" hidden>Check phone numbers</button></div><div id="dispatchVerifiedPhone"></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><div class="notice" id="pickupConflicts" role="status" hidden></div><div class="rosthead"><span>Run</span><span>Trip details</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Leave-now ETAs</button></div><p id="leaveNowNote" class="small muted"></p><div id="roster"></div></div></section></main>
 <main id="customer" class="page hidden"><div class="grid"><div class="panel"><div id="customerMain"></div><div class="actions" style="margin-top:14px"><button class="btn" id="reportAddress">Report Wrong Address</button><button class="btn" id="pickupGuidanceButton">Pickup Guidance</button></div><p id="addressReportHint" class="small muted" role="status"></p></div><div class="panel"><div class="paneltitle">DRIVER NOTES <span class="muted small">· Fictional test data only</span></div><div class="field"><label for="notes" id="notesLabel">Run notes</label><textarea id="notes" maxlength="2000" placeholder="Door, pickup point, call preference…"></textarea></div><button class="btn primary" id="saveNotes">Save Notes</button><div class="field"><label for="phone">Verified phone</label><input id="phone" type="tel" autocomplete="off" placeholder="Phone number"></div><p id="contactStatus" class="small" role="status"></p><div class="actions"><button class="btn" id="savePhone">Save Verified Number</button><button class="btn" id="linkRider" type="button">Link Saved Customer</button></div><p id="copyPhoneFeedback" class="small muted" role="status"></p><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
 <div class="actions" aria-label="Message language"><button class="btn" id="messageEn" aria-pressed="true">English</button><button class="btn" id="messageEs" aria-pressed="false">Español</button></div>
 <div class="actions" style="margin-top:10px" aria-label="Message templates">
@@ -1844,6 +1852,10 @@ const returnDrive=state.settings.planningModel==='town-estimate-v1'?
   townPlanningLeg(returnTrip?.dropArea,state.settings.garageTown??'Bay Shore')?.minutes??state.settings.firstDrive:state.settings.firstDrive;
 const home=finalDrop==null?null:finalDrop+returnDrive+state.settings.garagePrep+state.settings.commute;
 renderBetweenRuns(unfinished[0],dropTrip,clock,proj);
+const dispatchContactTrip=unfinished.find(trip=>trip.status>0)??nextUncontested();
+$('dispatchVerifiedPhone').innerHTML=dispatchContactTrip
+  ?verifiedPhoneDisplay(tripContact(dispatchContactTrip),'Run '+(state.trips.indexOf(dispatchContactTrip)+1))
+  :'';
 
 const deviceMode=usesDeviceTime();
 $('clockMode').textContent=previewingServiceDay()?'Device Time · Preview':deviceMode?'Device Time On':'Use Device Time';
@@ -1883,12 +1895,14 @@ $('checkpoints').innerHTML=[['wakeCheckpoint','Wake Up',wake],['garageCheckpoint
     '<span class="checkpoint-label">'+label+'</span><span class="checkpoint-time">'+fmt(planned)+'</span></div>'
 ).join('');
 
+const customerContact=tripContact(sel);
+const customerPhone=verifiedPhoneDisplay(customerContact);
 $('customerMain').innerHTML=handoff?
   '<div class="paneltitle" role="status">NEXT RUN · '+esc(sel.id)+' · '+esc(sel.who)+'</div>'+
   '<div class="statusline">'+rideStatus(sel,'Status: ')+'<strong>Scheduled '+fmt(sel.scheduled)+'</strong></div>'+
-  '<p>'+esc(sel.pickupArea)+'</p>'+pickupGuidance(sel,true)+chainedPickupText(sel,sp)+connectionLabel(sp)+
+  customerPhone+'<p>'+esc(sel.pickupArea)+'</p>'+pickupGuidance(sel,true)+chainedPickupText(sel,sp)+connectionLabel(sp)+
   '<button class="btn primary big" id="openNextRun">Open Next Run</button>'
-  :sel?'<div class="customer-heading">'+esc(sel.id)+' · '+esc(tripContact(sel).name||sel.who)+'</div><div class="statusline">'+rideStatus(sel,'Status: ')+'<span class="small muted">'+esc(sel.kind)+'</span></div>'+pickupGuidance(sel,true)+customerTimes(sel,sp)+pickupWaitForecast(sel,sp,now)+tripWaits(sel)+'<div class="actions"><button class="btn primary big" id="customerAdvance" '+(sel.outcome||sel.status===6?'disabled':'')+'>'+esc(sel.status===0&&!sel.outcome?'Start Pickup':stepLabels[sel.status]||'Done')+'</button><button class="btn" id="customerBack" '+(sel.status===0?'disabled':'')+'>↶ Back</button>'+(sel.status===2&&!sel.outcome?'<button class="btn warn" id="customerNoShow">No Show</button>':'')+'</div>':'<div class="paneltitle" role="status">'+(unfinished.length?'Confirm order with dispatch, then select the trip in Dispatch':'No runs remaining')+'</div>';
+  :sel?'<div class="customer-heading">'+esc(sel.id)+' · '+esc(customerContact.name||sel.who)+'</div><div class="statusline">'+rideStatus(sel,'Status: ')+'<span class="small muted">'+esc(sel.kind)+'</span></div>'+customerPhone+pickupGuidance(sel,true)+customerTimes(sel,sp)+pickupWaitForecast(sel,sp,now)+tripWaits(sel)+'<div class="actions"><button class="btn primary big" id="customerAdvance" '+(sel.outcome||sel.status===6?'disabled':'')+'>'+esc(sel.status===0&&!sel.outcome?'Start Pickup':stepLabels[sel.status]||'Done')+'</button><button class="btn" id="customerBack" '+(sel.status===0?'disabled':'')+'>↶ Back</button>'+(sel.status===2&&!sel.outcome?'<button class="btn warn" id="customerNoShow">No Show</button>':'')+'</div>':'<div class="paneltitle" role="status">'+(unfinished.length?'Confirm order with dispatch, then select the trip in Dispatch':'No runs remaining')+'</div>';
 $('openNextRun')?.addEventListener('click',()=>{
   state.handoff = null;
   persist();
@@ -1900,7 +1914,7 @@ $('customerAdvance')?.addEventListener('click',()=>logStep(selected()));$('custo
 if(!refreshOnly){
 contactRoster?.updateContactControls();
 $('pickupGuidanceButton').disabled=!sel;
-const contact=tripContact(sel);
+const contact=customerContact;
 $('notesLabel').textContent=contact.linked&&!sel?.notes?'Saved customer notes':'Run notes';
 $('notes').value=sel?.notes||contact.notes||'';
 $('phone').value=contact.phone??'';
@@ -1975,6 +1989,13 @@ function tripContact(trip){
   if(contactRoster)return contactRoster.resolve(trip);
   const phone=messagePhone(trip?.phone);
   return {phone,verified:!!phone,label:phone?'Verified for this run.':'No verified number saved.'};
+}
+function verifiedPhoneDisplay({phone,verified},runLabel=''){
+  if(!verified||!phone)return '';
+  const number=phone.replace(/^\+1(\d{3})(\d{3})(\d{4})$/,'$1-$2-$3');
+  const label=runLabel?runLabel+' · Verified phone':'Verified phone';
+  return '<div class="verified-phone"><span class="verified-phone-label">'+esc(label)+'</span>'+
+    '<strong class="verified-phone-number">'+esc(number)+'</strong></div>';
 }
 function appleSmsDevice(){
   if(typeof navigator==='undefined')return false;
