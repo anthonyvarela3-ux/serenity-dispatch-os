@@ -283,7 +283,7 @@ check('state.trips.find(t=>t.who==="Z.Z.").driveMiles',8.5);
 check('state.trips.find(t=>t.who==="Z.Z.").repositionMiles',4.5);
 console.log('Passed script checks for Revenue, Back, handoff, persisted selection, Undo, cancellation, and last run.');
 
-run('state=simulationDay();render()');
+run('state=simulationDay();selectedTab="dispatch";render()');
 const expected=['pending','to-pickup','at-pickup','on-board','to-dropoff','at-dropoff','completed'];
 for(let i=0;i<expected.length;i++){
   const row=ids.roster.innerHTML.match(/<div class="trip ([^"]*)" data-trip="F-001"/);
@@ -292,18 +292,30 @@ for(let i=0;i<expected.length;i++){
   assert.equal(ids.roster.innerHTML.includes('class="active-run-label">Active'),i>0&&i<6);
   assert.match(ids.roster.innerHTML,new RegExp('class="ride-status '+expected[i]+'"'));
   if(i<expected.length-1){
+    assert.equal(ids.dispatchCurrentRun.hidden,false);
+    assert.match(ids.dispatchCurrentRun.innerHTML,/data-trip-options="F-001"/);
+    assert.match(ids.dispatchCurrentRun.innerHTML,new RegExp('class="ride-status '+expected[i]+'"'));
     assert.match(ids.customerMain.innerHTML,new RegExp('class="ride-status '+expected[i]+'"'));
     tap('customerAdvance');
   }
 }
 assert.match(ids.customerMain.innerHTML,/NEXT RUN · F-002/);
+assert.match(ids.dispatchCurrentRun.innerHTML,/data-trip-options="F-002" aria-label="Run 2 · Pending · Status options"/);
 check('rideStatus({status:2,outcome:"Canceled at Door"}).includes("canceled-door")',true);
 check('rideStatus({status:0,outcome:"Canceled in Advance"}).includes("canceled-advance")',true);
 run('state=simulationDay();state.trips[0].status=1;state.selected="F-002";render()');
 assert.match(ids.roster.innerHTML,/<div class="trip active-run" data-trip="F-001"/);
 assert.match(ids.roster.innerHTML,/<div class="trip selected " data-trip="F-002"/);
+assert.match(ids.dispatchCurrentRun.innerHTML,/data-trip-options="F-001" aria-label="Run 1 · En Route to Pickup · Status options"/);
 run('state.trips[0].outcome="Canceled at Door";render()');
 assert.doesNotMatch(ids.roster.innerHTML,/class="trip [^"]*active-run/);
+assert.match(ids.dispatchCurrentRun.innerHTML,/data-trip-options="F-002"/);
+run('selectedTab="settings";render()');
+assert.equal(ids.dispatchCurrentRun.hidden,true);
+run('selectedTab="dispatch";state.trips[1].scheduled=state.trips[2].scheduled;render()');
+assert.equal(ids.dispatchCurrentRun.hidden,true);
+run('state.trips[1].scheduled=530;render()');
+console.log('The sticky Dispatch status follows an active run and its handoff, and hides outside Dispatch or when the next run is unresolved.');
 console.log('All five active stages highlight the full Dispatch row independently of selection and clear the highlight on completion or cancellation.');
 
 function adjust(id,kind,min,value,...steps){

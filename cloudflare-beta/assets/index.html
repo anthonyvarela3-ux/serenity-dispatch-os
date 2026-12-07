@@ -258,7 +258,19 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 }
 .verified-phone-label{font-size:.875rem;font-weight:700;color:var(--muted)}
 .verified-phone-number{font-size:1.65rem;font-weight:850;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.trip .status-current{border:2px solid var(--accent);font-weight:850}
+.trip .status-current{border:2px solid var(--active-trip-edge);background:var(--surface)}
+.trip .status-current .ride-status{font-size:1rem;font-weight:900}
+.dispatch-current-run{flex:1 0 100%;min-width:0}
+.dispatch-current-run .btn{
+  display:inline-flex;align-items:center;gap:.6rem;max-width:100%;min-height:48px;
+  padding:.4rem .75rem;border:2px solid var(--active-trip-edge);border-inline-start-width:.4rem;
+  background:var(--surface);text-align:start;
+}
+.dispatch-current-run .run-number{flex:none;font-size:.875rem;font-weight:850;white-space:nowrap}
+.dispatch-current-run .ride-status{
+  padding:0;border:0;background:none;font-size:1.25rem;font-weight:900;line-height:1.2;
+}
+.dispatch-current-run .btn:hover{background:var(--selection)}
 .trip .tag.red,.trip .tag.purple{font-size:.9rem;font-weight:850}
 .trip .run-mileage{display:table;max-width:100%;margin-top:.25rem;padding:.3rem .6rem;border:1px solid var(--border);border-radius:.5rem;background:var(--surface);color:var(--text);font-size:.75rem;font-weight:750}
 .trip .run-mileage strong{display:block;font-size:1.05rem;font-variant-numeric:tabular-nums}
@@ -332,7 +344,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
     <button class="btn" id="latePickupDismiss" type="button">Ignore This Warning</button>
     <button class="btn" id="latePickupMute" type="button" title="Mute late pickup warnings for this service day">Ignore All Warnings</button>
   </div>
-</aside></nav><div id="routingBrief" class="micro muted" role="status" style="margin:8px 0">Saved travel estimates · Google routing not active</div>
+</aside><div class="dispatch-current-run" id="dispatchCurrentRun" hidden></div></nav><div id="routingBrief" class="micro muted" role="status" style="margin:8px 0">Saved travel estimates · Google routing not active</div>
 <div class="toolbar" id="workSessionActions">
   <button class="btn warn" id="shift" type="button" aria-describedby="workShiftStatus">Start Shift</button>
   <span class="small muted" id="workShiftStatus" role="status" hidden></span>
@@ -1854,9 +1866,13 @@ const returnDrive=state.settings.planningModel==='town-estimate-v1'?
 const home=finalDrop==null?null:finalDrop+returnDrive+state.settings.garagePrep+state.settings.commute;
 renderBetweenRuns(unfinished[0],dropTrip,clock,proj);
 const dispatchContactTrip=unfinished.find(trip=>trip.status>0)??nextUncontested();
-$('dispatchVerifiedPhone').innerHTML=dispatchContactTrip
-  ?verifiedPhoneDisplay(tripContact(dispatchContactTrip),'Run '+(state.trips.indexOf(dispatchContactTrip)+1))
-  :'';
+const dispatchRunLabel=dispatchContactTrip?'Run '+(state.trips.indexOf(dispatchContactTrip)+1):'';
+const dispatchCurrentRun=$('dispatchCurrentRun');
+dispatchCurrentRun.hidden=selectedTab!=='dispatch'||!dispatchContactTrip;
+dispatchCurrentRun.innerHTML=dispatchCurrentRun.hidden?'':'<button type="button" class="btn" id="dispatchCurrentStatus"'+
+  ' data-trip-options="'+esc(dispatchContactTrip.id)+'" aria-label="'+esc(dispatchRunLabel+' · '+statusText(dispatchContactTrip)+' · Status options')+'">'+
+  '<span class="run-number">'+dispatchRunLabel+'</span>'+rideStatus(dispatchContactTrip)+'</button>';
+$('dispatchVerifiedPhone').innerHTML=dispatchContactTrip?verifiedPhoneDisplay(tripContact(dispatchContactTrip),dispatchRunLabel):'';
 
 const deviceMode=usesDeviceTime();
 $('clockMode').textContent=previewingServiceDay()?'Device Time · Preview':deviceMode?'Device Time On':'Use Device Time';
