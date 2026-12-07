@@ -143,6 +143,114 @@ contactRoster=(()=>{
     return {name,phone,verified,notes:entry?.notes??'',linked:!!entry,label:details.join(' · ')};
   }
 
+  function phoneCheck(){
+    const groups=new Map();
+    let ready=0;
+    state.trips.forEach((trip,index)=>{
+      if(trip.outcome||trip.status!==0)return;
+      const {entry,candidates:matches}=match(trip);
+      const candidates=!entry&&trip.riderReference?match({...trip,riderReference:undefined}).candidates:matches;
+      const name=trip.riderName||trip.who;
+      const fullName=fullNameKey(name);
+      const groupKey=entry?'saved:'+entry.reference:trip.riderReference?'reference:'+trip.riderReference:
+        fullName&&!trip.skipRosterMatch&&!candidates.length?'name:'+fullName:'run:'+trip.id;
+      const group=groups.get(groupKey)??{key:groupKey,name,entry,candidates,items:[]};
+      const contact=resolve(trip);
+      if(contact.verified)ready++;
+      group.items.push({trip,index:index+1,contact});
+      groups.set(groupKey,group);
+    });
+    return {ready,groups:[...groups.values()].filter(group=>group.items.some(({contact})=>!contact.verified))};
+  }
+
+  function updatePhoneCheck(){
+    const button=$('dayPhoneCheck');
+    if(!button)return;
+    const count=state.serviceDate?phoneCheck().groups.length:0;
+    button.hidden=!count;
+    if(count)button.textContent='Check phone numbers · '+count+' '+(count===1?'rider':'riders');
+  }
+
+  function savePhoneCheck(group,phone){
+    const trip=group.items[0].trip;
+    const fullName=String(group.name??'').trim();
+    if(!group.entry&&(!fullNameKey(fullName)||trip.skipRosterMatch)){
+      change('Verify phone for '+group.items.map(item=>item.trip.id).join(', '),()=>{
+        for(const item of group.items)item.trip.phone=phone;
+      });
+      return;
+    }
+    const next=load();
+    const reference=group.entry?.reference||trip.riderReference||'LOCAL-'+crypto.randomUUID();
+    const saved=next.get(reference);
+    if(group.entry&&!saved)throw Error('The roster changed. Open the phone check again.');
+    const parts=fullName.split(/\s+/);
+    const entry=saved??{reference,fullName,firstName:parts[0],lastInitial:[...parts.at(-1)][0]?.toUpperCase()??'',
+      generatedReference:!trip.riderReference};
+    next.set(reference,{...entry,phone,verifiedOn:localServiceDate()});
+    write(next);
+    render();
+  }
+
+  function openPhoneCheck(drafts=new Map()){
+    const {groups,ready}=phoneCheck();
+    const items=groups.map((group,i)=>{
+      const runs=group.items.map(item=>item.index).join(', ');
+      const numbers=[...new Set(group.items.map(item=>item.contact.phone).filter(Boolean))];
+      const runLabel=(group.items.length===1?'Run ':'Runs ')+runs;
+      return '<section class="manifest-review-row"><h4>'+esc(group.name||runLabel)+'</h4><p class="small muted">'+esc(runLabel)+'</p>'+
+        (group.candidates.length&&!group.entry?
+          '<button type="button" class="btn" id="dayPhoneLink'+i+'">Choose saved customer</button>':
+          '<div class="field"><label for="dayPhone'+i+'">'+(numbers.length>1?'Different numbers found. Enter the correct number.':
+            numbers.length?'Confirm this phone number':'Enter a phone number')+'</label><input type="tel" autocomplete="off" id="dayPhone'+i+'" value="'+
+            esc(drafts.get(group.key)??(numbers.length===1?numbers[0]:''))+'"></div><button type="button" class="btn primary" id="dayPhoneSave'+i+'">Save Verified Number</button>'+
+          '<p id="dayPhoneError'+i+'" role="alert"></p>')+'</section>';
+    }).join('');
+    modal('Check phone numbers before your first pickup',
+      '<p>'+ready+' '+(ready===1?'run has':'runs have')+' a confirmed number. '+groups.length+' '+(groups.length===1?'rider needs':'riders need')+' a check.</p>'+items,
+      '<button type="button" class="btn" id="closeModal">'+(groups.length?'Done for now':'Done')+'</button>');
+    groups.forEach((group,i)=>{
+      const link=$('dayPhoneLink'+i);
+      if(link){
+        link.onclick=()=>{
+          closeModal();
+          state.selected=group.items[0].trip.id;
+          selectedTab='customer';
+          render();
+          $('linkRider').onclick();
+        };
+        return;
+      }
+      const input=$('dayPhone'+i),error=$('dayPhoneError'+i);
+      $('dayPhoneSave'+i).onclick=()=>{
+        const phone=messagePhone(input.value);
+        if(!phone){error.textContent='Enter a 10-digit US number or an international number beginning with +.';input.focus();return;}
+        const current=phoneCheck().groups.find(item=>item.key===group.key);
+        if(!current||current.candidates.length&&!current.entry){openPhoneCheck();return;}
+        try{
+          const remaining=new Map(groups.flatMap((other,index)=>{
+            const pendingInput=$('dayPhone'+index);
+            return index!==i&&pendingInput?[[other.key,pendingInput.value]]:[];
+          }));
+          savePhoneCheck(current,phone);
+          openPhoneCheck(remaining);
+        }catch(err){error.textContent=err.message||'The number could not be saved.';}
+      };
+    });
+  }
+
+  function promptPhoneCheck(allowPreview=false){
+    const date=state.serviceDate;
+    if(!date||(!allowPreview&&date!==localServiceDate())||
+      state.trips.some(trip=>!trip.outcome&&trip.status>0)||!phoneCheck().groups.length)return;
+    const seenKey=STORE+'_day_phone_check';
+    try{
+      if(localStorage.getItem(seenKey)===date&&!allowPreview)return;
+      if(date===localServiceDate())localStorage.setItem(seenKey,date);
+    }catch{}
+    openPhoneCheck();
+  }
+
   picker.onchange=async event=>{
     const file=event.target.files[0];
     const current=++readSequence;
@@ -279,6 +387,9 @@ contactRoster=(()=>{
   window.addEventListener('storage',event=>{
     if(event.key===key||event.key===null){reload();render();}
   });
-  return {resolve,hint,saveVerified,saveNote};
+  const button=$('dayPhoneCheck');
+  if(button)button.onclick=()=>openPhoneCheck();
+  return {resolve,hint,saveVerified,saveNote,updatePhoneCheck,promptPhoneCheck};
 })();
 render();
+if(typeof state!=='undefined')contactRoster.promptPhoneCheck();

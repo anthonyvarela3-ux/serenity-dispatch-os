@@ -376,6 +376,7 @@
       closeModal();
       routingProvider?.manifestChanged?.();
       toast(summary+(historySaved?' · Undo restores the previous manifest':' · Completed-run history could not be saved'));
+      if(mode==='new')contactRoster?.promptPhoneCheck(true);
     }catch(error){
       const message=$('manifestApplyError');
       if(!message){toast('Manifest saved. Traffic or display could not refresh.');return;}

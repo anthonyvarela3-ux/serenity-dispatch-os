@@ -357,7 +357,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   </details>
   <div class="driving-outlook-links"><a href="https://511ny.org/" target="_blank" rel="noopener noreferrer">511NY live traffic &amp; closures</a></div>
 </section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
-<main id="dispatch" class="page hidden"><section class="panel dispatch-panel"><div class="section-heading"><div><h1>Dispatch</h1><p class="small muted">Full-day schedule · Tap a run for Customer · Hold ◇ for corrections</p></div></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><div class="notice" id="pickupConflicts" role="status" hidden></div><div class="rosthead"><span>Run</span><span>Trip details</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Leave-now ETAs</button></div><p id="leaveNowNote" class="small muted"></p><div id="roster"></div></div></section></main>
+<main id="dispatch" class="page hidden"><section class="panel dispatch-panel"><div class="section-heading"><div><h1>Dispatch</h1><p class="small muted">Full-day schedule · Tap a run for Customer · Hold ◇ for corrections</p></div><button type="button" class="btn warn" id="dayPhoneCheck" hidden>Check phone numbers</button></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><div class="notice" id="pickupConflicts" role="status" hidden></div><div class="rosthead"><span>Run</span><span>Trip details</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Leave-now ETAs</button></div><p id="leaveNowNote" class="small muted"></p><div id="roster"></div></div></section></main>
 <main id="customer" class="page hidden"><div class="grid"><div class="panel"><div id="customerMain"></div><div class="actions" style="margin-top:14px"><button class="btn" id="reportAddress">Report Wrong Address</button><button class="btn" id="pickupGuidanceButton">Pickup Guidance</button></div><p id="addressReportHint" class="small muted" role="status"></p></div><div class="panel"><div class="paneltitle">DRIVER NOTES <span class="muted small">· Fictional test data only</span></div><div class="field"><label for="notes" id="notesLabel">Run notes</label><textarea id="notes" maxlength="2000" placeholder="Door, pickup point, call preference…"></textarea></div><button class="btn primary" id="saveNotes">Save Notes</button><div class="field"><label for="phone">Verified phone</label><input id="phone" type="tel" autocomplete="off" placeholder="Phone number"></div><p id="contactStatus" class="small" role="status"></p><div class="actions"><button class="btn" id="savePhone">Save Verified Number</button><button class="btn" id="linkRider" type="button">Link Saved Customer</button></div><p id="copyPhoneFeedback" class="small muted" role="status"></p><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
 <div class="actions" aria-label="Message language"><button class="btn" id="messageEn" aria-pressed="true">English</button><button class="btn" id="messageEs" aria-pressed="false">Español</button></div>
 <div class="actions" style="margin-top:10px" aria-label="Message templates">
@@ -1898,6 +1898,7 @@ $('openNextRun')?.addEventListener('click',()=>{
 $('customerNoShow')?.addEventListener('click',()=>modifyOutcome(selected(),'No Show'));
 $('customerAdvance')?.addEventListener('click',()=>logStep(selected()));$('customerBack')?.addEventListener('click',()=>backTrip(selected()));if($('customerAdvance')&&!$('customerAdvance').disabled)installHold($('customerAdvance'),()=>stepMenu(selected()));
 if(!refreshOnly){
+contactRoster?.updatePhoneCheck();
 $('pickupGuidanceButton').disabled=!sel;
 const contact=tripContact(sel);
 $('notesLabel').textContent=contact.linked&&!sel?.notes?'Saved customer notes':'Run notes';
@@ -2178,6 +2179,7 @@ function refreshLiveClock(){
     pickupReminderController?.refreshOpenDraft();
     return;
   }
+  if(today!==lastRenderedDate)contactRoster?.promptPhoneCheck();
   if(currentTime()!==lastRenderedTime||today!==lastRenderedDate)render(true);
   else pickupReminderController?.offerDraft();
 }
@@ -2241,7 +2243,10 @@ $('shift').onclick=()=>{
     location.assign(workPortal+(workClockRunning?'/work/end':'/work/start'));
     return;
   }
-  if(state.shift.start===null)change('Start shift',()=>state.shift.start=state.clock);
+  if(state.shift.start===null){
+    change('Start shift',()=>state.shift.start=state.clock);
+    contactRoster?.promptPhoneCheck();
+  }
   else if(state.shift.end!==null)change('Reopen shift',()=>state.shift.end=null);
   else if(confirm('End shift at '+fmt(currentTime())+'? You can undo or correct this later.'))
     change('End shift',()=>state.shift.end=state.clock);
@@ -2278,7 +2283,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=leave-now-location-2"></script><script src="/manifest-core.js?v=customer-roster-1"></script><script src="/manifest-import.js?v=customer-roster-1"></script><script src="/contact-roster.js?v=manifest-phone-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=2"></script><script src="/work-activity-recovery.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
+</script><script src="/routing.js?v=leave-now-location-2"></script><script src="/manifest-core.js?v=customer-roster-1"></script><script src="/manifest-import.js?v=day-phone-check-1"></script><script src="/contact-roster.js?v=day-phone-check-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=2"></script><script src="/work-activity-recovery.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
 <div class="gas-dialog-header">
 <h2 id="gasTitle">Find Gas</h2>
 <p class="small muted">Closest stations within 10 miles · straight-line distance</p>
