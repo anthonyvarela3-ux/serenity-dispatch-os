@@ -318,6 +318,36 @@ run('state.trips[1].scheduled=530;render()');
 console.log('The sticky Dispatch status follows an active run and its handoff, and hides outside Dispatch or when the next run is unresolved.');
 console.log('All five active stages highlight the full Dispatch row independently of selection and clear the highlight on completion or cancellation.');
 
+const beforeNextDriveTest=run('state');
+run(`
+  state=simulationDay();state.trips=state.trips.slice(0,3);
+  state.trips[0].status=4;
+  Object.assign(state.trips[1],{reposition:19,combinedApproach:null});
+  render();
+`);
+assert.match(ids.dispatchCurrentRun.innerHTML,/<\/button><div class="next-pickup-drive">/);
+assert.match(ids.dispatchCurrentRun.innerHTML,/Next pickup · Run 2<\/span><strong>19 min drive<\/strong>.*After drop-off/);
+run('state.trips[1].reposition=null;render()');
+assert.match(ids.dispatchCurrentRun.innerHTML,/15 min drive<\/strong>.*After drop-off · Rough/);
+run('state.trips[1].scheduled=state.trips[2].scheduled;render()');
+assert.match(ids.dispatchCurrentRun.innerHTML,/Next pickup · Confirm run order/);
+assert.doesNotMatch(ids.dispatchCurrentRun.innerHTML,/min drive/);
+run(`
+  state.trips[1].outcome='Canceled in Advance';state.trips[2].pickupArea=state.trips[0].dropArea;render();
+`);
+assert.match(ids.dispatchCurrentRun.innerHTML,/Next pickup · Run 3<\/span><strong>0 min drive<\/strong>.*Same location/);
+run(`
+  Object.assign(state.trips[0],{status:6,outcome:'Completed',actual:{Finished:state.clock}});
+  selectNextRun();render();
+`);
+assert.match(ids.dispatchCurrentRun.innerHTML,/Run 3 · Pending · Status options/);
+assert.match(ids.dispatchCurrentRun.innerHTML,/Next pickup · Run 3<\/span><strong>0 min drive/);
+run('state.trips[2].status=1;render()');
+assert.doesNotMatch(ids.dispatchCurrentRun.innerHTML,/next-pickup-drive/);
+context.beforeNextDriveTest=beforeNextDriveTest;
+run('state=beforeNextDriveTest;render()');
+console.log('The next-pickup drive bar follows the current drop-off, skips canceled runs, and handles same-stop pickups, rough estimates, conflicts, and the final run.');
+
 function adjust(id,kind,min,value,...steps){
   const input=ids[id];
   Object.assign(input,{min:String(min),value});
@@ -1157,10 +1187,22 @@ assert.doesNotMatch(pageMarkup('dispatch'),/id="weatherBody"|id="revenuePanel"|i
 assert.match(markup,/<header class="top">[\s\S]*id="manifestDateLabel"[\s\S]*id="dispatchServiceDate"[\s\S]*<\/header>[\s\S]*<main id="dispatch"/);
 const beforePrivacyTest=run('state');
 context.beforePrivacyTest=beforePrivacyTest;
-run("state=simulationDay();state.selected=state.trips[0].id;state.trips[0].who='Private Example';state.trips[0].riderName='Private Example';render()");
-assert.doesNotMatch(ids.roster.innerHTML,/Private Example/);
+run(`
+  state=simulationDay();selectedTab='dispatch';state.selected=state.trips[0].id;
+  Object.assign(state.trips[0],{who:'María',riderName:'MARÍA Example'});
+  Object.assign(state.trips[1],{who:'SAMPLE',riderName:'Sample, Anne-Marie E.'});
+  render();
+`);
+assert.match(ids.roster.innerHTML,/class="name dispatch-rider-name">María<\/div>/);
+assert.match(ids.roster.innerHTML,/class="name dispatch-rider-name">Anne-Marie<\/div>/);
+assert.match(ids.roster.innerHTML,/class="name dispatch-rider-name">P\.C\.<\/div>/);
+assert.doesNotMatch(ids.roster.innerHTML,/Example|Sample|Anne-Marie E\./);
 assert.match(ids.roster.innerHTML,/data-trip="F-001"/);
-assert.match(ids.customerMain.innerHTML,/Private Example/);
+assert.match(ids.customerMain.innerHTML,/F-001 · María/);
+check("runDisplayLabel(state.trips[0])",'Run 1');
+check("dispatchFirstName({who:'Jordan Example'})",'Jordan');
+check("dispatchFirstName({riderName:'Jordan Example, Jr.'})",'Jordan');
+console.log('Dispatch shows first names, preserves supplied initials and original run numbers, and omits surnames from the manifest rows.');
 run('state=beforePrivacyTest;render()');
 assert.match(pageMarkup('settings'),/id="importData"/);
 assert.match(pageMarkup('settings'),/id="saveSettings"/);
