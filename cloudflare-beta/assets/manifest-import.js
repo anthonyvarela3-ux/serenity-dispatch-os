@@ -11,11 +11,13 @@
   function historyRecords(){
     const saved=savedObject(historyKey);
     return [...(Array.isArray(saved)?saved.filter(record=>typeof record?.serviceDate==='string'):[]),
-      ...M.completedRoutes(savedObject(priorDayKey)?.data),...M.completedRoutes(state),...importedHistory];
+      ...M.completedRoutes(savedObject(priorDayKey)?.data),...M.completedRoutes(state),...importedHistory,
+      ...(contactRoster?.savedRoutes?.()??[])];
   }
   function saveHistory(records){
     const byRoute=new Map();
     for(const item of records){
+      if(item.evidence==='manifest')continue;
       const key=JSON.stringify([item.riderReference,item.riderName,item.scheduled,item.scheduledDrop,item.pickupArea,item.dropArea]);
       if(!byRoute.has(key)||byRoute.get(key).serviceDate<item.serviceDate)byRoute.set(key,item);
     }
@@ -26,14 +28,22 @@
   function reviewDate(){
     return mode==='merge'?(state.serviceDate||localServiceDate()):(sourceDate||localServiceDate());
   }
+  function findHistoricalStop(row,serviceDate,records){
+    const riderReference=row.riderReference||contactRoster?.routeIdentity?.(row);
+    return M.historicalDrop({...row,riderReference},serviceDate,records);
+  }
   function fillHistoricalStops(){
     const records=historyRecords(),date=reviewDate();
     for(const row of draft){
       if(row._overlap||row._ocrConflicts)continue;
       const candidate=row._preparedHistory?{...row,dropArea:''}:row;
-      const match=M.historicalDrop(candidate,date,records);
+      const match=findHistoricalStop(candidate,date,records);
       if(!match)continue;
-      if(match.conflict){row._historyConflict=true;continue;}
+      if(match.conflict){
+        row._historyConflict=true;
+        if(row._preparedHistory)row.dropArea='';
+        continue;
+      }
       if(row.dropArea&&row.dropArea!==match.dropArea)continue;
       row._historicalDrop=match;
       row.dropArea=match.dropArea;
@@ -128,13 +138,14 @@
         if(obj.localContactSheet!==undefined){
           if(!contactRoster)throw Error('The contact roster could not load. Refresh Serenity and try again.');
           contactRoster.loadSheet(obj.localContactSheet,true);
+          const historySaved=saveHistory(historyRecords());
           if(mode==='new'&&sourceDate===state.serviceDate&&state.trips.some(trip=>trip.riderName)){
             job=null;
             selectedTab='dispatch';rosterFilter='All';
             let summary;
-            change('Fill saved customer details for '+sourceDate,()=>{summary=contactRoster.fillRuns(state.trips);});
+            change('Fill saved customer details for '+sourceDate,()=>{summary=contactRoster.fillRuns(state.trips,sourceDate);});
             closeModal();
-            toast(summary);
+            toast(summary+(historySaved?'':' · Completed-run history could not be saved'));
             contactRoster.promptPhoneCheck(true);
             return;
           }
@@ -192,7 +203,7 @@
       state.serviceDate===sourceDate&&state.trips.some(trip=>trip.riderName);
     const ready=contactRoster&&mode==='new'&&dateSupplied&&!currentDayInUse&&!warnings.length&&
       /^\d{4}-\d{2}-\d{2}$/.test(sourceDate)&&sourceDate>=localServiceDate()&&draft.length&&
-      draft.every(row=>!row._overlap&&!row._ocrConflicts&&!row._historyConflict&&!M.validate(row).length);
+      draft.every(row=>!row._overlap&&!row._ocrConflicts&&!row._historyConflict&&row._historicalDrop?.evidence!=='manifest'&&!M.validate(row).length);
     review(warnings);
     if(ready)apply();
   }
@@ -225,13 +236,14 @@
         '<p id="mrContact'+i+'" class="small muted" hidden></p>'+
         '<div class="field"><label for="mrNotice'+i+'">Pickup reminder - information only</label><select id="mrNotice'+i+'">'+pickupNoticeOptions()+'</select></div>'+
         field('mrFrom'+i,'Pickup address',row.pickupArea)+field('mrTo'+i,'Drop-off address',row.dropArea)+
-        (row._historicalDrop?'<p class="notice" id="mrDropHistory'+i+'">Filled from the completed run on '+
+        (row._historicalDrop?'<p class="notice" id="mrDropHistory'+i+'">'+
+          (row._historicalDrop.evidence==='manifest'?'Filled from the saved manifest on ':'Filled from the completed run on ')+
           esc(dispatchDateFormatter.format(new Date(row._historicalDrop.serviceDate+'T00:00:00Z')))+
           '. Review this address with the rest of the run.</p>':'')+
         (row._recoveredStops?'<p class="notice">Both addresses were recovered from the screenshot. Check the stops'+
           (row.scheduledDrop===null?' and add a drop-off time if available.':' and drop-off time.')+'</p>':'')+
         (M.validate(row).includes('drop-off address')?'<p class="notice" id="mrDropIssue'+i+'">'+
-          (row._historyConflict?'Completed runs have different saved drop-offs. Confirm this run’s destination.':
+          (row._historyConflict?'Earlier runs have different saved drop-offs. Confirm this run’s destination.':
             'Drop-off address needed. Enter it here, or re-upload with a screenshot that shows the full run.')+'</p>':'')+'</section>';
     }).join('');
     modal(mode==='merge'?'Review Manifest Changes':'Review New Manifest',
@@ -351,7 +363,7 @@
           scheduled:fromTime($('mrPickup'+i).value),scheduledDrop:fromTime($('mrDrop'+i).value),
           pickupArea:$('mrFrom'+i).value.trim(),dropArea:$('mrTo'+i).value.trim(),kind:$('mrKind'+i).value,pickupNotice:$('mrNotice'+i).value,dialysisReturn:$('mrNotice'+i).value==='dialysis',driveMiles:saved.driveMiles??null,driveMilesEstimated:!!saved.driveMilesEstimated};
         if(target!=='skip'&&saved._historicalDrop?.dropArea===row.dropArea){
-          const match=M.historicalDrop({...row,dropArea:''},serviceDate,records);
+          const match=findHistoricalStop({...row,dropArea:''},serviceDate,records);
           if(match?.dropArea!==row.dropArea){
             $('mrTo'+i).value='';
             $('mrDropHistory'+i).hidden=true;
@@ -396,7 +408,7 @@
       backup();
       const historySaved=!previousHistory||saveHistory(previousHistory);
       const summary=result.changes.added.length+' added · '+result.changes.updated.length+' updated';
-      const contactSummary=contactRoster?.fillRuns(result.day.trips);
+      const contactSummary=contactRoster?.fillRuns(result.day.trips,serviceDate);
       selectedTab='dispatch';rosterFilter='All';
       change((mode==='merge'?'Merge manifest changes':'Start manifest '+serviceDate)+' · '+summary,()=>{state=loadRouteScenario(result.day);state.clock=currentTime();state.forecastClock=state.clock;});
       closeModal();

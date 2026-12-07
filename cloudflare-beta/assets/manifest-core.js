@@ -169,6 +169,15 @@
     return words.length>1&&[words[0],words.at(-1)].every(word=>(word.match(/\p{L}/gu)?.length??0)>=2)?name:'';
   }
   const savedTime=value=>Number.isInteger(value)&&value>=0&&value<1440;
+  function savedCustomerRoute(value){
+    const {serviceDate,scheduled,scheduledDrop,pickupArea,dropArea,kind,evidence,notes=''}=value??{};
+    const validAddress=address=>typeof address==='string'&&address.trim().length>=5&&address.length<=350;
+    if(!validHistoryDate(serviceDate)||!savedTime(scheduled)||!savedTime(scheduledDrop)||
+      !validAddress(pickupArea)||!validAddress(dropArea)||
+      !['Outbound','Return'].includes(kind)||!['completed','manifest'].includes(evidence)||
+      typeof notes!=='string'||notes.length>2000)return null;
+    return {serviceDate,scheduled,scheduledDrop,pickupArea:pickupArea.trim(),dropArea:dropArea.trim(),kind,evidence,notes};
+  }
   function completedRoutes(day){
     if(day?.clockMode!=='device'||!validHistoryDate(day.serviceDate)||!Array.isArray(day.trips))return [];
     return day.trips.slice(0,100).filter(t=>t?.outcome==='Completed'&&t.status===6&&Number.isFinite(t.actual?.Finished)&&
@@ -191,8 +200,10 @@
     });
     if(new Set(matches.map(t=>exactText(t.dropArea))).size>1||
       new Set(matches.map(t=>t.riderReference).filter(Boolean)).size>1)return {conflict:true};
-    const latest=matches.sort((a,b)=>b.serviceDate.localeCompare(a.serviceDate))[0];
-    return latest?{dropArea:latest.dropArea,serviceDate:latest.serviceDate,kind:latest.kind}:null;
+    const latest=matches.sort((a,b)=>Number(a.evidence==='manifest')-Number(b.evidence==='manifest')||
+      b.serviceDate.localeCompare(a.serviceDate))[0];
+    return latest?{dropArea:latest.dropArea,serviceDate:latest.serviceDate,kind:latest.kind,
+      ...(latest.evidence==='manifest'?{evidence:'manifest'}:{})}:null;
   }
   function newTrip(row,id){const first=row.who||person(row).split(/\s+/)[0];return {id,who:/^[A-Z][A-Z']+$/.test(first)?first.slice(0,1)+first.slice(1).toLowerCase():first,riderName:person(row),scheduled:row.scheduled,scheduledDrop:row.scheduledDrop??null,
     pickupArea:row.pickupArea.trim(),dropArea:row.dropArea.trim(),kind:row.kind==='Return'?'Return':'Outbound',pickupNotice:row.pickupNotice||(row.dialysisReturn===true?'dialysis':'auto'),dialysisReturn:row.dialysisReturn===true,
@@ -246,5 +257,5 @@
     out.manifestUpdatedAt=now;
     return {day:out,changes};
   }
-  return {parse,time,validate,match,deduplicate,combineScreenshotRows,possibleDuplicate,isReturn,suggestReturnRider,completedRoutes,historicalDrop,merge,newTrip,locked};
+  return {parse,time,validate,match,deduplicate,combineScreenshotRows,possibleDuplicate,isReturn,suggestReturnRider,completedRoutes,historicalDrop,savedCustomerRoute,merge,newTrip,locked};
 });

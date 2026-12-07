@@ -67,7 +67,7 @@ contactRoster=(()=>{
     const [header=[],...rows]=csvRows(text.replace(/^\uFEFF/,''));
     const columns=header.map(value=>value.toLowerCase());
     const legacyFields=['rider reference','first name','last initial','phone number','verified on'];
-    const fields=[...legacyFields,'full name','notes','name aliases'];
+    const fields=[...legacyFields,'full name','notes','name aliases','saved routes'];
     const fullNames=columns.includes('full name');
     if((!fullNames&&!legacyFields.every(name=>columns.includes(name)))||
       fields.some(name=>columns.indexOf(name)!==columns.lastIndexOf(name))){
@@ -77,7 +77,7 @@ contactRoster=(()=>{
     const references=new Set(),namesWithoutReference=new Set();
     const indices=fields.map(name=>columns.indexOf(name));
     return rows.map((row,i)=>{
-      const [reference,firstName,rawInitial,rawPhone,verifiedOn,fullName,notes,aliases]=indices.map(index=>row[index]??'');
+      const [reference,firstName,rawInitial,rawPhone,verifiedOn,fullName,notes,aliases,routeText]=indices.map(index=>row[index]??'');
       const lastInitial=(rawInitial.replace(/\.$/,'')||(fullName?[...fullName.split(/\s+/).at(-1)][0]:'')).toUpperCase();
       const phone=messagePhone(rawPhone);
       const fullKey=fullNameKey(fullName);
@@ -96,8 +96,17 @@ contactRoster=(()=>{
       if(!reference&&namesWithoutReference.has(nameAndPhone))throw Error('Duplicate name and phone in contact row '+(i+1)+'.');
       if(reference)references.add(reference);
       else namesWithoutReference.add(nameAndPhone);
+      let savedRoutes;
+      if(routeText){
+        try{
+          const routes=JSON.parse(routeText);
+          if(!Array.isArray(routes)||routes.length>100)throw Error();
+          savedRoutes=routes.map(ManifestImport.savedCustomerRoute);
+          if(savedRoutes.some(route=>!route))throw Error();
+        }catch{throw Error('Check the saved routes in contact row '+(i+1)+'.');}
+      }
       return {reference,firstName:firstName||fullName.split(/\s+/)[0],lastInitial,phone,verifiedOn,fullName,notes,
-        ...(importedNames?{importedNames}:{})};
+        ...(importedNames?{importedNames}:{}),...(savedRoutes?{savedRoutes}:{})};
     });
   }
 
@@ -128,6 +137,22 @@ contactRoster=(()=>{
     return '';
   }
 
+  function routeIdentity(trip){
+    return match(trip).entry?.reference;
+  }
+
+  function savedRoutes(){
+    return [...contacts.values()].flatMap(entry=>(entry.savedRoutes??[]).map(route=>({
+      ...route,riderReference:entry.reference,riderName:label(entry),
+    })));
+  }
+  function customerNotes(entry,trip,date){
+    const route=entry.savedRoutes?.filter(record=>record.notes&&record.serviceDate<date&&
+      nameKey(record.pickupArea)===nameKey(trip.pickupArea)&&nameKey(record.dropArea)===nameKey(trip.dropArea))
+      .sort((a,b)=>b.serviceDate.localeCompare(a.serviceDate))[0];
+    return [...new Set([entry.notes,route?.notes].filter(Boolean))].join('\n');
+  }
+
   function resolve(trip){
     const {entry,candidates}=match(trip);
     const snapshot=trip?.customerDetails;
@@ -154,19 +179,22 @@ contactRoster=(()=>{
     if(trip?.riderReference&&!data)details.push('Rider reference is absent from this roster.');
     if(!entry&&candidates.length)details.push('Use Link Saved Customer to confirm this rider.');
     if(mismatch)details.push('Manifest number differs. The verified number is shown.');
-    return {name,phone,verified,notes:data?.notes??'',linked:!!data,label:details.join(' · ')};
+    const date=typeof state==='undefined'?localServiceDate():state.serviceDate||localServiceDate();
+    const notes=entry?customerNotes(entry,trip,date):attached?.notes??'';
+    return {name,phone,verified,notes,linked:!!data,label:details.join(' · ')};
   }
 
-  function fillRuns(trips){
+  function fillRuns(trips,serviceDate=localServiceDate()){
     let phones=0,notes=0;
     for(const trip of trips){
       if(trip.outcome||trip.status===6)continue;
       const {entry}=match(trip);
       if(!entry)continue;
+      const memo=customerNotes(entry,trip,serviceDate);
       trip.customerDetails={reference:entry.reference,riderName:nameKey(trip.riderName||trip.who),name:label(entry),
-        phone:entry.phone,verifiedOn:entry.verifiedOn,notes:entry.notes??''};
+        phone:entry.phone,verifiedOn:entry.verifiedOn,notes:memo};
       if(entry.phone)phones++;
-      if(entry.notes&&!trip.notes)notes++;
+      if(memo&&!trip.notes)notes++;
     }
     return phones+' runs with a saved phone number · '+notes+' with saved customer notes';
   }
@@ -419,7 +447,9 @@ contactRoster=(()=>{
         nameKey(previous.firstName)===nameKey(record.firstName)&&previous.lastInitial===record.lastInitial);
       if(previous&&!samePerson&&previous.verifiedOn)throw Error('A saved verified contact has a different name. Check the roster before importing.');
       next.set(reference,samePerson?{...previous,...record,fullName:record.fullName||previous.fullName,
-        notes:preserveLocal?previous.notes??record.notes:record.notes||previous.notes}:record);
+        notes:preserveLocal?previous.notes??record.notes:record.notes||previous.notes,
+        savedRoutes:[...new Map([...(previous.savedRoutes??[]),...(record.savedRoutes??[])].map(route=>[JSON.stringify(route),route])).values()]
+          .sort((a,b)=>b.serviceDate.localeCompare(a.serviceDate)).slice(0,100)}:record);
     }
     write(next);
     status.textContent=incoming.length+' contacts read. '+kept+' saved verified numbers kept. '+next.size+' total on this device.';
@@ -551,7 +581,7 @@ contactRoster=(()=>{
   });
   const button=$('dayPhoneCheck');
   if(button)button.onclick=()=>openPhoneCheck();
-  return {resolve,hint,saveVerified,saveNote,updateContactControls,promptPhoneCheck,loadSheet,fillRuns};
+  return {resolve,hint,saveVerified,saveNote,updateContactControls,promptPhoneCheck,loadSheet,fillRuns,routeIdentity,savedRoutes};
 })();
 render();
 if(typeof state!=='undefined')contactRoster.promptPhoneCheck();
