@@ -309,6 +309,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   <time id="dispatchServiceDate" hidden></time>
   <span id="dispatchDateMissing" class="muted">No manifest date set</span>
   <span id="dispatchServiceDay" class="tag" hidden></span>
+  <button id="useTodayServiceDate" class="btn" type="button" hidden>Use Today’s Date</button>
 </div></div><div class="header-info"><div class="flex"><span class="pill" id="modeBadge">DEVICE TIME · AUTO</span><strong id="clockTop">—</strong></div></div></header>
 <nav class="mainnav"><a class="btn" id="serenityHome" href="https://serenity-fleet-dispatch.trustworthybiscuit.chatgpt.site/">← Serenity Home</a><button class="btn" data-tab="overview">Overview</button><button class="btn active" data-tab="dispatch">Dispatch</button><button class="btn" data-tab="customer">Customer</button><button class="btn" data-tab="settings">Settings</button><button class="btn" id="openAskDispatch">Ask Dispatch</button><button class="btn" id="findGas" type="button" aria-haspopup="dialog">Find Gas</button><div class="eta-toolbar" aria-label="Traffic estimates"><button class="btn primary" id="updateEtas" title="Use available device location and refresh all remaining routes">Update ETAs</button><span id="etaFreshness" role="status">Traffic last updated: —</span>
   <div class="text-size-controls" role="group" aria-label="Text size">
@@ -2140,6 +2141,7 @@ function renderDispatchDate(today){
   const time=$('dispatchServiceDate'),missing=$('dispatchDateMissing'),status=$('dispatchServiceDay');
   time.hidden=status.hidden=$('manifestDateLabel').hidden=!valid;
   missing.hidden=valid;
+  $('useTodayServiceDate').hidden=!valid||date<=today||!usesDeviceTime();
   if(!valid){
     time.removeAttribute('datetime');
     time.textContent='';
@@ -2158,6 +2160,20 @@ function renderDispatchDate(today){
   status.classList.toggle('yellow',past);
 }
 
+function useTodayServiceDate(){
+  const previous=state.serviceDate;
+  const today=localServiceDate();
+  if(!previewingServiceDay())return;
+  const label=dispatchDateFormatter.format(new Date(today+'T00:00:00Z'));
+  if(!confirm('Use '+label+' for this manifest? This keeps your runs, scheduled times and recorded progress.'))return;
+  change('Correct manifest date from '+previous+' to '+today,()=>{
+    state.serviceDate=today;
+    state.clock=state.forecastClock=currentTime();
+  });
+  routingProvider?.manifestChanged?.();
+  toast('Manifest date corrected. Live time is on.');
+}
+$('useTodayServiceDate').onclick=useTodayServiceDate;
 
 function previewingServiceDay(){
   return usesDeviceTime()&&/^\d{4}-\d{2}-\d{2}$/.test(state.serviceDate??'')&&state.serviceDate>localServiceDate();
