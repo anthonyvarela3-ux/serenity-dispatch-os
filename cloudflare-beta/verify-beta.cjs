@@ -1100,6 +1100,38 @@ run("state.serviceDate='2026-02-30';render()");
 assert.equal(ids.dispatchDateMissing.hidden,false);
 assert.equal(ids.dispatchServiceDate.hidden,true);
 assert.equal(ids.dispatchServiceDate.attributes.datetime,undefined);
+assert.equal(ids.useTodayServiceDate.hidden,true);
+run(`
+  testServiceDate='2026-12-07';deviceTime=()=>'09:15';
+  state=simulationDay();state.clockMode='device';state.serviceDate='2026-12-08';
+  state.shift.start=430;state.selected='F-002';state.trips=state.trips.slice(0,2);
+  Object.assign(state.trips[0],{scheduled:495,scheduledDrop:570,status:6,outcome:'Completed',
+    actual:{'Arrived at Pickup':454,'Arrived at Drop-Off':454,Finished:454}});
+  Object.assign(state.trips[1],{scheduled:570,scheduledDrop:630,status:1,
+    actual:{'En Route to Pickup':454},reposition:12,combinedApproach:null,notes:'Use the main entrance.'});
+  render();
+`);
+const originalManifest=run('JSON.stringify({trips:state.trips,shift:state.shift,selected:state.selected})');
+const confirmCorrection=context.confirm;
+context.confirm=()=>false;
+tap('useTodayServiceDate');
+check('state.serviceDate','2026-12-08');
+context.confirm=confirmCorrection;
+assert.equal(ids.useTodayServiceDate.hidden,false);
+assert.match(ids.modeBadge.textContent,/DAY PREVIEW/);
+tap('useTodayServiceDate');
+check('state.serviceDate','2026-12-07');
+assert.equal(ids.clockTop.textContent,'9:15 AM');
+assert.match(ids.modeBadge.textContent,/DEVICE TIME · AUTO/);
+assert.equal(ids.useTodayServiceDate.hidden,true);
+check('project()["F-002"].pickup',555);
+check('JSON.stringify({trips:state.trips,shift:state.shift,selected:state.selected})',originalManifest);
+check('JSON.parse(localStorage.getItem(STORE)).serviceDate','2026-12-07');
+check('state.events.at(-1).time',555);
+tap('undo');
+check('state.serviceDate','2026-12-08');
+check('JSON.stringify({trips:state.trips,shift:state.shift,selected:state.selected})',originalManifest);
+console.log('An in-place manifest date correction restores the live clock, preserves runs, recorded progress and shift, and supports Cancel and Undo.');
 run('localServiceDate=savedServiceDateFunction;state=simulationDay();render()');
 console.log('A stale 10:30 PM clock cannot move a future service day into tonight: the first 8:15 pickup plans 8:05, later pickups cap at 15 minutes early, explicit trip exceptions and actuals are preserved, genuine late starts remain late, and date rollover refreshes the mode even at the same minute.');
 

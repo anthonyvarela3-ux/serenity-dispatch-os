@@ -15,7 +15,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  const timers=new Map();
  const context=vm.createContext({console,confirm:()=>true,setTimeout(task,delay){const id=Symbol();timers.set(id,{task,delay});return id;},clearTimeout(id){timers.delete(id);},setInterval(){},
    document:{visibilityState:'visible',documentElement:new Element(),getElementById:id=>ids[id]??null,querySelectorAll:()=>[],addEventListener(){},createElement:()=>new Element(),body:{appendChild(){}}},
-   window:{Tesseract:{createWorker:async()=>({setParameters:async()=>{},recognize:async()=>({data:{text:readText}}),terminate:async()=>{terminateCount++;}})}},
+   window:{addEventListener(){},Tesseract:{createWorker:async()=>({setParameters:async()=>{},recognize:async()=>({data:{text:readText}}),terminate:async()=>{terminateCount++;}})}},
    localStorage:{getItem:k=>saved[k]??null,setItem:(k,v)=>saved[k]=v},
  });
  const run=s=>vm.runInContext(s,context);
@@ -168,4 +168,35 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.deepEqual(exported.content,{format:'serenity-payroll-1',events:entries});
  assert.ok(entries.every(event=>Object.keys(event).sort().join(',')==='action,at,date,end,id,start'));
  console.log('Payroll audit preserves clock events and Undo across manifest imports and exports shift fields only.');
+
+ run(fs.readFileSync('assets/contact-roster.js','utf8'));
+ context.fictionalRoster='Rider Reference,Full Name,Phone Number,Verified On\n'+
+   'TEST-001,Alex Example,631-555-0101,\nTEST-002,Jamie Sample,+442079460957,2026-12-07';
+ run(`
+   state=seed();state.serviceDate=localServiceDate();
+   state.trips=ManifestImport.parse(initialText).rows.map((row,index)=>
+     ManifestImport.newTrip({...row,riderReference:'TEST-00'+(index+1)},'F-00'+(index+1)));
+   state.trips[0].manifestPhone='+16315550109';
+   state.selected=state.trips[0].id;
+   contactRoster.loadSheet(fictionalRoster);
+   render();
+ `);
+ assert.equal(ids.phone.value,'+16315550101','The unverified number stays available to verify');
+ assert.equal(ids.dispatchVerifiedPhone.innerHTML,'');
+ assert.doesNotMatch(ids.customerMain.innerHTML,/verified-phone-number/);
+ ids.savePhone.onclick();
+ for(const element of [ids.dispatchVerifiedPhone,ids.customerMain]){
+   assert.match(element.innerHTML,/class="verified-phone-number">631-555-0101</);
+   assert.doesNotMatch(element.innerHTML,/555.?0109/);
+ }
+ assert.match(ids.dispatchVerifiedPhone.innerHTML,/Run 1 · Verified phone/);
+ assert.match(ids.contactStatus.textContent,/Manifest number differs/);
+ run("logStep(state.trips[0]);state.selected=state.trips[1].id;render();");
+ assert.match(ids.dispatchVerifiedPhone.innerHTML,/Run 1 · Verified phone/);
+ assert.match(ids.customerMain.innerHTML,/class="verified-phone-number">\+442079460957</);
+ run("state.trips[0].status=5;logStep(state.trips[0]);");
+ assert.match(ids.dispatchVerifiedPhone.innerHTML,/Run 2 · Verified phone/);
+ assert.match(ids.customerMain.innerHTML,/class="verified-phone-number">\+442079460957</);
+ assert.doesNotMatch(ids.dispatchVerifiedPhone.innerHTML,/631-555-0101/);
+ console.log('Verified numbers appear on Dispatch and Customer, follow the active run and handoff, and exclude unverified and conflicting numbers.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
