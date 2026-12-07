@@ -36,6 +36,12 @@ test('the local roster matches by reference and protects saved verification', as
   assert.match(resolve({riderName:'Kai Lane'}).notes,/main entrance/);
   assert.equal(resolve({riderName:'Kai Lane',skipRosterMatch:true}).phone,null);
   assert.equal(resolve({riderName:'Kai Lane',riderReference:'MISSING'}).phone,null);
+  const manifestOnly=resolve({riderReference:'MISSING',manifestPhone:'631-555-0109'});
+  assert.equal(manifestOnly.phone,'+16315550109');
+  assert.equal(manifestOnly.verified,false);
+  assert.match(manifestOnly.label,/Manifest number unverified/);
+  assert.equal(resolve({riderReference:'DEMO-004',manifestPhone:'631-555-0109'}).phone,'+16315550109');
+  assert.equal(resolve({riderReference:'DEMO-003',manifestPhone:'631-555-0109'}).phone,'+16315550103');
   assert.equal(resolve({riderReference:'DEMO-001',manifestPhone:'+16315550102'}).phone,'+16315550101');
   assert.match(resolve({riderReference:'DEMO-001',manifestPhone:'+16315550102'}).label,/Manifest number differs/);
   assert.equal(resolve({riderReference:'DEMO-001',manifestPhone:'631-555-0101'}).label.includes('differs'),false);
@@ -78,9 +84,10 @@ test('the local roster matches by reference and protects saved verification', as
   await importCsv(csv('LEGACY,Blair,E,631-555-0107,'));
   assert.match(context.contactRoster.hint({riderName:'Blair Example'}),/Confirm/);
   assert.equal(resolve({riderName:'Blair Example'}).phone,null);
-  await importCsv('Full Name,Phone Number,Verified On,Notes\nBlair Example,631-555-0107,,Use the side entrance.');
+  await importCsv('Full Name,Phone Number,Verified On,Notes,Name Aliases\nBlair Example,631-555-0107,,Use the side entrance.,Blaire Example');
   assert.equal(resolve({riderName:'Blair Example'}).phone,'+16315550107');
   assert.equal(resolve({riderName:'Blair Example'}).notes,'Use the side entrance.');
+  assert.equal(resolve({riderName:'Blaire Example'}).phone,'+16315550107');
   await importCsv('Full Name,Phone Number,Verified On,Notes\nBlair Example,631-555-0107,,Ask at the desk.');
   assert.equal(resolve({riderName:'Blair Example'}).notes,'Ask at the desk.');
   await importCsv('Full Name,Phone Number\nBlair Example,631-555-0107\nBlair Example,631-555-0108');

@@ -67,7 +67,7 @@ contactRoster=(()=>{
     const [header=[],...rows]=csvRows(text.replace(/^\uFEFF/,''));
     const columns=header.map(value=>value.toLowerCase());
     const legacyFields=['rider reference','first name','last initial','phone number','verified on'];
-    const fields=[...legacyFields,'full name','notes'];
+    const fields=[...legacyFields,'full name','notes','name aliases'];
     const fullNames=columns.includes('full name');
     if((!fullNames&&!legacyFields.every(name=>columns.includes(name)))||
       fields.some(name=>columns.indexOf(name)!==columns.lastIndexOf(name))){
@@ -77,15 +77,17 @@ contactRoster=(()=>{
     const references=new Set(),namesWithoutReference=new Set();
     const indices=fields.map(name=>columns.indexOf(name));
     return rows.map((row,i)=>{
-      const [reference,firstName,rawInitial,rawPhone,verifiedOn,fullName,notes]=indices.map(index=>row[index]??'');
+      const [reference,firstName,rawInitial,rawPhone,verifiedOn,fullName,notes,aliases]=indices.map(index=>row[index]??'');
       const lastInitial=(rawInitial.replace(/\.$/,'')||(fullName?[...fullName.split(/\s+/).at(-1)][0]:'')).toUpperCase();
       const phone=messagePhone(rawPhone);
       const fullKey=fullNameKey(fullName);
+      const importedNames=aliases?aliases.split('|').map(fullNameKey):undefined;
       const date=new Date(verifiedOn+'T00:00:00Z');
       const validDate=/^\d{4}-\d{2}-\d{2}$/.test(verifiedOn)&&
         Number.isFinite(+date)&&date.toISOString().slice(0,10)===verifiedOn&&verifiedOn<=localServiceDate();
       if((reference&&!validRiderReference(reference))||(!fullKey&&(!reference||!firstName))||
         (fullName&&!fullKey)||fullName.length>160||firstName.length>80||notes.length>2000||
+        importedNames?.some(name=>!name||name.length>160)||
         (lastInitial&&!/^\p{L}$/u.test(lastInitial))||(rawPhone&&!phone)||(verifiedOn&&(!phone||!validDate))){
         throw Error('Check the name, phone, verification date or notes in contact row '+(i+1)+'.');
       }
@@ -94,7 +96,8 @@ contactRoster=(()=>{
       if(!reference&&namesWithoutReference.has(nameAndPhone))throw Error('Duplicate name and phone in contact row '+(i+1)+'.');
       if(reference)references.add(reference);
       else namesWithoutReference.add(nameAndPhone);
-      return {reference,firstName:firstName||fullName.split(/\s+/)[0],lastInitial,phone,verifiedOn,fullName,notes};
+      return {reference,firstName:firstName||fullName.split(/\s+/)[0],lastInitial,phone,verifiedOn,fullName,notes,
+        ...(importedNames?{importedNames}:{})};
     });
   }
 
@@ -103,7 +106,8 @@ contactRoster=(()=>{
     if(trip?.skipRosterMatch)return {entry:null,candidates:[]};
     const name=fullNameKey(trip?.riderName||trip?.who);
     if(!name)return {entry:null,candidates:[]};
-    const matches=[...contacts.values()].filter(entry=>fullNameKey(entry.fullName)===name||entry.confirmedNames?.includes(name));
+    const matches=[...contacts.values()].filter(entry=>fullNameKey(entry.fullName)===name||
+      entry.confirmedNames?.includes(name)||entry.importedNames?.includes(name));
     if(matches.length)return {entry:matches.length===1?matches[0]:null,candidates:matches};
     const parts=name.split(' ');
     const candidates=[...contacts.values()].filter(entry=>!entry.fullName&&!entry.confirmedNames?.length&&
@@ -121,16 +125,17 @@ contactRoster=(()=>{
   function resolve(trip){
     const {entry,candidates}=match(trip);
     const saved=messagePhone(trip?.phone);
+    const manifest=messagePhone(trip?.manifestPhone);
     const name=entry?label(entry):'';
     const verified=!!(entry?.verifiedOn||saved);
-    const phone=(entry?.verifiedOn?entry.phone:saved)??entry?.phone??null;
-    const manifest=messagePhone(trip?.manifestPhone);
+    const phone=(entry?.verifiedOn?entry.phone:saved)??entry?.phone??manifest;
     const mismatch=!!(verified&&manifest&&manifest!==phone);
     const details=[];
     if(name)details.push(name);
     if(entry?.verifiedOn)details.push('Roster number verified '+entry.verifiedOn+'.');
     else if(saved)details.push('Number verified for this run.');
-    else if(phone)details.push('Roster number unverified.');
+    else if(entry?.phone)details.push('Roster number unverified.');
+    else if(manifest)details.push('Manifest number unverified.');
     else details.push('No verified number saved.');
     if(trip?.riderReference&&!entry)details.push('Rider reference is absent from this roster.');
     if(!entry&&candidates.length)details.push('Use Link Saved Customer to confirm this rider.');
