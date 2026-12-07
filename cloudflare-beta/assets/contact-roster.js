@@ -145,7 +145,7 @@ contactRoster=(()=>{
 
   function phoneCheck(){
     const groups=new Map();
-    let ready=0;
+    let available=0;
     state.trips.forEach((trip,index)=>{
       if(trip.outcome||trip.status!==0)return;
       const {entry,candidates:matches}=match(trip);
@@ -156,19 +156,23 @@ contactRoster=(()=>{
         fullName&&!trip.skipRosterMatch&&!candidates.length?'name:'+fullName:'run:'+trip.id;
       const group=groups.get(groupKey)??{key:groupKey,name,entry,candidates,items:[]};
       const contact=resolve(trip);
-      if(contact.verified)ready++;
+      if(contact.phone)available++;
       group.items.push({trip,index:index+1,contact});
       groups.set(groupKey,group);
     });
-    return {ready,groups:[...groups.values()].filter(group=>group.items.some(({contact})=>!contact.verified))};
+    const unresolved=[...groups.values()].filter(group=>group.items.some(({contact})=>!contact.verified));
+    const needsCheck=unresolved.filter(group=>group.items.some(({contact})=>!contact.phone||!contact.linked&&!contact.verified)).length;
+    return {available,needsCheck,groups:unresolved};
   }
 
   function updatePhoneCheck(){
     const button=$('dayPhoneCheck');
     if(!button)return;
-    const count=state.serviceDate?phoneCheck().groups.length:0;
-    button.hidden=!count;
-    if(count)button.textContent='Check phone numbers · '+count+' '+(count===1?'rider':'riders');
+    const check=state.serviceDate?phoneCheck():null;
+    button.hidden=!check?.groups.length;
+    button.classList.toggle('warn',!!check?.needsCheck);
+    if(check?.needsCheck)button.textContent='Check phone numbers · '+check.needsCheck+' '+(check.needsCheck===1?'rider':'riders');
+    else if(check?.groups.length)button.textContent='Review phone numbers';
   }
 
   function savePhoneCheck(group,phone){
@@ -192,8 +196,9 @@ contactRoster=(()=>{
     render();
   }
 
-  function openPhoneCheck(drafts=new Map()){
-    const {groups,ready}=phoneCheck();
+  function openPhoneCheck(drafts=new Map(),imported=false){
+    const {groups,available,needsCheck}=phoneCheck();
+    const rosterMissing=!contacts.size;
     const items=groups.map((group,i)=>{
       const runs=group.items.map(item=>item.index).join(', ');
       const numbers=[...new Set(group.items.map(item=>item.contact.phone).filter(Boolean))];
@@ -207,8 +212,24 @@ contactRoster=(()=>{
           '<p id="dayPhoneError'+i+'" role="alert"></p>')+'</section>';
     }).join('');
     modal('Check phone numbers before your first pickup',
-      '<p>'+ready+' '+(ready===1?'run has':'runs have')+' a confirmed number. '+groups.length+' '+(groups.length===1?'rider needs':'riders need')+' a check.</p>'+items,
-      '<button type="button" class="btn" id="closeModal">'+(groups.length?'Done for now':'Done')+'</button>');
+      (rosterMissing?'<p>Load your saved contact sheet to fill in the numbers for this day. Serenity remembers the sheet in this browser.</p>':'')+
+      '<div class="field"><label for="dayPhoneRoster">'+(rosterMissing?'Load saved contact sheet (CSV)':'Update saved contact sheet (CSV)')+
+      '</label><input type="file" id="dayPhoneRoster" accept=".csv,text/csv"></div><p id="dayPhoneRosterStatus" role="status">'+
+      (imported?'Contact sheet loaded.':'')+'</p>'+
+      '<p>'+available+' '+(available===1?'run has':'runs have')+' a phone number. '+
+      (needsCheck?needsCheck+' '+(needsCheck===1?'rider needs':'riders need')+' a check.':'All pending runs have a number.')+'</p>'+
+      (rosterMissing&&!available&&items?'<details><summary>Enter numbers manually</summary>'+items+'</details>':items),
+      '<button type="button" class="btn" id="closeModal">'+(needsCheck?'Done for now':'Done')+'</button>');
+    $('dayPhoneRoster').onchange=async event=>{
+      const input=event.target;
+      const file=input.files[0];
+      input.value='';
+      if(!file)return;
+      const result=await importRoster(file);
+      if($('dayPhoneRoster')!==input)return;
+      if(result.ok)openPhoneCheck(new Map(),true);
+      else $('dayPhoneRosterStatus').textContent=result.message;
+    };
     groups.forEach((group,i)=>{
       const link=$('dayPhoneLink'+i);
       if(link){
@@ -242,7 +263,7 @@ contactRoster=(()=>{
   function promptPhoneCheck(allowPreview=false){
     const date=state.serviceDate;
     if(!date||(!allowPreview&&date!==localServiceDate())||
-      state.trips.some(trip=>!trip.outcome&&trip.status>0)||!phoneCheck().groups.length)return;
+      state.trips.some(trip=>!trip.outcome&&trip.status>0)||!phoneCheck().needsCheck)return;
     const seenKey=STORE+'_day_phone_check';
     try{
       if(localStorage.getItem(seenKey)===date&&!allowPreview)return;
@@ -251,15 +272,12 @@ contactRoster=(()=>{
     openPhoneCheck();
   }
 
-  picker.onchange=async event=>{
-    const file=event.target.files[0];
+  async function importRoster(file){
     const current=++readSequence;
-    event.target.value='';
-    if(!file)return;
     try{
       if(file.size>1024*1024)throw Error('Choose a CSV smaller than 1 MB.');
       const contents=await file.text();
-      if(current!==readSequence)return;
+      if(current!==readSequence)return {ok:false,message:''};
       const next=load();
       const incoming=parse(contents);
       const assigned=new Set(incoming.map(record=>record.reference).filter(Boolean));
@@ -296,9 +314,17 @@ contactRoster=(()=>{
       write(next);
       render();
       status.textContent=incoming.length+' contacts read. '+kept+' saved verified numbers kept. '+next.size+' total on this device.';
+      return {ok:true};
     }catch(error){
-      if(current===readSequence)status.textContent='Roster unchanged. '+(error.message||'Could not save the file in this browser.');
+      const message='Roster unchanged. '+(error.message||'Could not save the file in this browser.');
+      if(current===readSequence)status.textContent=message;
+      return {ok:false,message};
     }
+  }
+  picker.onchange=event=>{
+    const file=event.target.files[0];
+    event.target.value='';
+    if(file)return importRoster(file);
   };
 
   $('linkRider').onclick=()=>{
