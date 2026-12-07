@@ -176,8 +176,7 @@ contactRoster=(()=>{
     let available=0;
     state.trips.forEach((trip,index)=>{
       if(trip.outcome||trip.status!==0)return;
-      const {entry,candidates:matches}=match(trip);
-      const candidates=!entry&&trip.riderReference?match({...trip,riderReference:undefined}).candidates:matches;
+      const {entry,candidates}=matchForPhone(trip);
       const name=trip.riderName||trip.who;
       const fullName=fullNameKey(name);
       const groupKey=entry?'saved:'+entry.reference:trip.riderReference?'reference:'+trip.riderReference:
@@ -204,25 +203,77 @@ contactRoster=(()=>{
     else if(check?.groups.length)button.textContent='Review phone numbers';
   }
 
-  function savePhoneCheck(group,phone){
-    const trip=group.items[0].trip;
-    const fullName=String(group.name??'').trim();
-    if(!group.entry&&(!fullNameKey(fullName)||trip.skipRosterMatch)){
-      change('Verify phone for '+group.items.map(item=>item.trip.id).join(', '),()=>{
-        for(const item of group.items)item.trip.phone=phone;
-      });
-      return;
-    }
+  function matchForPhone(trip){
+    const {entry,candidates}=match(trip);
+    return {entry,candidates:!entry&&trip.riderReference?
+      match({...trip,riderReference:undefined}).candidates:candidates};
+  }
+
+  function saveMasterPhone(trip,entry,phone,fullName){
     const next=load();
-    const reference=group.entry?.reference||trip.riderReference||'LOCAL-'+crypto.randomUUID();
+    const reference=entry?.reference||trip.riderReference||'LOCAL-'+crypto.randomUUID();
     const saved=next.get(reference);
-    if(group.entry&&!saved)throw Error('The roster changed. Open the phone check again.');
+    if(entry&&(!saved||saved.phone!==entry.phone))throw Error('The saved contact changed. Open the phone check again.');
+    if(!entry&&saved)throw Error('This rider is already in the customer database. Choose the saved record.');
     const parts=fullName.split(/\s+/);
-    const entry=saved??{reference,fullName,firstName:parts[0],lastInitial:[...parts.at(-1)][0]?.toUpperCase()??'',
+    const record=saved??{reference,fullName,firstName:parts[0],lastInitial:[...parts.at(-1)][0]?.toUpperCase()??'',
       generatedReference:!trip.riderReference};
-    next.set(reference,{...entry,phone,verifiedOn:localServiceDate()});
+    next.set(reference,{...record,phone,verifiedOn:localServiceDate()});
     write(next);
-    render();
+    return reference;
+  }
+
+  function choosePhoneScope(trips,phone,{onSaved,onBack}){
+    const trip=trips[0],name=String(trip.riderName||trip.who||'').trim();
+    const {entry,candidates}=trip.skipRosterMatch?
+      {entry:null,candidates:match({riderName:name}).candidates}:matchForPhone(trip);
+    const choices=!entry&&candidates.length?'<div class="field"><label for="phoneSaveContact">Saved customer</label>'+
+      '<select id="phoneSaveContact"><option value="">Choose the customer</option>'+candidates.map(record=>
+        '<option value="'+esc(record.reference)+'">'+esc(label(record)+(record.phone?' · ends in '+record.phone.slice(-4):''))+'</option>').join('')+
+      '</select></div>':'';
+    const fullNameField=!entry&&!choices&&!fullNameKey(name)?
+      '<div class="field"><label for="phoneSaveName">Full name to save in the database</label><input id="phoneSaveName" autocomplete="off"></div>':'';
+    modal('Save this number to your customer database?',
+      '<p>'+esc(name||'Rider')+' · '+esc(phone)+'</p><p>Save it for future manifests or use it for '+(trips.length===1?'this run.':'today’s runs.')+'</p>'+
+      choices+fullNameField+'<p id="phoneSaveError" role="alert"></p>',
+      '<button type="button" class="btn primary" id="phoneSaveMaster">Save to Customer Database</button>'+
+      '<button type="button" class="btn" id="phoneSaveToday">'+(trips.length===1?'Use for This Run':'Use for Today’s Runs')+'</button>'+
+      '<button type="button" class="btn" id="phoneSaveBack">Back</button>');
+    const error=$('phoneSaveError');
+    function finish(master){
+      try{
+        if(!trips.every(item=>state.trips.includes(item)))throw Error('The manifest changed. Open the phone check again.');
+        if(master){
+          const choice=$('phoneSaveContact');
+          let record=choice?contacts.get(choice.value):entry;
+          if(choice&&!record)throw Error('Choose the saved customer for this number.');
+          const fullName=$('phoneSaveName')?.value.trim()||name;
+          if(!record&&!fullNameKey(fullName))throw Error('Enter the rider’s full name to save this number.');
+          if(!record&&fullName!==name){
+            const lookup=match({riderName:fullName});
+            if(!lookup.entry&&lookup.candidates.length)throw Error('Several customers match this name. Link the rider before saving.');
+            record=lookup.entry;
+          }
+          const reference=saveMasterPhone(trip,record,phone,fullName);
+          change('Link verified phone to '+trips.map(item=>item.id).join(', '),()=>{
+            for(const item of trips){
+              item.riderReference=reference;
+              delete item.skipRosterMatch;
+              delete item.customerDetails;
+            }
+            fillRuns(trips);
+          });
+        }else{
+          change('Verify phone for '+trips.map(item=>item.id).join(', '),()=>{
+            for(const item of trips)item.phone=phone;
+          });
+        }
+        onSaved(master);
+      }catch(err){error.textContent=err.message||'The number could not be saved.';}
+    }
+    $('phoneSaveMaster').onclick=()=>finish(true);
+    $('phoneSaveToday').onclick=()=>finish(false);
+    $('phoneSaveBack').onclick=onBack;
   }
 
   function openPhoneCheck(drafts=new Map(),imported=false){
@@ -282,8 +333,17 @@ contactRoster=(()=>{
             const pendingInput=$('dayPhone'+index);
             return index!==i&&pendingInput?[[other.key,pendingInput.value]]:[];
           }));
-          savePhoneCheck(current,phone);
-          openPhoneCheck(remaining);
+          if(current.entry?.phone){
+            saveMasterPhone(current.items[0].trip,current.entry,phone,current.name);
+            render();
+            openPhoneCheck(remaining);
+          }else{
+            const pending=new Map(remaining).set(group.key,input.value);
+            choosePhoneScope(current.items.map(item=>item.trip),phone,{
+              onSaved:()=>openPhoneCheck(remaining),
+              onBack:()=>openPhoneCheck(pending),
+            });
+          }
         }catch(err){error.textContent=err.message||'The number could not be saved.';}
       };
     });
@@ -445,14 +505,24 @@ contactRoster=(()=>{
 
   function saveVerified(trip,phone){
     const {entry}=match(trip);
-    if(!entry)return false;
     const feedback=$('copyPhoneFeedback');
-    if(!phone){feedback.textContent='Enter a number to verify for this roster contact.';return true;}
+    if(!phone){
+      if(!entry)return false;
+      feedback.textContent='Enter a number to verify for this roster contact.';
+      return true;
+    }
+    if(!entry?.phone){
+      choosePhoneScope([trip],phone,{
+        onSaved:master=>{
+          closeModal();
+          feedback.textContent=master?'Number saved to the customer database.':'Number saved for this run.';
+        },
+        onBack:closeModal,
+      });
+      return true;
+    }
     try{
-      const next=load(),saved=next.get(entry.reference);
-      if(!saved)throw Error('The roster changed. Link this rider again.');
-      next.set(saved.reference,{...saved,phone,verifiedOn:localServiceDate()});
-      write(next);
+      saveMasterPhone(trip,entry,phone,trip.riderName||trip.who||'');
       render();
       feedback.textContent='Verified number saved to the roster on this device.';
     }catch(error){
