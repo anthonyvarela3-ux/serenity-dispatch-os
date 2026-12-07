@@ -1045,11 +1045,11 @@ function connectionTo(trip,origin,useSaved=true){
   const fromPickup=origin?.endsWith(':pickup');
   const previous=state.trips.find(t=>t.id===(fromPickup?origin.slice(0,-7):origin));
   const sameStop=previous&&sameLocation(fromPickup?previous.pickupArea:previous.dropArea,trip.pickupArea);
-  if(sameStop)return {
+  const google=routingProvider?.connection(trip,origin);
+  if(sameStop&&!google?.remaining)return {
     minutes:0,rough:false,sameStop:true,
     roundTrip:!fromPickup&&previous.who===trip.who&&sameLocation(previous.pickupArea,trip.dropArea)
   };
-  const google=routingProvider?.connection(trip,origin);
   if(google)return {...google,sameStop:false,roundTrip:false};
   const saved=useSaved?legMinutes(trip.reposition,trip.repositionMiles):null;
   const town=state.settings.planningModel==='town-estimate-v1'&&previous?
@@ -1125,6 +1125,11 @@ function planningDeparture(){
   const drive=approach.google?approach.minutes:Math.max(0,state.settings.firstDrive??0,approach.minutes);
   return Math.max(0,first.scheduled-pickupLeadMinutes(first)-drive);
 }
+function enRoutePickupEta(trip,connection){
+  const departed=trip.actual['En Route to Pickup'];
+  if(connection.remaining)return connection.asOfMinute+connection.minutes;
+  return Number.isFinite(departed)?departed+connection.minutes:null;
+}
 function project(clock=forecastTime(), leaveNowClock=clock){
   const riding=currentRide();
   const result={};
@@ -1149,10 +1154,9 @@ function project(clock=forecastTime(), leaveNowClock=clock){
     const origin=origins.get(t.id);
     const connection=t===firstOpen&&deviceApproach?{...deviceApproach,fromDevice:true}:connectionTo(t,origin);
     const combined=!connection.sameStop&&t.combinedApproach!=null&&previousDeparture!=null;
-    const pickupDeparture=t.actual['En Route to Pickup'];
     const atPickup=live&&t.status===2&&actualPickup!=null;
-    const drivingToPickup=live&&t.status===1&&Number.isFinite(pickupDeparture);
-    const pickupEta=connection.remaining?connection.asOfMinute+connection.minutes:pickupDeparture+connection.minutes;
+    const pickupEta=enRoutePickupEta(t,connection);
+    const drivingToPickup=live&&t.status===1&&Number.isFinite(pickupEta);
     const pickupOverdue=liveServiceDay&&drivingToPickup&&actualPickup==null&&pickupEta<=clock;
     const earliestDeparture=result[origin]?.activeRide?cursor:clock;
     const arrival=atPickup?Math.max(cursor,actualPickup):
@@ -1166,15 +1170,21 @@ function project(clock=forecastTime(), leaveNowClock=clock){
       for(const option of group){
         // Other options have a different origin if they go first.
         const leg=option.id===t.id?connection:connectionTo(option,origin,origins.get(option.id)===origin);
-        const pickup=Math.max(option.scheduled-pickupLeadMinutes(option),option.id===t.id?arrival:cursor+leg.minutes);
-        const drive=rideLeg(option).minutes;
-        latestFirstPickup=Math.max(latestFirstPickup,pickup);
-        totalRides+=boardingMinutes+drive;
         const actual=option.actual['Arrived at Pickup'];
-        result[option.id]={pickup:actual??(waitingForEta?null:pickup),drop:waitingForEta?null:pickup+boardingMinutes+drive,
-          pickupRough:actual==null,dropRough:true,conflict:true,connection:leg,waitingForEta};
+        const routeEta=enRoutePickupEta(option,leg);
+        const enRoute=liveServiceDay&&option.status===1&&actual==null&&Number.isFinite(routeEta);
+        const expired=enRoute&&routeEta<=clock;
+        const firstArrival=enRoute?Math.max(cursor,routeEta):option.id===t.id?arrival:cursor+leg.minutes;
+        const planned=Math.max(option.scheduled-pickupLeadMinutes(option),firstArrival);
+        const drive=rideLeg(option).minutes;
+        latestFirstPickup=Math.max(latestFirstPickup,planned);
+        totalRides+=boardingMinutes+drive;
+        result[option.id]={pickup:actual??(waitingForEta||expired?null:enRoute?firstArrival:planned),
+          drop:waitingForEta||expired?null:planned+boardingMinutes+drive,
+          pickupOverdueSince:expired?routeEta:null,pickupRough:actual==null,dropRough:true,conflict:true,connection:leg,waitingForEta};
       }
       // Forecast a later continuation using assumed connections inside the group.
+      waitingForEta=waitingForEta||group.some(option=>result[option.id].pickupOverdueSince!=null);
       cursor=latestFirstPickup+totalRides+(group.length-1)*defaultConnectionMinutes;
       cursorRough=true;
       previousDeparture=null;
@@ -1251,8 +1261,8 @@ function addEarliestPickups(projected,trips,origins,clock,riding){
       const rideMinutes=rideLeg(riding).minutes;
       eta=ready+Math.max(0,trip.combinedApproach-rideMinutes);
       rough=true;
-    }else if(!riding&&!alreadyThere&&trip.status===1&&Number.isFinite(departed)&&departed>=lastStop.time){
-      eta=Math.max(ready,leg.remaining?leg.asOfMinute+leg.minutes:departed+leg.minutes);
+    }else if(!riding&&!alreadyThere&&trip.status===1){
+      if(leg.remaining||(Number.isFinite(departed)&&departed>=lastStop.time))eta=Math.max(ready,enRoutePickupEta(trip,leg));
     }
     const rideMinutes=rideLeg(trip).minutes;
     projection.earliestOrigin=afterRun?'':deviceQuote?'iPad location':origin?'Last logged stop':'Garage-based estimate';
@@ -1501,14 +1511,18 @@ function dispatchStatus(t){
     '<button type="button" class="btn status-options'+(filterStatus(t)==='Active'?' status-current':'')+'" data-trip-options="'+esc(t.id)+'" aria-label="Status options for '+esc(t.id)+'">'+rideStatus(t)+'</button>'+
     '<button type="button" class="btn status-step" data-trip-forward="'+esc(t.id)+'" aria-label="Next status for '+esc(t.id)+'" '+(t.outcome||t.status>=6?'disabled':'')+'>→</button></div>';
 }
-function customerTimes(t,p){
+function customerTimes(t,p,now){
+  const actualPickup=t.actual['On Board']??t.actual['Arrived at Pickup'];
+  const noTravelEstimate=actualPickup==null&&t.status<2&&Number.isFinite(p.pickup)&&p.pickup<=now&&usesDeviceTime()&&!previewingServiceDay();
+  const pickup=actualPickup??(noTravelEstimate?null:p.pickup);
   const pickupLabel=t.actual['On Board']!=null?'Passenger on board':t.actual['Arrived at Pickup']!=null?'Arrived at pickup':
-    p.pickup==null?'Pickup ETA unavailable':'Live arrival estimate';
-  const pickup=t.actual['On Board']??t.actual['Arrived at Pickup']??p.pickup;
+    pickup==null?'Pickup ETA unavailable':'Live arrival estimate';
+  const pickupDetail=noTravelEstimate?(p.connection?.sameStop?'If still at the last stop · Update ETAs if you’ve moved':
+    'Update ETAs from your current location'):pickupText(t,p);
   const drop=t.actual['Arrived at Drop-Off']??t.actual.Finished??p.drop;
   const dropDetail=p.overdueSince!=null?'Update ETAs or confirm arrival':p.pickupOverdueSince!=null?'Waiting on pickup ETA':
     p.waitingForEta?'Waiting on earlier run':p.dropRough?'Rough driving estimate':'Saved driving estimate';
-  return '<div class="customer-time-grid"><section class="customer-time"><h2>Pickup</h2><div class="customer-town">'+esc(cockpitTown(t,'pickup'))+'</div><div class="scheduled-time">'+fmt(t.scheduled)+'</div><div class="small muted">Scheduled pickup</div><div class="live-time">'+fmt(pickup)+'</div><div class="small">'+pickupLabel+'</div><div class="trip-detail small muted">'+pickupText(t,p)+'</div>'+connectionLabel(p)+'</section>'+
+  return '<div class="customer-time-grid"><section class="customer-time"><h2>Pickup</h2><div class="customer-town">'+esc(cockpitTown(t,'pickup'))+'</div><div class="scheduled-time">'+fmt(t.scheduled)+'</div><div class="small muted">Scheduled pickup</div><div class="live-time">'+fmt(pickup)+'</div><div class="small">'+pickupLabel+'</div><div class="trip-detail small muted">'+pickupDetail+'</div>'+connectionLabel(p)+'</section>'+
     '<section class="customer-time"><h2>Drop-off</h2><div class="customer-town">'+esc(cockpitTown(t,'drop'))+'</div><div class="scheduled-time">'+fmt(t.scheduledDrop)+'</div><div class="small muted">Scheduled drop-off</div><div class="live-time">'+fmt(drop)+'</div><div class="small">'+(t.actual['Arrived at Drop-Off']!=null?'Actual arrival':t.actual.Finished!=null?'Run finished':p.overdueSince!=null?'Drop-off ETA expired':drop==null?'Drop-off ETA unavailable':'Live drop-off estimate')+'</div><div class="trip-detail small muted">'+dropDetail+'</div></section></div>'+
     '<details class="trip-detail"><summary class="small muted">Pickup and drop-off locations</summary><p>'+esc(t.pickupArea)+'</p><p>'+esc(t.dropArea)+'</p></details>';
 }
@@ -1967,7 +1981,7 @@ $('customerMain').innerHTML=handoff?
   '<div class="statusline">'+rideStatus(sel,'Status: ')+'<strong>Scheduled '+fmt(sel.scheduled)+'</strong></div>'+
   customerPhone+'<p>'+esc(sel.pickupArea)+'</p>'+pickupGuidance(sel,true)+chainedPickupText(sel,sp)+connectionLabel(sp)+
   '<button class="btn primary big" id="openNextRun">Open Next Run</button>'
-  :sel?'<div class="customer-heading">'+esc(sel.id)+' · '+esc(sel.riderName||sel.who)+'</div><div class="statusline">'+rideStatus(sel,'Status: ')+'<span class="small muted">'+esc(sel.kind)+'</span></div>'+customerPhone+pickupGuidance(sel,true)+customerTimes(sel,sp)+pickupWaitForecast(sel,sp,now)+tripWaits(sel)+'<div class="actions"><button class="btn primary big" id="customerAdvance" '+(sel.outcome||sel.status===6?'disabled':'')+'>'+esc(sel.status===0&&!sel.outcome?'Start Pickup':stepLabels[sel.status]||'Done')+'</button><button class="btn" id="customerBack" '+(sel.status===0?'disabled':'')+'>↶ Back</button>'+(sel.status===2&&!sel.outcome?'<button class="btn warn" id="customerNoShow">No Show</button>':'')+'</div>':'<div class="paneltitle" role="status">'+(unfinished.length?'Confirm order with dispatch, then select the trip in Dispatch':'No runs remaining')+'</div>';
+  :sel?'<div class="customer-heading">'+esc(sel.id)+' · '+esc(sel.riderName||sel.who)+'</div><div class="statusline">'+rideStatus(sel,'Status: ')+'<span class="small muted">'+esc(sel.kind)+'</span></div>'+customerPhone+pickupGuidance(sel,true)+customerTimes(sel,sp,now)+pickupWaitForecast(sel,sp,now)+tripWaits(sel)+'<div class="actions"><button class="btn primary big" id="customerAdvance" '+(sel.outcome||sel.status===6?'disabled':'')+'>'+esc(sel.status===0&&!sel.outcome?'Start Pickup':stepLabels[sel.status]||'Done')+'</button><button class="btn" id="customerBack" '+(sel.status===0?'disabled':'')+'>↶ Back</button>'+(sel.status===2&&!sel.outcome?'<button class="btn warn" id="customerNoShow">No Show</button>':'')+'</div>':'<div class="paneltitle" role="status">'+(unfinished.length?'Confirm order with dispatch, then select the trip in Dispatch':'No runs remaining')+'</div>';
 $('openNextRun')?.addEventListener('click',()=>{
   state.handoff = null;
   persist();
@@ -2385,7 +2399,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=leave-now-location-2"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-import.js?v=customer-route-history-1"></script><script src="/contact-roster.js?v=rider-identity-guard-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=2"></script><script src="/work-activity-recovery.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
+</script><script src="/routing.js?v=pickup-location-1"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-import.js?v=customer-route-history-1"></script><script src="/contact-roster.js?v=rider-identity-guard-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=2"></script><script src="/work-activity-recovery.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
 <div class="gas-dialog-header">
 <h2 id="gasTitle">Find Gas</h2>
 <p class="small muted">Closest stations within 10 miles · straight-line distance</p>

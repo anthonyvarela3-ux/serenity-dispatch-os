@@ -738,6 +738,44 @@ check('project()["F-002"].pickup',595);
 check('state.trips[1].scheduled',570);
 console.log('Expired active pickup or drop-off ETAs never become the device clock. A fresh route restores a forecast, and a logged arrival permits a legitimate same-stop pickup time.');
 
+run(`{
+  state=simulationDay();
+  state.clockMode='device';
+  state.serviceDate=localServiceDate();
+  state.trips=state.trips.slice(0,2);
+  const [finished,next]=state.trips;
+  Object.assign(finished,{status:6,outcome:'Completed',actual:{Finished:580}});
+  Object.assign(next,{scheduled:595,pickupArea:finished.dropArea,status:0,combinedApproach:null});
+  state.selected=next.id;
+  deviceTime=()=>'10:00';
+  render();
+}`);
+check('project()["F-002"].pickup',600);
+assert.match(ids.customerMain.innerHTML,/Pickup ETA unavailable/);
+assert.match(ids.customerMain.innerHTML,/If still at the last stop/);
+assert.doesNotMatch(ids.customerMain.innerHTML,/live-time">10:00 AM/);
+run('state.trips[1].status=2;state.trips[1].actual={"Arrived at Pickup":600};render()');
+assert.match(ids.customerMain.innerHTML,/live-time">10:00 AM<\/div><div class="small">Arrived at pickup/);
+run(`{
+  state=simulationDay();state.clockMode='device';state.serviceDate=localServiceDate();state.trips=state.trips.slice(0,2);
+  const [pending,active]=state.trips;
+  Object.assign(pending,{scheduled:595,status:0,reposition:12});
+  Object.assign(active,{scheduled:595,status:1,actual:{'En Route to Pickup':570},reposition:10,combinedApproach:null});
+  state.selected=active.id;deviceTime=()=>'10:00';render();
+}`);
+check('project()["F-002"].pickup',null);
+assert.match(ids.customerMain.innerHTML,/Pickup ETA expired/);
+run(`routingProvider={
+  connection:t=>t.id==='F-002'?{minutes:8,asOfMinute:600,remaining:true,google:true,rough:false}:null,
+  ride:()=>null,tick(){}
+};render();`);
+check('project()["F-002"].pickup',608);
+run('deviceTime=()=>"10:02"');
+onInterval();
+check('project()["F-002"].pickup',608);
+assert.match(ids.customerMain.innerHTML,/live-time">10:08 AM<\/div><div class="small">Live arrival estimate/);
+run('routingProvider=null');
+
 run('state=simulationDay();render()');
 tap('addTrip');
 Object.assign(ids.newWho,{value:'Z.Z.'});

@@ -207,7 +207,7 @@
         if(t.outcome||t.status===6)continue;
         let p=project()[t.id],origin=origins.get(t.id),approach=originFor(t,origin);
         const leg=p.connection?.fromDevice?connectionTo(t,origin):p.connection;
-        if((!selected||selected.has('connection:'+t.id))&&t.status<2&&!leg?.sameStop&&approach.from){
+        if((!selected||selected.has('connection:'+t.id))&&t.status<2&&(!leg?.sameStop||approach.remaining)&&approach.from){
           const departure=t.status===1?currentTime():Math.max(currentTime(),(p.pickup??t.scheduled)-leg.minutes);
           await requestQuote('connection:'+t.id,approach.from,t.pickupArea,departure,approach.remaining,eventId?'status':true);
         }
@@ -246,7 +246,17 @@
   }
   routingProvider={
     ride:t=>{const from=rideFrom(t);return quote('ride:'+t.id,from.from,t.dropArea,from.remaining);},
-    connection:(t,origin)=>{const from=originFor(t,origin);return quote('connection:'+t.id,from.from,t.pickupArea,from.remaining);},
+    connection:(t,origin)=>{
+      const id='connection:'+t.id;
+      const from=originFor(t,origin);
+      if(t.status===1){
+        // Keep the measured route as the position ages during this pickup leg.
+        const remaining=quote(id,from.from,t.pickupArea,true);
+        const departed=t.actual['En Route to Pickup'];
+        if(remaining&&(!Number.isFinite(departed)||remaining.asOfMinute>=departed))return remaining;
+      }
+      return from.remaining?null:quote(id,from.from,t.pickupArea,false);
+    },
     leaveNow:t=>{
       const from=locationNow();
       if(!from)return null;

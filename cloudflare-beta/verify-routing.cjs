@@ -197,6 +197,20 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  await ids.updateEtas.onclick();await flush();
  assert.equal(run('project()[state.trips[1].id].pickup'),16*60+55,'The planned ETA cannot beat the GPS approach when the early-arrival target is no longer reachable');
  assert.equal(run('state.trips[1].scheduled'),17*60,'Routing never edits the scheduled pickup');
+ // Starting the next pickup uses a route from the device even if the addresses match.
+ run(`state.selected=state.trips[1].id;logStep(state.trips[1],true);`);
+ start=calls.length;await ids.updateEtas.onclick();await flush();
+ const currentPickup=run('selected().pickupArea');
+ assert.ok(calls.slice(start).some(c=>c.url==='/api/routes'&&c.body.destination===currentPickup&&typeof c.body.origin==='object'));
+ assert.equal(run('project()[selected().id].pickup'),16*60+55);
+ assert.match(ids.customerMain.innerHTML,/live-time">4:55 PM<\/div><div class="small">Live arrival estimate/);
+ start=paid();
+ run('testMs+=2*60000;testMinute+=2;render();');
+ assert.equal(paid(),start,'A location fix expiring makes no traffic request');
+ assert.equal(run('project()[selected().id].pickup'),16*60+55,'The measured ETA holds its arrival time as the device position ages');
+ run('testMs+=7*60000;testMinute+=7;render();');
+ assert.equal(run('project()[selected().id].pickup'),null,'An expired GPS ETA does not turn into the current time');
+ assert.match(ids.customerMain.innerHTML,/Pickup ETA unavailable/);
  await ids.routingForget.onclick();
  assert.equal(serverUnlocked,false);assert.equal(ids.routingForget.hidden,true);
  assert.match(ids.routingStatus.textContent,/removed from this browser/);
