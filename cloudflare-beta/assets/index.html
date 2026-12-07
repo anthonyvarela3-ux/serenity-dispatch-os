@@ -365,8 +365,9 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   <span class="small muted" id="workActivitySync" role="status" hidden></span>
   <span class="small muted" id="workActivityRecovery" role="status" hidden></span>
 </div>
-<div class="toolbar workspace-actions"><button class="btn" id="refresh">Update Day</button><button class="btn" id="routingRefresh" hidden>Refresh Traffic</button><button class="btn" id="undo">Undo Last</button><button class="btn" id="uploadNewManifest">Upload New Manifest</button><button class="btn" id="changeManifest">Change Existing Manifest</button><button class="btn danger" id="clearManifest" type="button">Clear Manifest</button></div>
+<div class="toolbar workspace-actions"><button class="btn" id="refresh">Update Day</button><button class="btn" id="routingRefresh" hidden>Refresh Traffic</button><button class="btn" id="undo">Undo Last</button><button class="btn" id="uploadNewManifest">Upload New Manifest</button><button class="btn" type="button" id="connectManifestDemo" aria-describedby="manifestDemoStatus" hidden>Open Test Demo</button><button class="btn" id="changeManifest">Change Existing Manifest</button><button class="btn danger" id="clearManifest" type="button">Clear Manifest</button></div>
 
+<p class="small muted" id="manifestDemoStatus" role="status" hidden></p>
 <main id="overview" class="page"><div class="section-heading"><div><h1>Day overview</h1><p class="small muted">Your daily totals, forecast and progress.</p></div><div class="actions"><button class="btn primary" id="endOfDayReport" type="button">End of Day Report</button><button class="btn" id="exportPayrollHours" type="button">Export Payroll Hours</button></div></div><p id="payrollExportStatus" class="small muted" role="status"></p>
 <section class="panel pickup-outlook" aria-labelledby="pickupOutlookTitle">
   <div id="pickupOutlookSummary" class="pickup-outlook-summary pickup-outlook-status">
@@ -481,6 +482,7 @@ function adjustTextSize(change){
   applyTextSize();
 }
 let routingProvider=null,pickupReminderController=null,addressReportController=null,payrollHoursController=null,workActivityController=null;
+let manifestDemoBridge=null;
 let selectedTab='dispatch',revenueOpen=false,rosterFilter='All',lastRenderedTime=null,selectedMessageType='10',lastRenderedDate=null;const $=id=>document.getElementById(id);function persist(){try{localStorage.setItem(STORE,JSON.stringify(state))}catch(e){console.warn('Local save unavailable',e)}workActivityController?.capture()}
 function change(label,fn){const previous=deep(state);previous.events=previous.events.map(({restore,...e})=>e);state.clock=currentTime();fn();state.seq=(state.seq||0)+1;state.events.push({seq:state.seq,time:state.clock,label,restore:previous});if(state.events.length>100)state.events=state.events.slice(-100);payrollHoursController?.record(previous,label);persist();render()}
 function clearCurrentManifest(){
@@ -2399,7 +2401,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=pickup-location-1"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-import.js?v=customer-route-history-1"></script><script src="/contact-roster.js?v=rider-identity-guard-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=2"></script><script src="/work-activity-recovery.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
+</script><script src="/routing.js?v=pickup-location-1"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=demo-link-1"></script><script src="/contact-roster.js?v=rider-identity-guard-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=2"></script><script src="/work-activity-recovery.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
 <div class="gas-dialog-header">
 <h2 id="gasTitle">Find Gas</h2>
 <p class="small muted">Closest stations within 10 miles · straight-line distance</p>
@@ -2574,5 +2576,3 @@ setInterval(refreshLiveClock,15000);
   });
 })();
 </script></body></html>
-
-
