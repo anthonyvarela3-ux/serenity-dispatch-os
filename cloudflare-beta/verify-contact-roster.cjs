@@ -32,6 +32,8 @@ test('the local roster matches by reference and protects saved verification', as
   await importCsv(fs.readFileSync('assets/contact-roster-example.csv','utf8'));
   assert.match(status.textContent,/4 total/);
   assert.equal(resolve({who:'Kai L.'}).phone,null,'The same name never supplies a number');
+  assert.equal(resolve({who:'Riley'}).phone,null,'A first name alone never attaches a saved number');
+  assert.match(context.contactRoster.hint({who:'Riley'}),/Confirm/);
   assert.equal(resolve({riderName:'  KAI   LANE '}).phone,'+16315550101');
   assert.match(resolve({riderName:'Kai Lane'}).notes,/main entrance/);
   assert.equal(resolve({riderName:'Kai Lane',skipRosterMatch:true}).phone,null);

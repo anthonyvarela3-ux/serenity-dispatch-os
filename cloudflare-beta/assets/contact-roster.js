@@ -104,8 +104,14 @@ contactRoster=(()=>{
   function match(trip){
     if(trip?.riderReference)return {entry:contacts.get(trip.riderReference),candidates:[]};
     if(trip?.skipRosterMatch)return {entry:null,candidates:[]};
-    const name=fullNameKey(trip?.riderName||trip?.who);
-    if(!name)return {entry:null,candidates:[]};
+    const rawName=trip?.riderName||trip?.who;
+    const name=fullNameKey(rawName);
+    if(!name){
+      const first=nameKey(rawName);
+      const candidates=/^[\p{L}'’-]{2,}$/u.test(first)?
+        [...contacts.values()].filter(entry=>nameKey(entry.firstName)===first):[];
+      return {entry:null,candidates};
+    }
     const matches=[...contacts.values()].filter(entry=>fullNameKey(entry.fullName)===name||
       entry.confirmedNames?.includes(name)||entry.importedNames?.includes(name));
     if(matches.length)return {entry:matches.length===1?matches[0]:null,candidates:matches};
@@ -136,7 +142,9 @@ contactRoster=(()=>{
     else if(saved)details.push('Number verified for this run.');
     else if(entry?.phone)details.push('Roster number unverified.');
     else if(manifest)details.push('Manifest number unverified.');
-    else details.push('No verified number saved.');
+    else if(entry)details.push('No phone number saved for this customer.');
+    else if(!contacts.size)details.push('Load the saved contact sheet to fill in this number.');
+    else if(!candidates.length&&!trip?.riderReference)details.push('No saved customer matches this run.');
     if(trip?.riderReference&&!entry)details.push('Rider reference is absent from this roster.');
     if(!entry&&candidates.length)details.push('Use Link Saved Customer to confirm this rider.');
     if(mismatch)details.push('Manifest number differs. The verified number is shown.');
@@ -165,7 +173,8 @@ contactRoster=(()=>{
     return {available,needsCheck,groups:unresolved};
   }
 
-  function updatePhoneCheck(){
+  function updateContactControls(){
+    $('linkRider').textContent=contacts.size?'Link Saved Customer':'Load Contact Sheet';
     const button=$('dayPhoneCheck');
     if(!button)return;
     const check=state.serviceDate?phoneCheck():null;
@@ -260,6 +269,30 @@ contactRoster=(()=>{
     });
   }
 
+  function contactSheetField(){
+    return '<div class="field"><label for="customerContactSheet">'+(contacts.size?'Update saved contact sheet (CSV)':'Load saved contact sheet (CSV)')+
+      '</label><input type="file" id="customerContactSheet" accept=".csv,text/csv"></div>'+
+      '<p id="customerContactSheetStatus" role="status"></p>';
+  }
+
+  function bindContactSheet(trip){
+    const input=$('customerContactSheet');
+    input.onchange=async()=>{
+      const file=input.files[0];
+      input.value='';
+      if(!file)return;
+      const result=await importRoster(file);
+      if($('customerContactSheet')!==input)return;
+      if(result.ok){
+        closeModal();
+        if(trip===selected()){
+          const {phone}=resolve(trip);
+          toast(phone?'Contact sheet loaded. Phone number filled in.':'Contact sheet loaded. Check the match for this run.');
+        }
+      }else $('customerContactSheetStatus').textContent=result.message;
+    };
+  }
+
   function promptPhoneCheck(allowPreview=false){
     const date=state.serviceDate;
     if(!date||(!allowPreview&&date!==localServiceDate())||
@@ -330,7 +363,12 @@ contactRoster=(()=>{
   $('linkRider').onclick=()=>{
     const trip=selected();
     if(!trip)return;
-    if(!contacts.size){toast('Import a Contact Roster CSV in Settings first.');return;}
+    if(!contacts.size){
+      modal('Load the saved contact sheet',
+        '<p>Choose the saved CSV to fill phone numbers on the current day.</p>'+contactSheetField());
+      bindContactSheet(trip);
+      return;
+    }
     const {entry,candidates}=match(trip);
     const name=fullNameKey(trip.riderName||trip.who);
     const options=[...new Set([...candidates,...contacts.values()])].map(contact=>'<option value="'+esc(contact.reference)+'">'+
@@ -340,8 +378,9 @@ contactRoster=(()=>{
       '<div class="field"><label for="contactReference">Roster contact</label><select id="contactReference">'+
       '<option value="">Choose a customer</option><option value="!none">Use no saved contact for this run</option>'+options+'</select></div>'+
       (name?'<label><input type="checkbox" id="rememberRiderName" '+(!entry&&candidates.length<=1?'checked':'')+'> Remember this name for future imports</label>':'')+
-      '<p id="linkRiderError" role="alert"></p>',
+      '<p id="linkRiderError" role="alert"></p>'+contactSheetField(),
       '<button class="btn primary" id="saveContactReference">Save Customer Link</button><button class="btn" id="closeModal">Cancel</button>');
+    bindContactSheet(trip);
     $('contactReference').value=entry?.reference||(trip.skipRosterMatch?'!none':'');
     $('closeModal').onclick=closeModal;
     $('saveContactReference').onclick=()=>{
@@ -415,7 +454,7 @@ contactRoster=(()=>{
   });
   const button=$('dayPhoneCheck');
   if(button)button.onclick=()=>openPhoneCheck();
-  return {resolve,hint,saveVerified,saveNote,updatePhoneCheck,promptPhoneCheck};
+  return {resolve,hint,saveVerified,saveNote,updateContactControls,promptPhoneCheck};
 })();
 render();
 if(typeof state!=='undefined')contactRoster.promptPhoneCheck();

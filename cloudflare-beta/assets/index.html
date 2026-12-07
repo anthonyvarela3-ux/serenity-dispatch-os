@@ -1898,7 +1898,7 @@ $('openNextRun')?.addEventListener('click',()=>{
 $('customerNoShow')?.addEventListener('click',()=>modifyOutcome(selected(),'No Show'));
 $('customerAdvance')?.addEventListener('click',()=>logStep(selected()));$('customerBack')?.addEventListener('click',()=>backTrip(selected()));if($('customerAdvance')&&!$('customerAdvance').disabled)installHold($('customerAdvance'),()=>stepMenu(selected()));
 if(!refreshOnly){
-contactRoster?.updatePhoneCheck();
+contactRoster?.updateContactControls();
 $('pickupGuidanceButton').disabled=!sel;
 const contact=tripContact(sel);
 $('notesLabel').textContent=contact.linked&&!sel?.notes?'Saved customer notes':'Run notes';
@@ -2283,7 +2283,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=leave-now-location-2"></script><script src="/manifest-core.js?v=customer-roster-1"></script><script src="/manifest-import.js?v=day-phone-check-1"></script><script src="/contact-roster.js?v=day-phone-roster-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=2"></script><script src="/work-activity-recovery.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
+</script><script src="/routing.js?v=leave-now-location-2"></script><script src="/manifest-core.js?v=customer-roster-1"></script><script src="/manifest-import.js?v=day-phone-check-1"></script><script src="/contact-roster.js?v=customer-sheet-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=2"></script><script src="/work-activity-recovery.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
 <div class="gas-dialog-header">
 <h2 id="gasTitle">Find Gas</h2>
 <p class="small muted">Closest stations within 10 miles · straight-line distance</p>
