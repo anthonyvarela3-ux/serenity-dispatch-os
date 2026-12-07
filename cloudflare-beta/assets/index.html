@@ -1944,13 +1944,15 @@ $('checkpoints').innerHTML=[['wakeCheckpoint','Wake Up',wake],['garageCheckpoint
 ).join('');
 
 const customerContact=tripContact(sel);
-const customerPhone=verifiedPhoneDisplay(customerContact);
+const customerPhone=customerContact.conflict
+  ?'<p class="notice">'+esc(customerContact.label)+'</p>'
+  :verifiedPhoneDisplay(customerContact);
 $('customerMain').innerHTML=handoff?
-  '<div class="paneltitle" role="status">NEXT RUN · '+esc(sel.id)+' · '+esc(sel.who)+'</div>'+
+  '<div class="paneltitle" role="status">NEXT RUN · '+esc(sel.id)+' · '+esc(sel.riderName||sel.who)+'</div>'+
   '<div class="statusline">'+rideStatus(sel,'Status: ')+'<strong>Scheduled '+fmt(sel.scheduled)+'</strong></div>'+
   customerPhone+'<p>'+esc(sel.pickupArea)+'</p>'+pickupGuidance(sel,true)+chainedPickupText(sel,sp)+connectionLabel(sp)+
   '<button class="btn primary big" id="openNextRun">Open Next Run</button>'
-  :sel?'<div class="customer-heading">'+esc(sel.id)+' · '+esc(customerContact.name||sel.who)+'</div><div class="statusline">'+rideStatus(sel,'Status: ')+'<span class="small muted">'+esc(sel.kind)+'</span></div>'+customerPhone+pickupGuidance(sel,true)+customerTimes(sel,sp)+pickupWaitForecast(sel,sp,now)+tripWaits(sel)+'<div class="actions"><button class="btn primary big" id="customerAdvance" '+(sel.outcome||sel.status===6?'disabled':'')+'>'+esc(sel.status===0&&!sel.outcome?'Start Pickup':stepLabels[sel.status]||'Done')+'</button><button class="btn" id="customerBack" '+(sel.status===0?'disabled':'')+'>↶ Back</button>'+(sel.status===2&&!sel.outcome?'<button class="btn warn" id="customerNoShow">No Show</button>':'')+'</div>':'<div class="paneltitle" role="status">'+(unfinished.length?'Confirm order with dispatch, then select the trip in Dispatch':'No runs remaining')+'</div>';
+  :sel?'<div class="customer-heading">'+esc(sel.id)+' · '+esc(sel.riderName||sel.who)+'</div><div class="statusline">'+rideStatus(sel,'Status: ')+'<span class="small muted">'+esc(sel.kind)+'</span></div>'+customerPhone+pickupGuidance(sel,true)+customerTimes(sel,sp)+pickupWaitForecast(sel,sp,now)+tripWaits(sel)+'<div class="actions"><button class="btn primary big" id="customerAdvance" '+(sel.outcome||sel.status===6?'disabled':'')+'>'+esc(sel.status===0&&!sel.outcome?'Start Pickup':stepLabels[sel.status]||'Done')+'</button><button class="btn" id="customerBack" '+(sel.status===0?'disabled':'')+'>↶ Back</button>'+(sel.status===2&&!sel.outcome?'<button class="btn warn" id="customerNoShow">No Show</button>':'')+'</div>':'<div class="paneltitle" role="status">'+(unfinished.length?'Confirm order with dispatch, then select the trip in Dispatch':'No runs remaining')+'</div>';
 $('openNextRun')?.addEventListener('click',()=>{
   state.handoff = null;
   persist();
@@ -2035,6 +2037,7 @@ function validRiderReference(value){
 }
 function tripContact(trip){
   if(contactRoster)return contactRoster.resolve(trip);
+  if(trip?.riderReference||trip?.customerDetails)return {phone:null,verified:false,label:'Checking the saved customer link.'};
   const phone=messagePhone(trip?.phone);
   return {phone,verified:!!phone,label:phone?'Verified for this run.':'No verified number saved.'};
 }
@@ -2367,7 +2370,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=leave-now-location-2"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-import.js?v=customer-route-history-1"></script><script src="/contact-roster.js?v=customer-route-history-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=2"></script><script src="/work-activity-recovery.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
+</script><script src="/routing.js?v=leave-now-location-2"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-import.js?v=customer-route-history-1"></script><script src="/contact-roster.js?v=rider-identity-guard-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=2"></script><script src="/work-activity-recovery.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
 <div class="gas-dialog-header">
 <h2 id="gasTitle">Find Gas</h2>
 <p class="small muted">Closest stations within 10 miles · straight-line distance</p>

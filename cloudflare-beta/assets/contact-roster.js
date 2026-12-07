@@ -6,8 +6,13 @@ contactRoster=(()=>{
   const picker=$('contactRosterFile');
   const label=contact=>contact.fullName||contact.firstName+(contact.lastInitial?' '+contact.lastInitial+'.':'');
   const nameKey=value=>String(value??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+  function contactNameKey(value){
+    const [name,afterComma]=nameKey(value).split(',',2).map(part=>part.trim());
+    if(!afterComma)return name;
+    return /^(?:jr\.?|sr\.?|ii|iii|iv|v)$/.test(afterComma)?name+' '+afterComma:afterComma+' '+name;
+  }
   function fullNameKey(value){
-    const name=nameKey(value),parts=name.split(' ');
+    const name=contactNameKey(value),parts=name.split(' ');
     return parts.length>1&&[parts[0],parts.at(-1)].every(part=>(part.match(/\p{L}/gu)?.length??0)>1)?name:'';
   }
   let contacts=new Map();
@@ -110,19 +115,48 @@ contactRoster=(()=>{
     });
   }
 
+  function recordedName(entry,name){
+    return fullNameKey(entry.fullName)===name||
+      entry.confirmedNames?.some(alias=>fullNameKey(alias)===name)||
+      entry.importedNames?.some(alias=>fullNameKey(alias)===name);
+  }
+
+  function contradictsRider(entry,rawName){
+    const full=fullNameKey(rawName);
+    if(full){
+      if(fullNameKey(entry.fullName)===full)return false;
+      if([...contacts.values()].some(other=>fullNameKey(other.fullName)===full))return true;
+      if(recordedName(entry,full))return false;
+      if(fullNameKey(entry.fullName))return true;
+    }
+    const parts=contactNameKey(rawName).match(/[\p{L}'’-]+/gu)??[];
+    if(!parts.length)return false;
+    const first=nameKey(entry.firstName)||contactNameKey(entry.fullName).split(' ')[0];
+    const last=nameKey(entry.lastInitial)||contactNameKey(entry.fullName).split(' ').at(-1)?.[0];
+    return !!(first&&(parts[0].length===1?first[0]!==parts[0]:first!==parts[0])||
+      last&&parts.length>1&&parts.at(-1)[0]!==last);
+  }
+
   function match(trip){
-    if(trip?.riderReference)return {entry:contacts.get(trip.riderReference),candidates:[]};
     if(trip?.skipRosterMatch)return {entry:null,candidates:[]};
     const rawName=trip?.riderName||trip?.who;
     const name=fullNameKey(rawName);
+    if(trip?.riderReference){
+      const entry=contacts.get(trip.riderReference);
+      if(entry&&contradictsRider(entry,rawName)){
+        const candidates=name?[...contacts.values()].filter(other=>fullNameKey(other.fullName)===name):[];
+        return {entry:null,candidates,conflict:true};
+      }
+      return {entry,candidates:[]};
+    }
     if(!name){
       const first=nameKey(rawName);
       const candidates=/^[\p{L}'’-]{2,}$/u.test(first)?
         [...contacts.values()].filter(entry=>nameKey(entry.firstName)===first):[];
       return {entry:null,candidates};
     }
-    const matches=[...contacts.values()].filter(entry=>fullNameKey(entry.fullName)===name||
-      entry.confirmedNames?.includes(name)||entry.importedNames?.includes(name));
+    const exact=[...contacts.values()].filter(entry=>fullNameKey(entry.fullName)===name);
+    const matches=exact.length?exact:[...contacts.values()].filter(entry=>recordedName(entry,name));
     if(matches.length)return {entry:matches.length===1?matches[0]:null,candidates:matches};
     const parts=name.split(' ');
     const candidates=[...contacts.values()].filter(entry=>!entry.fullName&&!entry.confirmedNames?.length&&
@@ -131,7 +165,8 @@ contactRoster=(()=>{
   }
 
   function hint(trip){
-    const {entry,candidates}=match(trip);
+    const {entry,candidates,conflict}=match(trip);
+    if(conflict)return 'Saved contact does not match this rider. Review the link in Customer.';
     if(entry)return entry.phone||entry.notes?'Saved customer details will fill this run.':'Saved customer found. A phone number is still needed.';
     if(candidates.length)return 'Confirm the roster contact in Customer before using saved details.';
     return '';
@@ -154,11 +189,14 @@ contactRoster=(()=>{
   }
 
   function resolve(trip){
-    const {entry,candidates}=match(trip);
+    const {entry,candidates,conflict}=match(trip);
     const snapshot=trip?.customerDetails;
     const attached=snapshot&&!trip.skipRosterMatch&&!candidates.length&&
       snapshot.riderName===nameKey(trip.riderName||trip.who)&&
       (!trip.riderReference||trip.riderReference===snapshot.reference)?snapshot:null;
+    if(conflict||(!entry&&attached&&contradictsRider({fullName:attached.name},trip.riderName||trip.who)))
+      return {name:'',phone:null,verified:false,notes:'',linked:false,conflict:true,
+        label:'Phone hidden because the saved contact does not match this rider. Review the link in Customer.'};
     const data=entry??attached;
     const saved=messagePhone(trip?.phone);
     const manifest=messagePhone(trip?.manifestPhone);
@@ -205,12 +243,13 @@ contactRoster=(()=>{
     state.trips.forEach((trip,index)=>{
       if(trip.outcome||trip.status!==0)return;
       const {entry,candidates}=matchForPhone(trip);
+      const contact=resolve(trip);
+      const {conflict}=contact;
       const name=trip.riderName||trip.who;
       const fullName=fullNameKey(name);
-      const groupKey=entry?'saved:'+entry.reference:trip.riderReference?'reference:'+trip.riderReference:
+      const groupKey=conflict?'run:'+trip.id:entry?'saved:'+entry.reference:trip.riderReference?'reference:'+trip.riderReference:
         fullName&&!trip.skipRosterMatch&&!candidates.length?'name:'+fullName:'run:'+trip.id;
-      const group=groups.get(groupKey)??{key:groupKey,name,entry,candidates,items:[]};
-      const contact=resolve(trip);
+      const group=groups.get(groupKey)??{key:groupKey,name,entry,candidates,conflict,items:[]};
       if(contact.phone)available++;
       group.items.push({trip,index:index+1,contact});
       groups.set(groupKey,group);
@@ -232,8 +271,8 @@ contactRoster=(()=>{
   }
 
   function matchForPhone(trip){
-    const {entry,candidates}=match(trip);
-    return {entry,candidates:!entry&&trip.riderReference?
+    const {entry,candidates,conflict}=match(trip);
+    return {entry,conflict,candidates:!entry&&!conflict&&trip.riderReference?
       match({...trip,riderReference:undefined}).candidates:candidates};
   }
 
@@ -312,7 +351,7 @@ contactRoster=(()=>{
       const numbers=[...new Set(group.items.map(item=>item.contact.phone).filter(Boolean))];
       const runLabel=(group.items.length===1?'Run ':'Runs ')+runs;
       return '<section class="manifest-review-row"><h4>'+esc(group.name||runLabel)+'</h4><p class="small muted">'+esc(runLabel)+'</p>'+
-        (group.candidates.length&&!group.entry?
+        (group.conflict||group.candidates.length&&!group.entry?
           '<button type="button" class="btn" id="dayPhoneLink'+i+'">Choose saved customer</button>':
           '<div class="field"><label for="dayPhone'+i+'">'+(numbers.length>1?'Different numbers found. Enter the correct number.':
             numbers.length?'Confirm this phone number':'Enter a phone number')+'</label><input type="tel" autocomplete="off" id="dayPhone'+i+'" value="'+
@@ -486,6 +525,7 @@ contactRoster=(()=>{
       return;
     }
     const {entry,candidates}=match(trip);
+    const conflicted=resolve(trip).conflict;
     const name=fullNameKey(trip.riderName||trip.who);
     const options=[...new Set([...candidates,...contacts.values()])].map(contact=>'<option value="'+esc(contact.reference)+'">'+
       esc(label(contact)+(contact.phone?' · phone ends in '+contact.phone.slice(-4):''))+'</option>').join('');
@@ -497,7 +537,8 @@ contactRoster=(()=>{
       '<p id="linkRiderError" role="alert"></p>'+contactSheetField(),
       '<button class="btn primary" id="saveContactReference">Save Customer Link</button><button class="btn" id="closeModal">Cancel</button>');
     bindContactSheet(trip);
-    $('contactReference').value=entry?.reference||(trip.skipRosterMatch?'!none':'');
+    $('contactReference').value=entry?.reference||
+      (conflicted&&candidates.length===1?candidates[0].reference:trip.skipRosterMatch?'!none':'');
     $('closeModal').onclick=closeModal;
     $('saveContactReference').onclick=()=>{
       const choice=$('contactReference').value;
@@ -506,6 +547,12 @@ contactRoster=(()=>{
       if(!state.trips.includes(trip)||trip!==selected()||(reference&&!contacts.has(reference))){
         closeModal();
         toast('The trip or roster changed. Open the rider link again.');
+        return;
+      }
+      const chosen=contacts.get(reference);
+      if(chosen&&contradictsRider(chosen,trip.riderName||trip.who)&&
+        (!name||!$('rememberRiderName')?.checked||[...contacts.values()].some(other=>fullNameKey(other.fullName)===name))){
+        $('linkRiderError').textContent='Choose the matching rider before using the saved number.';
         return;
       }
       if(reference&&name&&$('rememberRiderName')?.checked){
@@ -522,6 +569,7 @@ contactRoster=(()=>{
       closeModal();
       change('Update saved customer for '+trip.id,()=>{
         delete trip.customerDetails;
+        if(conflicted)trip.phone='';
         if(reference){
           trip.riderReference=reference;
           delete trip.skipRosterMatch;
@@ -536,6 +584,10 @@ contactRoster=(()=>{
   function saveVerified(trip,phone){
     const {entry}=match(trip);
     const feedback=$('copyPhoneFeedback');
+    if(resolve(trip).conflict){
+      feedback.textContent='Link the correct rider before you verify a number for this run.';
+      return true;
+    }
     if(!phone){
       if(!entry)return false;
       feedback.textContent='Enter a number to verify for this roster contact.';
@@ -583,5 +635,6 @@ contactRoster=(()=>{
   if(button)button.onclick=()=>openPhoneCheck();
   return {resolve,hint,saveVerified,saveNote,updateContactControls,promptPhoneCheck,loadSheet,fillRuns,routeIdentity,savedRoutes};
 })();
+render();
 render();
 if(typeof state!=='undefined')contactRoster.promptPhoneCheck();

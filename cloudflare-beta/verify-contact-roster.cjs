@@ -52,6 +52,24 @@ test('the local roster matches by reference and protects saved verification', as
   assert.equal(resolve({riderReference:'DEMO-003'}).verified,false);
   assert.equal(resolve({riderReference:'DEMO-004'}).phone,null);
   assert.equal(resolve({phone:'(631) 555-0104'}).verified,true);
+  assert.equal(resolve({riderName:'Lane, Kai',riderReference:'DEMO-001'}).phone,'+16315550101');
+  assert.equal(resolve({who:'K.L.',riderReference:'DEMO-001'}).phone,'+16315550101');
+  const crossed={riderName:'Kai Lane',riderReference:'DEMO-002',phone:'631-555-0102',manifestPhone:'631-555-0101'};
+  assert.equal(resolve(crossed).phone,null);
+  assert.equal(resolve(crossed).verified,false);
+  assert.equal(resolve(crossed).name,'');
+  assert.equal(resolve(crossed).notes,'');
+  assert.match(resolve(crossed).label,/does not match this rider/);
+  assert.equal(resolve({who:'Riley',riderReference:'DEMO-001'}).phone,null);
+  assert.equal(resolve({...crossed,riderReference:'ARCHIVED',customerDetails:{
+    reference:'ARCHIVED',riderName:'kai lane',name:'Kai Lewis',phone:'631-555-0102',verifiedOn:'2026-12-01',
+  }}).phone,null);
+  const cached=JSON.parse(data.get('test_contact_roster_v1'));
+  cached.find(record=>record.reference==='DEMO-002').confirmedNames=['kai lane'];
+  data.set('test_contact_roster_v1',JSON.stringify(cached));
+  vm.runInContext(rosterScript,context);
+  assert.equal(resolve({riderName:'Kai Lane'}).phone,'+16315550101','The roster name outranks a conflicting saved alias');
+  assert.equal(resolve(crossed).phone,null,'A conflicting alias cannot override the other rider’s roster name');
 
   const csv=(...rows)=>[header,...rows].join('\r\n');
   await importCsv('\uFEFF'+csv('DEMO-001,"Kai",L,631-555-0105,','DEMO-002,Kai,L,631-555-0106,2026-12-01'));

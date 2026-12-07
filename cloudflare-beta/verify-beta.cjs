@@ -1198,7 +1198,7 @@ assert.match(ids.roster.innerHTML,/class="name dispatch-rider-name">Anne-Marie<\
 assert.match(ids.roster.innerHTML,/class="name dispatch-rider-name">P\.C\.<\/div>/);
 assert.doesNotMatch(ids.roster.innerHTML,/Example|Sample|Anne-Marie E\./);
 assert.match(ids.roster.innerHTML,/data-trip="F-001"/);
-assert.match(ids.customerMain.innerHTML,/F-001 · María/);
+assert.match(ids.customerMain.innerHTML,/F-001 · MARÍA Example/);
 check("runDisplayLabel(state.trips[0])",'Run 1');
 check("dispatchFirstName({who:'Jordan Example'})",'Jordan');
 check("dispatchFirstName({riderName:'Jordan Example, Jr.'})",'Jordan');
