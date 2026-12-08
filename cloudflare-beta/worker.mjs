@@ -1,6 +1,6 @@
 import { serveWorkSession, serveWorkActivity, storeWorkActivity } from './work-session.mjs';
 
-const VERSION = 'google-routing-beta-v1-shared-shift-clock';
+const VERSION = 'google-routing-beta-v1.1-shared-shift-clock';
 const COOKIE = '__Host-serenity-routing';
 const SESSION_SECONDS = 18 * 3600, REMEMBERED_SECONDS = 30 * 24 * 3600;
 const sessionCookie = (value, seconds) => COOKIE + '=' + value + '; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=' + seconds;
@@ -51,24 +51,20 @@ export class RoutingBudget {
   async fetch(request) {
     const path = new URL(request.url).pathname;
     if (path === '/activity/read' || path === '/activity/write' || path === '/activity/recover') return storeWorkActivity(request, this.ctx.storage);
-    const fuel = path === '/consume-fuel';
-    const consume = fuel || path === '/consume';
+    const consume = path === '/consume';
     const now = Date.now();
-    // Suspend the daily fuel cap for the November 23 production test.
-    const fuelTestEnds = Date.parse('2026-11-24T00:00:00-05:00');
-    const dailyFuelLimit = now < fuelTestEnds ? null : 2;
-    const limit = fuel ? dailyFuelLimit : 150;
-    const minuteLimit = fuel ? 3 : 20;
+    const limit = 150;
+    const minuteLimit = 20;
     const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
     const minute = Math.floor(now / 60000);
     const result = await this.ctx.storage.transaction(async tx => {
       let counts = await tx.get('counts');
       if (counts?.date !== date) counts = { date, used: 0, minute, minuteUsed: 0 };
       if (counts.minute !== minute) { counts.minute = minute; counts.minuteUsed = 0; }
-      if (consume && limit !== null && counts.used >= limit) return { error: fuel ? 'FUEL_DAILY_LIMIT' : 'DAILY_ROUTE_LIMIT', used: counts.used, limit };
-      if (consume && counts.minuteUsed >= minuteLimit) return { error: fuel ? 'FUEL_RATE_LIMIT' : 'ROUTE_RATE_LIMIT', used: counts.used, limit };
+      if (consume && counts.used >= limit) return { error: 'DAILY_ROUTE_LIMIT', used: counts.used, limit };
+      if (consume && counts.minuteUsed >= minuteLimit) return { error: 'ROUTE_RATE_LIMIT', used: counts.used, limit };
       if (consume) { counts.used++; counts.minuteUsed++; await tx.put('counts', counts); }
-      return { used: counts.used, limit, remaining: limit === null ? null : limit - counts.used };
+      return { used: counts.used, limit, remaining: limit - counts.used };
     });
     return json(result, result.error ? 429 : 200);
   }
@@ -163,7 +159,7 @@ function fuelStation(place, center) {
 }
 async function nearbyFuel(request, env) {
   const apiKey = env.GOOGLE_PLACES_API_KEY?.trim();
-  if (!apiKey || !env.ROUTING_BUDGET) return json({ error: 'FUEL_NOT_CONFIGURED' }, 503);
+  if (!apiKey) return json({ error: 'FUEL_NOT_CONFIGURED' }, 503);
   if (!await authorized(request, env)) return json({ error: 'ROUTING_LOCKED' }, 401);
   let center;
   try {
@@ -172,10 +168,6 @@ async function nearbyFuel(request, env) {
     if (!center) throw new Error('INVALID_LOCATION');
   } catch { return json({ error: 'INVALID_LOCATION' }, 400); }
   try {
-    // A separate object keeps fuel searches outside the Routes request budget.
-    const allowance = await env.ROUTING_BUDGET.getByName('single-driver-fuel-budget-v1')
-      .fetch(new Request('https://budget.internal/consume-fuel', { method: 'POST' }));
-    if (!allowance.ok) return allowance;
     const response = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
       method: 'POST', signal: AbortSignal.timeout(12000),
       headers: {
