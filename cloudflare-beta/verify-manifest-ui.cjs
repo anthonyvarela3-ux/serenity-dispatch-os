@@ -275,4 +275,29 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.equal(run('state.shift.start'),420);
  assert.equal(run('contactRoster.resolve(state.trips[0]).phone'),'+16315550111');
  console.log('Same-day manifest uploads preserve per-run and roster phones, notes and shift progress. The manual check lists the new rider.');
+
+ context.caseyRoster='Rider Reference,Full Name,Phone Number,Verified On,Notes\nTEST-003,Casey Test,,,"=Fictional note"';
+ run(`
+   contactRoster.loadSheet(caseyRoster);
+   state.selected=state.trips[2].id;render();
+ `);
+ assert.match(ids.contactRosterStatus.textContent,/1 without a number/);
+ ids.phone.value='631-555-0119';
+ ids.savePhone.onclick();
+ assert.ok(ids.modalRoot.hidden,'An identified rider saves to the roster and applies to the run in one step');
+ assert.equal(run('contactRoster.resolve(state.trips[2]).phone'),'+16315550119');
+ assert.equal(run('contactRoster.resolve({riderName:"CASEY TEST Pending"}).phone'),'+16315550119');
+ assert.equal(run('contactRoster.resolve({riderName:"Casey"}).phone'),null);
+ let rosterExport;
+ context.captureRoster=(name,csv)=>{rosterExport={name,csv};};
+ run('download=captureRoster');
+ ids.exportContactRoster.onclick();
+ assert.match(rosterExport.name,/Elite_Dispatch_Contact_Roster_.*\.csv/);
+ assert.match(rosterExport.csv,/"\'\+16315550119"/);
+ assert.match(rosterExport.csv,/"\'=Fictional note"/,'Text that starts like a spreadsheet formula is exported as text');
+ context.exportedRoster=rosterExport.csv;
+ run('contactRoster.loadSheet(exportedRoster);render()');
+ assert.equal(run('contactRoster.resolve({riderName:"Casey Test"}).notes'),'=Fictional note');
+ assert.equal(run('contactRoster.resolve({riderName:"Casey Test"}).phone'),'+16315550119');
+ console.log('Verified numbers fill the day and later matching manifests, and the local roster can export and restore verification, aliases and notes.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -7,12 +7,14 @@
   let latestTraffic=null;
   const trafficClock=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
   function freshnessText(now){
-    if(!enabled)return 'Traffic last updated: — · Routing paused or disconnected';
-    if(!latestTraffic||latestTraffic.serviceDate!==date())return 'Traffic last updated: — · No route refresh yet';
+    if(locating)return 'Getting device location for traffic…';
+    if(busy)return 'Updating traffic for remaining runs…';
+    const detail=message||(enabled?'No route refresh yet':'Routing paused or disconnected');
+    if(!enabled||!latestTraffic||latestTraffic.serviceDate!==date())return 'Traffic last updated: — · '+detail;
     const minutes=Math.max(0,Math.floor((now-latestTraffic.at)/60000));
     const age=minutes===0?'just now':minutes<60?minutes+' min ago':Math.floor(minutes/60)+'h '+minutes%60+'m ago';
     return 'Traffic last updated: '+trafficClock.format(latestTraffic.at)+' · '+age+
-      (errors?' · Latest check failed':needsRefresh?' · Manifest changed':'');
+      (message?' · '+message:needsRefresh?' · Manifest changed':'');
   }
   const status = () => {
     const freshness=$('etaFreshness');
@@ -89,6 +91,7 @@
     GOOGLE_NO_ROUTE:'Google could not find a route. Check the trip addresses.',
     GOOGLE_UNAVAILABLE:'Google is temporarily unavailable. Rough estimates remain available.',
     GOOGLE_INVALID_RESPONSE:'Google returned an unreadable response. Rough estimates remain available.',
+    INVALID_REQUEST:'Check the pickup and drop-off addresses for this route.',
     BUDGET_NOT_CONFIGURED:'Routing usage protection is not ready.',
   }[code]||'Traffic update unavailable. Rough estimates remain available.');
   function failureMessage(data) {
@@ -120,12 +123,20 @@
     return explanation+(codes.length?' Diagnostic: '+codes.join(' · ')+'.':'');
   }
   async function api(path,body) {
-    const response=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',
-      headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
-    const data=await response.json();
-    if(data.usage)usage=data.usage;
-    if(!response.ok){const error=new Error(failureMessage(data));error.code=data.error;throw error;}
-    return data;
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),12000);
+    try{
+      const response=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',signal:controller.signal,
+        headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+      const data=await response.json();
+      if(data.usage)usage=data.usage;
+      if(!response.ok){const error=new Error(failureMessage(data));error.code=data.error;throw error;}
+      return data;
+    }catch(error){
+      if(controller.signal.aborted)throw Error('Traffic request timed out. Try Update ETAs again.');
+      if(!error.code)throw Error('Traffic connection unavailable. Use saved estimates or try Update ETAs again.');
+      throw error;
+    }finally{clearTimeout(timeout);}
   }
   async function requestQuote(id,from,to,depart,remaining,force=false) {
     if(!from||!to||typeof to!=='string'||/^(Public test pickup|Public test destination)$/.test(to))return;
@@ -191,6 +202,14 @@
     if(selected&&!selected.size&&!state.trips.some(t=>t.id===eventId&&filterStatus(t)==='Completed'&&tripRevenue(t).cents==null))return;
     const version=manifestVersion;
     busy=true;status();
+    let skipped=0;
+    async function quoteLeg(...args){
+      try{await requestQuote(...args);}
+      catch(error){
+        if(!['GOOGLE_NO_ROUTE','INVALID_REQUEST'].includes(error.code))throw error;
+        skipped++;
+      }
+    }
     try {
       if(!verified)await probe();
       const completedMissing=state.trips.filter(t=>filterStatus(t)==='Completed'&&tripRevenue(t).cents==null&&(!eventId||t.id===eventId));
@@ -199,7 +218,7 @@
       for(const trip of (eventId?(backfill?[backfill]:[]):completedMissing)){
         if(version!==manifestVersion)return;
         const departure=trip.actual?.['En Route to Drop-Off']??currentTime();
-        await requestQuote('ride:'+trip.id,trip.pickupArea,trip.dropArea,Math.max(currentTime(),departure),false);
+        await quoteLeg('ride:'+trip.id,trip.pickupArea,trip.dropArea,Math.max(currentTime(),departure),false);
       }
       const origins=approachOrigins();
       for(const t of trips){
@@ -209,13 +228,13 @@
         const leg=p.connection?.fromDevice?connectionTo(t,origin):p.connection;
         if((!selected||selected.has('connection:'+t.id))&&t.status<2&&(!leg?.sameStop||approach.remaining)&&approach.from){
           const departure=t.status===1?currentTime():Math.max(currentTime(),(p.pickup??t.scheduled)-leg.minutes);
-          await requestQuote('connection:'+t.id,approach.from,t.pickupArea,departure,approach.remaining,eventId?'status':true);
+          await quoteLeg('connection:'+t.id,approach.from,t.pickupArea,departure,approach.remaining,eventId?'status':true);
         }
         if(version!==manifestVersion)return;
         p=project()[t.id];
         if((!selected||selected.has('ride:'+t.id))&&t.status<5){
           const ride=rideFrom(t),departure=t.status>=3?currentTime():(p.pickup??t.scheduled)+boardingMinutes;
-          await requestQuote('ride:'+t.id,ride.from,t.dropArea,departure,ride.remaining,eventId?'status':true);
+          await quoteLeg('ride:'+t.id,ride.from,t.dropArea,departure,ride.remaining,eventId?'status':true);
         }
       }
       const leaveNowOrigin=includeLeaveNow&&date()===localServiceDate()&&
@@ -223,14 +242,15 @@
       if(leaveNowOrigin){
         for(const trip of trips.filter(t=>t.status===0)){
           if(version!==manifestVersion)return;
-          await requestQuote('leave-now:'+trip.id,leaveNowOrigin,trip.pickupArea,currentTime(),false);
+          await quoteLeg('leave-now:'+trip.id,leaveNowOrigin,trip.pickupArea,currentTime(),false);
         }
       }
       if(version!==manifestVersion)return;
       lastCheckedAt=Date.now();
       lastChecked=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}).format(new Date(lastCheckedAt));
-      needsRefresh=false;message='';
-      errors=0;
+      needsRefresh=false;
+      message=skipped?skipped+' '+(skipped===1?'route needs':'routes need')+' an address check. Saved estimates are in use for those legs.':'';
+      errors=skipped;
     }catch(error){
       if(version!==manifestVersion)return;
       errors++;message=error.message;
@@ -274,7 +294,7 @@
       return cycle(id);
     },
     refresh:(includeLeaveNow=false)=>{enabled=true;try{localStorage.setItem(FLAG,'true');}catch{}return cycle(null,includeLeaveNow);},
-    manifestChanged(){manifestVersion++;pendingStatus=null;latestTraffic=null;needsRefresh=true;message='Manifest changed. ETAs have recalculated; tap Refresh Traffic when you want updated Google travel times.';status();},
+    manifestChanged(){manifestVersion++;pendingStatus=null;needsRefresh=true;message='Manifest changed. Tap Update ETAs for current traffic.';status();},
   };
   $('routingConnect').onclick=async()=>{
     if(!sessionChecked&&!await checkSession())return;
@@ -321,13 +341,15 @@
     if(!unlocked)return $('routingConnect').onclick();
     const today=date()===localServiceDate();
     const needsLocation=routeOrder().some(t=>!t.outcome&&[0,1,3,4].includes(t.status));
-    if(today&&usesDeviceTime()&&needsLocation&&!locationNow()&&navigator.geolocation){
-      const version=manifestVersion;
+    if(today&&usesDeviceTime()&&needsLocation&&!locationNow()&&navigator.geolocation?.getCurrentPosition){
+      let timeout;
       locating=true;status();
       try{
-        const position=await new Promise(resolve=>navigator.geolocation.getCurrentPosition(
-          resolve,()=>resolve(null),{enableHighAccuracy:true,maximumAge:15000,timeout:4500}
-        ));
+        const position=await new Promise(resolve=>{
+          timeout=setTimeout(()=>resolve(null),5000);
+          navigator.geolocation.getCurrentPosition(resolve,()=>resolve(null),
+            {enableHighAccuracy:true,maximumAge:15000,timeout:4500});
+        });
         if(position?.coords.accuracy<=250)gps={
           latitude:position.coords.latitude,longitude:position.coords.longitude,
           accuracy:position.coords.accuracy,at:position.timestamp??Date.now()
@@ -335,9 +357,9 @@
       }catch{
         // Route from the last logged stop if a device fix is unavailable.
       }finally{
+        clearTimeout(timeout);
         locating=false;status();
       }
-      if(version!==manifestVersion)return;
     }
     await routingProvider.refresh(true);
   };

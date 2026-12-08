@@ -1005,7 +1005,7 @@ function checkHome(time){
   assert.ok(ids.checkpoints.innerHTML.includes('Arrive Home · Estimated '+time+'"'));
 }
 checkHome('4:02 PM');
-run('stepMenu(selected())');tap('cancelAdvance');
+run('stepMenu(selected())');tap('cancelAdvance');tap('confirmCancelRun');
 checkHome('2:35 PM');
 assert.equal(ids.mRemaining.textContent,0);
 assert.match(ids.roster.innerHTML,/Canceled in Advance/);
@@ -1024,11 +1024,11 @@ run(`
   state.selected='F-002';render();
 `);
 assert.match(ids.customerMain.innerHTML,/No Show/);
-tap('customerNoShow');
+tap('customerNoShow');tap('confirmCancelRun');
 const fromFinalPickup=run("fmt(895+townPlanningLeg(state.trips[1].pickupArea,'Bay Shore').minutes+15)");
 checkHome(fromFinalPickup);
 tap('undo');
-run('stepMenu(state.trips[1])');tap('lateCancel');
+run('stepMenu(state.trips[1])');tap('lateCancel');tap('confirmCancelRun');
 checkHome(fromFinalPickup);
 run(`
   state.trips[0].actual.Finished=905;
@@ -1038,6 +1038,39 @@ checkHome(run("fmt(905+townPlanningLeg(state.trips[0].dropArea,'Bay Shore').minu
 run("state.trips[1].outcome='Canceled in Advance';state.trips[1].actual={'Canceled in Advance':780};render()");
 checkHome(run("fmt(905+townPlanningLeg(state.trips[0].dropArea,'Bay Shore').minutes+15)"));
 console.log('Arrival home recalculates in both Overview displays after final advance cancellations, at-door cancellations and no-shows, follows the last reached stop, and survives clock ticks, reload and Undo.');
+
+context.ManifestImport=require('./assets/manifest-core.js');
+run(`
+  state=simulationDay();state.serviceDate=localServiceDate();state.clockMode='device';selectedTab='customer';
+  deviceTime=()=>'14:00';state.trips=state.trips.slice(0,3);state.selected='F-002';
+  Object.assign(state.settings,{planningModel:null,firstDrive:20,garagePrep:7,commute:8});
+  Object.assign(state.trips[0],{status:6,outcome:'Completed',actual:{Finished:790}});
+  const outbound=state.trips[1],back=state.trips[2];
+  Object.assign(outbound,{riderName:'Riley Sample',kind:'Outbound',scheduled:900,status:1,actual:{'En Route to Pickup':831}});
+  Object.assign(back,{riderName:'Riley Sample',kind:'Return',scheduled:960,pickupArea:outbound.dropArea,dropArea:outbound.pickupArea});
+  render();
+`);
+tap('customerCancelRun');
+assert.match(ids.modalRoot.innerHTML,/Cancel the return run too/);
+tap('confirmCancelRun');
+check('state.trips[1].outcome','Canceled in Advance');
+check('state.trips[2].outcome',null);
+assert.equal(ids.mRemaining.textContent,1);
+tap('undo');
+tap('customerCancelRun');
+tap('confirmCancelBoth');
+check('state.trips[2].outcome','Canceled in Advance');
+assert.equal(ids.mRemaining.textContent,0);
+checkHome('2:35 PM');
+tap('undo');
+assert.equal(ids.mRemaining.textContent,2);
+run("state.trips[2].riderName='Riley Other';render()");
+tap('customerCancelRun');
+assert.doesNotMatch(ids.modalRoot.innerHTML,/Cancel the return run too/);
+run("closeModal();state.trips[1].riderName=state.trips[2].riderName='Riley';render()");
+tap('customerCancelRun');
+assert.doesNotMatch(ids.modalRoot.innerHTML,/Cancel the return run too/);
+run('closeModal()');
 
 check('cockpitTown({pickupArea:"100 Sample Road, Shirley, NY 11967"},"pickup")','Shirley');
 check('cockpitTown({dropArea:"100 Sample Road, Lake Success, NY 11042"},"drop")','Lake Success');

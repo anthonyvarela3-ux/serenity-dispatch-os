@@ -4,10 +4,16 @@ contactRoster=(()=>{
   const key=STORE+'_contact_roster_v1';
   const status=$('contactRosterStatus');
   const picker=$('contactRosterFile');
+  const exportButton=$('exportContactRoster');
   const label=contact=>contact.fullName||contact.firstName+(contact.lastInitial?' '+contact.lastInitial+'.':'');
   const nameKey=value=>String(value??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+  function rosterName(value){
+    const name=String(value??'').trim();
+    // RoutingBox OCR can append its mixed-case status badge to an uppercase name.
+    return name.replace(/^([A-Z][A-Z'’-]+(?:\s+[A-Z][A-Z'’-]+)+)\s+Pending$/u,'$1');
+  }
   function contactNameKey(value){
-    const [name,afterComma]=nameKey(value).split(',',2).map(part=>part.trim());
+    const [name,afterComma]=nameKey(rosterName(value)).split(',',2).map(part=>part.trim());
     if(!afterComma)return name;
     return /^(?:jr\.?|sr\.?|ii|iii|iv|v)$/.test(afterComma)?name+' '+afterComma:afterComma+' '+name;
   }
@@ -26,9 +32,12 @@ contactRoster=(()=>{
     return new Map(records.map(record=>[record.reference,record]));
   }
   function renderStatus(){
+    const missing=[...contacts.values()].filter(entry=>!entry.phone).length;
+    const unverified=[...contacts.values()].filter(entry=>entry.phone&&!entry.verifiedOn).length;
     status.textContent=contacts.size
-      ? contacts.size+' contacts saved in this browser.'
+      ? contacts.size+' contacts saved in this browser. '+missing+' without a number · '+unverified+' to verify.'
       : 'Choose a roster CSV saved on this iPad.';
+    if(exportButton)exportButton.disabled=!contacts.size;
   }
   function reload(){
     try{contacts=load();renderStatus();}
@@ -38,6 +47,21 @@ contactRoster=(()=>{
     localStorage.setItem(key,JSON.stringify([...next.values()]));
     contacts=next;
     renderStatus();
+  }
+  function exportRoster(){
+    const cell=value=>{
+      const text=String(value??'');
+      const safe=/^\s*[=+@-]/.test(text)?"'"+text:text;
+      return '"'+safe.replace(/"/g,'""')+'"';
+    };
+    const rows=[['Rider Reference','First Name','Last Initial','Phone Number','Verified On','Full Name','Name Aliases','Notes','Saved Routes']];
+    for(const entry of contacts.values()){
+      rows.push([entry.reference,entry.firstName,entry.lastInitial,entry.phone,entry.verifiedOn,rosterName(entry.fullName),
+        [...new Set([...(entry.importedNames??[]),...(entry.confirmedNames??[])])].join('|'),
+        entry.notes,entry.savedRoutes?.length?JSON.stringify(entry.savedRoutes):'']);
+    }
+    download('Elite_Dispatch_Contact_Roster_'+localServiceDate()+'.csv',
+      rows.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n','text/csv;charset=utf-8');
   }
 
   function csvRows(text){
@@ -82,7 +106,8 @@ contactRoster=(()=>{
     const references=new Set(),namesWithoutReference=new Set();
     const indices=fields.map(name=>columns.indexOf(name));
     return rows.map((row,i)=>{
-      const [reference,firstName,rawInitial,rawPhone,verifiedOn,fullName,notes,aliases,routeText]=indices.map(index=>row[index]??'');
+      const [reference,firstName,rawInitial,rawPhone,verifiedOn,fullName,notes,aliases,routeText]=indices.map(index=>
+        (row[index]??'').replace(/^'(?=\s*[=+@-])/,''));
       const lastInitial=(rawInitial.replace(/\.$/,'')||(fullName?[...fullName.split(/\s+/).at(-1)][0]:'')).toUpperCase();
       const phone=messagePhone(rawPhone);
       const fullKey=fullNameKey(fullName);
@@ -282,6 +307,7 @@ contactRoster=(()=>{
     const saved=next.get(reference);
     if(entry&&(!saved||saved.phone!==entry.phone))throw Error('The saved contact changed. Open the phone check again.');
     if(!entry&&saved)throw Error('This rider is already in the customer database. Choose the saved record.');
+    fullName=rosterName(fullName);
     const parts=fullName.split(/\s+/);
     const record=saved??{reference,fullName,firstName:parts[0],lastInitial:[...parts.at(-1)][0]?.toUpperCase()??'',
       generatedReference:!trip.riderReference};
@@ -290,8 +316,8 @@ contactRoster=(()=>{
     return reference;
   }
 
-  function choosePhoneScope(trips,phone,{onSaved,onBack}){
-    const trip=trips[0],name=String(trip.riderName||trip.who||'').trim();
+  function confirmRosterPhone(trips,phone,{onSaved,onBack}){
+    const trip=trips[0],name=rosterName(trip.riderName||trip.who);
     const {entry,candidates}=trip.skipRosterMatch?
       {entry:null,candidates:match({riderName:name}).candidates}:matchForPhone(trip);
     const choices=!entry&&candidates.length?'<div class="field"><label for="phoneSaveContact">Saved customer</label>'+
@@ -300,46 +326,41 @@ contactRoster=(()=>{
       '</select></div>':'';
     const fullNameField=!entry&&!choices&&!fullNameKey(name)?
       '<div class="field"><label for="phoneSaveName">Full name to save in the database</label><input id="phoneSaveName" autocomplete="off"></div>':'';
-    modal('Save this number to your customer database?',
-      '<p>'+esc(name||'Rider')+' · '+esc(phone)+'</p><p>Save it for future manifests or use it for '+(trips.length===1?'this run.':'today’s runs.')+'</p>'+
+    modal('Save verified phone number',
+      '<p>'+esc(name||'Rider')+' · '+esc(phone)+'</p><p>Use this number today and save it to the roster in this browser for future manifests.</p>'+
       choices+fullNameField+'<p id="phoneSaveError" role="alert"></p>',
-      '<button type="button" class="btn primary" id="phoneSaveMaster">Save to Customer Database</button>'+
-      '<button type="button" class="btn" id="phoneSaveToday">'+(trips.length===1?'Use for This Run':'Use for Today’s Runs')+'</button>'+
+      '<button type="button" class="btn primary" id="phoneSaveMaster">Save and Use Today</button>'+
       '<button type="button" class="btn" id="phoneSaveBack">Back</button>');
     const error=$('phoneSaveError');
-    function finish(master){
+    function finish(){
       try{
         if(!trips.every(item=>state.trips.includes(item)))throw Error('The manifest changed. Open the phone check again.');
-        if(master){
-          const choice=$('phoneSaveContact');
-          let record=choice?contacts.get(choice.value):entry;
-          if(choice&&!record)throw Error('Choose the saved customer for this number.');
-          const fullName=$('phoneSaveName')?.value.trim()||name;
-          if(!record&&!fullNameKey(fullName))throw Error('Enter the rider’s full name to save this number.');
-          if(!record&&fullName!==name){
-            const lookup=match({riderName:fullName});
-            if(!lookup.entry&&lookup.candidates.length)throw Error('Several customers match this name. Link the rider before saving.');
-            record=lookup.entry;
-          }
-          const reference=saveMasterPhone(trip,record,phone,fullName);
-          change('Link verified phone to '+trips.map(item=>item.id).join(', '),()=>{
-            for(const item of trips){
-              item.riderReference=reference;
-              delete item.skipRosterMatch;
-              delete item.customerDetails;
-            }
-            fillRuns(trips);
-          });
-        }else{
-          change('Verify phone for '+trips.map(item=>item.id).join(', '),()=>{
-            for(const item of trips)item.phone=phone;
-          });
+        const choice=$('phoneSaveContact');
+        let record=choice?contacts.get(choice.value):entry;
+        if(choice&&!record)throw Error('Choose the saved customer for this number.');
+        const fullName=$('phoneSaveName')?.value.trim()||name;
+        if(!record&&!fullNameKey(fullName))throw Error('Enter the rider’s full name to save this number.');
+        if(!record&&fullName!==name){
+          const lookup=match({riderName:fullName});
+          if(!lookup.entry&&lookup.candidates.length)throw Error('Several customers match this name. Link the rider before saving.');
+          record=lookup.entry;
         }
-        onSaved(master);
+        const identity=record??{fullName};
+        if(trips.some(item=>contradictsRider(identity,item.riderName||item.who)))
+          throw Error('The name does not match this rider. Confirm the correct customer first.');
+        const reference=saveMasterPhone(trip,record,phone,fullName);
+        change('Link verified phone to '+trips.map(item=>item.id).join(', '),()=>{
+          for(const item of trips){
+            item.riderReference=reference;
+            delete item.skipRosterMatch;
+            delete item.customerDetails;
+          }
+          fillRuns(trips);
+        });
+        onSaved();
       }catch(err){error.textContent=err.message||'The number could not be saved.';}
     }
-    $('phoneSaveMaster').onclick=()=>finish(true);
-    $('phoneSaveToday').onclick=()=>finish(false);
+    $('phoneSaveMaster').onclick=finish;
     $('phoneSaveBack').onclick=onBack;
   }
 
@@ -400,13 +421,13 @@ contactRoster=(()=>{
             const pendingInput=$('dayPhone'+index);
             return index!==i&&pendingInput?[[other.key,pendingInput.value]]:[];
           }));
-          if(current.entry?.phone){
+          if(current.entry){
             saveMasterPhone(current.items[0].trip,current.entry,phone,current.name);
             render();
             openPhoneCheck(remaining);
           }else{
             const pending=new Map(remaining).set(group.key,input.value);
-            choosePhoneScope(current.items.map(item=>item.trip),phone,{
+            confirmRosterPhone(current.items.map(item=>item.trip),phone,{
               onSaved:()=>openPhoneCheck(remaining),
               onBack:()=>openPhoneCheck(pending),
             });
@@ -491,7 +512,7 @@ contactRoster=(()=>{
           .sort((a,b)=>b.serviceDate.localeCompare(a.serviceDate)).slice(0,100)}:record);
     }
     write(next);
-    status.textContent=incoming.length+' contacts read. '+kept+' saved verified numbers kept. '+next.size+' total on this device.';
+    status.textContent=incoming.length+' contacts read. '+kept+' saved verified numbers kept. '+next.size+' total. '+status.textContent;
   }
 
   async function importRoster(file){
@@ -593,11 +614,11 @@ contactRoster=(()=>{
       feedback.textContent='Enter a number to verify for this roster contact.';
       return true;
     }
-    if(!entry?.phone){
-      choosePhoneScope([trip],phone,{
-        onSaved:master=>{
+    if(!entry){
+      confirmRosterPhone([trip],phone,{
+        onSaved:()=>{
           closeModal();
-          feedback.textContent=master?'Number saved to the customer database.':'Number saved for this run.';
+          feedback.textContent='Number saved for this run and future manifests on this device.';
         },
         onBack:closeModal,
       });
@@ -628,6 +649,7 @@ contactRoster=(()=>{
   }
 
   reload();
+  if(exportButton)exportButton.onclick=exportRoster;
   window.addEventListener('storage',event=>{
     if(event.key===key||event.key===null){reload();render();}
   });

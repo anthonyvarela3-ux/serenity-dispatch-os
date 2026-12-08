@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 (async()=>{
  const html=fs.readFileSync('assets/index.html','utf8'),ids={},saved={},calls=[];
- let geoCallback,deny=false,diagnostic=null,serverUnlocked=false,holdRoute=null;
+ let geoCallback,deny=false,diagnostic=null,serverUnlocked=false,holdRoute=null,missingRoute=false;
  const fixedNow=Date.parse('2026-11-20T12:00:00Z');
  class TestDate extends Date {constructor(...args){super(...(args.length?args:[fixedNow]));}static now(){return fixedNow;}}
  const timers=[];
@@ -14,7 +14,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  }
  for(const m of html.split('<script>')[0].matchAll(/id="([^"]+)"/g))ids[m[1]]=new Element(m[1]);
  ids.modalRoot.hidden=true;
- const context=vm.createContext({console,Date:TestDate,confirm:()=>true,setTimeout(fn,delay){timers.push({fn,delay});},clearTimeout(){},setInterval(){},Response,URL,
+ const context=vm.createContext({console,Date:TestDate,confirm:()=>true,setTimeout(fn,delay){timers.push({fn,delay});return timers.at(-1);},clearTimeout(timer){if(timer)timer.canceled=true;},setInterval(){},Response,URL,AbortController,
    document:{visibilityState:'visible',documentElement:new Element('html'),getElementById:id=>ids[id]??null,
      querySelectorAll:()=>[],addEventListener(){},createElement:()=>new Element(),body:{appendChild(){}}},
    localStorage:{getItem:k=>saved[k]??null,setItem:(k,v)=>saved[k]=v},
@@ -25,7 +25,12 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
      if(url==='/api/routing/status')return new Response(JSON.stringify({configured:true,unlocked:serverUnlocked}));
      if(url==='/api/routing/unlock'){assert.deepEqual(body,{key:'private-test-key',rememberBrowser:true});serverUnlocked=true;return new Response('{"unlocked":true}');}
      if(url==='/api/routing/lock'){serverUnlocked=false;return new Response('{"unlocked":false}');}
-     if(url==='/api/routes'&&holdRoute){const wait=holdRoute;holdRoute=null;await wait;}
+     if(url==='/api/routes'&&holdRoute){
+       const wait=holdRoute;holdRoute=null;
+       await Promise.race([wait,new Promise((_,reject)=>options.signal.addEventListener('abort',()=>reject(Error('Aborted')),{once:true}))]);
+     }
+     if(url==='/api/routes'&&missingRoute&&body.destination.includes('drop one'))
+       return new Response('{"error":"GOOGLE_NO_ROUTE"}',{status:502});
      if(deny)return new Response(JSON.stringify({error:'GOOGLE_ACCESS_DENIED',...(diagnostic?{upstreamStatus:400,diagnostic}:{})}),{status:502});
      const minutes=url.endsWith('probe')?15:typeof body.origin==='object'?8:
        body.destination.includes('drop one')?70:body.destination.includes('drop two')?30:
@@ -84,6 +89,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.equal(calls.length,requestCount,'Update Day is a local calculation, not a traffic request');
  deny=true;await run('routingProvider.refresh()');await flush();
  assert.match(ids.routingStatus.textContent,/billing/);
+ assert.match(ids.etaFreshness.textContent,/billing/,'The toolbar shows why the traffic update failed from every tab');
  diagnostic={reason:'API_KEY_INVALID',status:'INVALID_ARGUMENT'};
  await run('routingProvider.refresh()');await flush();
  assert.match(ids.routingStatus.textContent,/saved API key is invalid/);
@@ -169,6 +175,27 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.equal(calls.filter(c=>c.url==='/api/routing/unlock').length,unlocks,'Update ETAs waits for session status and uses the existing cookie');
  assert.equal(ids.modalRoot.hidden,true);
  assert.equal(ids.routingForget.hidden,false);
+ run("resetStatusDay();state.trips=state.trips.slice(0,2);state.trips[0].dropArea='Public drop one, NY';render();");
+ missingRoute=true;
+ start=paid();
+ await ids.updateEtas.onclick();
+ assert.ok(paid()-start>1,'One unmatched route does not stop refresh for the rest of the day');
+ assert.match(ids.etaFreshness.textContent,/1 route needs an address check/);
+ missingRoute=false;
+ context.navigator.geolocation.getCurrentPosition=()=>{};
+ const pendingLocation=ids.updateEtas.onclick();
+ assert.match(ids.etaFreshness.textContent,/Getting device location/);
+ timers.findLast(t=>!t.canceled&&t.delay===5000).fn();
+ await pendingLocation;
+ assert.equal(ids.updateEtas.disabled,false,'An unresponsive location prompt falls back to logged locations');
+ delete context.navigator.geolocation.getCurrentPosition;
+ holdRoute=new Promise(()=>{});
+ const pendingRequest=ids.updateEtas.onclick();
+ assert.match(ids.etaFreshness.textContent,/Updating traffic/);
+ timers.findLast(t=>!t.canceled&&t.delay===12000).fn();
+ await pendingRequest;
+ assert.match(ids.etaFreshness.textContent,/Traffic request timed out/);
+ assert.equal(ids.updateEtas.disabled,false,'A stalled route request releases the button for retry');
  // The last logged stop matches the next pickup, but the driver has moved.
  run(`resetStatusDay();testMinute=14*60+25;state.trips=state.trips.slice(0,3);
    const [finished,next,later]=state.trips;
