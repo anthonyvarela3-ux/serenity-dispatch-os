@@ -358,8 +358,10 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
       <option value="available">Available</option>
       <option value="break">Break</option>
       <option value="assigned-work">Assigned work</option>
+      <option value="vehicle-maintenance">Vehicle maintenance</option>
     </select>
   </label>
+  <button class="btn" id="vehicleMaintenanceStatus" type="button" hidden>Vehicle Maintenance</button>
   <span class="small muted" id="workActivitySync" role="status" hidden></span>
   <span class="small muted" id="workActivityRecovery" role="status" hidden></span>
 </div>
@@ -1534,7 +1536,10 @@ function logStep(t,allowHandoff=false){
     };
     if(t.status===2||t.status===5)reviseSchedule(updateTrip,t.id);
     else updateTrip();
-    if(t.status===6)selectNextRun();
+    if(t.status===6){
+      workActivityController?.finishRun();
+      selectNextRun();
+    }
   });
   routingProvider?.statusChanged?.(t.id);
 }
@@ -2507,7 +2512,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=traffic-feedback-1"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=same-day-review-1"></script><script src="/contact-roster.js?v=verified-roster-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=2"></script><script src="/work-activity-recovery.js?v=1"></script>
+</script><script src="/routing.js?v=traffic-feedback-1"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=same-day-review-1"></script><script src="/contact-roster.js?v=verified-roster-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=maintenance-1"></script><script src="/work-activity-recovery.js?v=1"></script>
 <dialog id="askDispatch" class="panel" aria-labelledby="askDispatchTitle" style="width:min(92vw,38rem);max-height:85vh;color:inherit">
 <form id="askDispatchForm">
 <h2 id="askDispatchTitle">Ask Dispatch</h2>

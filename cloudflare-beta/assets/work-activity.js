@@ -11,8 +11,9 @@
   }
 
   const control = $('workActivityControl'), picker = $('workActivityStatus');
+  const maintenance = $('vehicleMaintenanceStatus');
   const key = STORE + '_work_activity_' + session;
-  const modes = new Set(['available', 'break', 'assigned-work']);
+  const modes = new Set(['available', 'break', 'assigned-work', 'vehicle-maintenance']);
   const stages = ['available', 'to-pickup', 'at-pickup', 'on-board', 'to-drop-off', 'at-drop-off'];
   let saved;
   try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
@@ -60,6 +61,17 @@
     if (!failed && pending.length) void flush();
   }
 
+  function queue(status) {
+    pending.push({ id: crypto.randomUUID(), at: Math.max(Date.now(), payrollShift?.started ?? 0), status });
+  }
+
+  function finishRun() {
+    if (!workClockRunning || !usesDeviceTime() || previewingServiceDay() ||
+        (state.serviceDate && state.serviceDate !== localServiceDate())) return;
+    queue('finished-run');
+    save();
+  }
+
   function capture() {
     if (!workClockRunning) return;
     const realTime = usesDeviceTime() && !previewingServiceDay();
@@ -67,11 +79,12 @@
     const trip = realTime && currentManifest && (currentRide() ?? state.trips.find(t => !t.outcome && t.status > 0 && t.status < 3));
     if (trip) mode = 'available';
     picker.value = mode;
-    control.hidden = !realTime || Boolean(trip);
+    control.hidden = maintenance.hidden = !realTime || Boolean(trip);
+    maintenance.textContent = mode === 'vehicle-maintenance' ? 'End Vehicle Maintenance' : 'Vehicle Maintenance';
     const status = !realTime ? 'unrecorded' : trip ? stages[trip.status] : mode;
     if (!status) return;
     if (last !== status) {
-      pending.push({ id: crypto.randomUUID(), at: Math.max(Date.now(), payrollShift?.started ?? 0), status });
+      queue(status);
       last = status;
       save();
     }
@@ -83,12 +96,17 @@
     mode = picker.value;
     capture();
   });
+  maintenance.addEventListener('click', () => {
+    if (maintenance.hidden) return;
+    mode = mode === 'vehicle-maintenance' ? 'available' : 'vehicle-maintenance';
+    capture();
+  });
   window.addEventListener('online', () => void flush());
   window.addEventListener('pagehide', () => void flush());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') capture();
   });
-  workActivityController = { capture };
+  workActivityController = { capture, finishRun };
   if (workClockRunning) capture();
   else void flush();
 })();

@@ -46,7 +46,10 @@ test('activity is isolated by signed owner and session, with idempotent writes a
   assert.equal((await post('/api/work-activity',{...payload,session:crypto.randomUUID()},{Origin:origin,Cookie:cookie})).status,401);
   assert.equal((await post('/api/work-activity',payload,{Origin:origin,Cookie:cookie})).status,200);
   assert.equal((await post('/api/work-activity',payload,{Origin:origin,Cookie:cookie})).status,200);
-  assert.deepEqual(await (await read()).json(),{[session]:[{at:event.at,status:'break'}]});
+  const added = ['vehicle-maintenance','finished-run'].map((status,index) =>
+    ({id:crypto.randomUUID(),at:now-20000+index,status}));
+  assert.equal((await post('/api/work-activity',{session,events:added},{Origin:origin,Cookie:cookie})).status,200);
+  assert.deepEqual(await (await read()).json(),{[session]:[event,...added].map(({at,status})=>({at,status}))});
   assert.deepEqual(await (await read('b'.repeat(64))).json(),{});
   assert.equal((await post('/api/work-activity/read',{sessions:[session]},{Authorization:'Bearer '+await signed('sign-in')})).status,401);
   const ended = {...shift,ended:now-1000};
@@ -73,7 +76,7 @@ test('activity is isolated by signed owner and session, with idempotent writes a
 test('the driver records live statuses through the shift and queues them without manifest fields', async () => {
   const calls = [], records = new Map();
   const node = () => ({hidden:true,value:'',textContent:'',addEventListener(type,fn){this[type]=fn;}});
-  const ui = {workActivityControl:node(),workActivityStatus:node(),workActivitySync:node()};
+  const ui = {workActivityControl:node(),workActivityStatus:node(),workActivitySync:node(),vehicleMaintenanceStatus:node()};
   const context = vm.createContext({
     workClockRunning:true,workClockFinished:false,STORE:'test',
     document:{querySelector:()=>({content:session}),addEventListener(){}},
@@ -98,17 +101,29 @@ test('the driver records live statuses through the shift and queues them without
   await drain();
   ui.workActivityStatus.value='assigned-work'; ui.workActivityStatus.change();
   await drain();
+  ui.vehicleMaintenanceStatus.click();
+  await drain();
+  assert.equal(ui.vehicleMaintenanceStatus.textContent,'End Vehicle Maintenance');
+  assert.equal(ui.workActivityStatus.value,'vehicle-maintenance');
+  vm.runInContext(fs.readFileSync('assets/work-activity.js','utf8'),context);
+  assert.equal(ui.workActivityStatus.value,'vehicle-maintenance','Maintenance survives a reload');
+  ui.vehicleMaintenanceStatus.click();
+  await drain();
+  assert.equal(ui.workActivityStatus.value,'available');
   context.state.trips.push({status:1,who:'private',pickupArea:'private'});
   for (let stage=1;stage<=6;stage++) {
     context.state.trips[0].status=stage;
+    if (stage===6) context.workActivityController.finishRun();
     context.workActivityController.capture();
+    assert.equal(ui.vehicleMaintenanceStatus.hidden,stage<6);
     await drain();
   }
   context.useRealTime=false;
+  context.workActivityController.finishRun();
   context.workActivityController.capture();
   await drain();
   assert.deepEqual(calls.flatMap(call=>call.events.map(event=>event.status)),
-    ['available','break','assigned-work','to-pickup','at-pickup','on-board','to-drop-off','at-drop-off','available','unrecorded']);
+    ['available','break','assigned-work','vehicle-maintenance','available','to-pickup','at-pickup','on-board','to-drop-off','at-drop-off','finished-run','available','unrecorded']);
   assert.ok(calls.every(call=>call.session===session && call.events.every(event=>Object.keys(event).sort().join(',')==='at,id,status')));
   assert.equal(JSON.stringify(calls).includes('private'),false);
 });

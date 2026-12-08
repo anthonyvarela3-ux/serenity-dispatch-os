@@ -7,7 +7,7 @@ const receiptAge = 300;
 const publicKeyBytes = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEiYzgKBtNgqNVYCCWM7L6EiEs5kS83W7OGikJCCreyyBkA4AFKn1wmUbDHjFG1JYCSjnT6IN/Z2ej0YhGrg1zdA==';
 const decode = encoded => Uint8Array.from(atob(encoded.replace(/-/g, '+').replace(/_/g, '/')), character => character.charCodeAt(0));
 const activityId = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
-const activityStatuses = new Set(['available', 'to-pickup', 'at-pickup', 'on-board', 'to-drop-off', 'at-drop-off', 'break', 'assigned-work', 'unrecorded']);
+const activityStatuses = new Set(['available', 'to-pickup', 'at-pickup', 'on-board', 'to-drop-off', 'at-drop-off', 'finished-run', 'vehicle-maintenance', 'break', 'assigned-work', 'unrecorded']);
 const recoveredStatuses = new Set(['to-pickup', 'at-pickup', 'on-board', 'to-drop-off', 'at-drop-off']);
 const activityJSON = (value, status = 200) => Response.json(value, {
   status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
