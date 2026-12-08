@@ -2,6 +2,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const html = fs.readFileSync('assets/index.html','utf8');
+assert.match(html, /<a id="findGas"[^>]+href="https:\/\/www\.gasbuddy\.com\/" target="_blank" rel="noopener noreferrer"[^>]*>Find Gas<\/a>/);
+assert.doesNotMatch(html, /id="gasDialog"|src="\/find-gas\.js/);
 const [markup, script] = html.split('<script>');
 const ids = {};
 class Element {

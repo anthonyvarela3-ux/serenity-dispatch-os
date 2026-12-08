@@ -161,12 +161,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 #latePickupReminder .pickup-timing-badge{display:inline-block;margin:.25rem 0 0}
 .pickup-reminder strong{font-size:1.125rem}.pickup-reminder .small{margin-top:5px}#pickupReminderDraft{display:block;width:100%;margin-top:8px;min-height:130px;background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:1.125rem}
 .pickup-guidance{font-size:0.875rem;line-height:1.4;color:var(--text);border-left:3px solid var(--accent);padding:5px 8px;margin:7px 0}.guidance-check{display:flex;align-items:center;gap:10px;font-size:1rem;line-height:1.4}.guidance-check input{width:22px;height:22px;flex-shrink:0}
-#gasDialog{width:min(92vw,38rem);max-height:85vh;max-height:85dvh;margin:auto;padding:0;overflow:hidden;color:var(--text)}
-#gasDialog[open]{display:flex;flex-direction:column}
-.gas-dialog-header{flex:none;padding:15px;border-bottom:1px solid var(--border)}
-.gas-dialog-header h2{margin:0 0 6px}
-.gas-dialog-header p{margin:0 0 10px}
-.gas-dialog-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 15px 15px}
+#findGas{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 #etaFreshness{flex:1 0 100%;padding:.55rem .75rem;border:1px solid var(--accent);border-radius:.6rem;background:var(--panel);color:var(--text);font-size:1rem;font-weight:750}
 #leaveNowToggle[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .trip .leave-now-comparison{grid-row:5;display:flex;flex-wrap:wrap;align-items:baseline;gap:.15rem .4rem;margin-top:3px;padding:.22rem .45rem;border-inline-start:2px solid var(--accent);background:var(--surface);border-radius:0 5px 5px 0;min-width:0}
@@ -338,7 +333,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   <span id="dispatchServiceDay" class="tag" hidden></span>
   <button id="useTodayServiceDate" class="btn" type="button" hidden>Use Today’s Date</button>
 </div></div><div class="header-info"><div class="flex"><span class="pill" id="modeBadge">DEVICE TIME · AUTO</span><strong id="clockTop">—</strong></div></div></header>
-<nav class="mainnav"><a class="btn" id="serenityHome" href="https://serenity-fleet-dispatch.trustworthybiscuit.chatgpt.site/">← Serenity Home</a><button class="btn" data-tab="overview">Overview</button><button class="btn active" data-tab="dispatch">Dispatch</button><button class="btn" data-tab="customer">Customer</button><button class="btn" data-tab="settings">Settings</button><button class="btn" id="openAskDispatch">Ask Dispatch</button><button class="btn" id="findGas" type="button" aria-haspopup="dialog">Find Gas</button><div class="eta-toolbar" aria-label="Traffic estimates"><button class="btn primary" id="updateEtas" title="Use available device location and refresh all remaining routes">Update ETAs</button><span id="etaFreshness" role="status">Traffic last updated: —</span>
+<nav class="mainnav"><a class="btn" id="serenityHome" href="https://serenity-fleet-dispatch.trustworthybiscuit.chatgpt.site/">← Serenity Home</a><button class="btn" data-tab="overview">Overview</button><button class="btn active" data-tab="dispatch">Dispatch</button><button class="btn" data-tab="customer">Customer</button><button class="btn" data-tab="settings">Settings</button><button class="btn" id="openAskDispatch">Ask Dispatch</button><a id="findGas" class="btn" href="https://www.gasbuddy.com/" target="_blank" rel="noopener noreferrer" aria-label="Find Gas on GasBuddy (opens in a new tab)">Find Gas</a><div class="eta-toolbar" aria-label="Traffic estimates"><button class="btn primary" id="updateEtas" title="Use available device location and refresh all remaining routes">Update ETAs</button><span id="etaFreshness" role="status">Traffic last updated: —</span>
   <div class="text-size-controls" role="group" aria-label="Text size">
     <span id="textSizeValue" role="status">Text size 100%</span>
     <button class="btn" id="textSizeDown" type="button" aria-label="Decrease text size by 10 percentage points">↓</button>
@@ -2411,34 +2406,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=pickup-location-1"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=demo-link-1"></script><script src="/contact-roster.js?v=rider-identity-guard-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=2"></script><script src="/work-activity-recovery.js?v=1"></script><dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
-<div class="gas-dialog-header">
-<h2 id="gasTitle">Find Gas</h2>
-<p class="small muted">Closest stations within 10 miles · straight-line distance</p>
-<div class="actions">
-<label for="gasGrade">Fuel grade <select id="gasGrade"><option value="REGULAR_UNLEADED">Regular</option><option value="MIDGRADE">Midgrade</option><option value="PREMIUM">Premium</option><option value="DIESEL">Diesel</option></select></label>
-<button class="btn primary" id="gasRefresh" type="button">Refresh prices</button>
-<form method="dialog"><button class="btn" autofocus>Close</button></form>
-</div>
-</div>
-<div class="gas-dialog-body">
-<p id="gasStatus" role="status"></p>
-<div class="actions" role="group" aria-label="Compare prices on Google">
-<a class="btn" id="gasSearchNearby" href="https://www.google.com/search?q=regular+gas+prices+near+me" target="_blank" rel="noopener noreferrer">Google nearby prices</a>
-<a class="btn" id="gasSearchCheapest" href="https://www.google.com/search?q=cheapest+regular+gas+within+10+miles+of+me" target="_blank" rel="noopener noreferrer">Google cheapest within 10 mi</a>
-</div>
-<p class="small muted">Google opens in a new tab and uses its location settings. Search results may include stations farther away.</p>
-<details class="small muted"><summary>Location and price data</summary>
-<p>Find Gas sends your current coordinates to the Serenity server and Google Maps to look up nearby stations. The lookup uses coordinates only, and Serenity does not save them or the price results. Google Maps data is subject to the <a href="https://www.google.com/intl/en_US/help/terms_maps/" target="_blank" rel="noopener noreferrer">Google Maps Terms of Service</a> and <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>.</p>
-</details>
-<div id="gasResults" hidden>
-<p id="gasRange"></p>
-<ol id="gasStations" style="padding-inline-start:1.5rem"></ol>
-<p id="gasSource" class="small" translate="no" style="font-weight:400;font-family:Roboto,sans-serif"></p>
-</div>
-</div>
-</dialog>
-<script src="/find-gas.js?v=3"></script>
+</script><script src="/routing.js?v=pickup-location-1"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=demo-link-1"></script><script src="/contact-roster.js?v=rider-identity-guard-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script src="/work-activity.js?v=2"></script><script src="/work-activity-recovery.js?v=1"></script>
 <dialog id="askDispatch" class="panel" aria-labelledby="askDispatchTitle" style="width:min(92vw,38rem);max-height:85vh;color:inherit">
 <form id="askDispatchForm">
 <h2 id="askDispatchTitle">Ask Dispatch</h2>
