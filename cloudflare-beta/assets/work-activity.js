@@ -1,3 +1,5 @@
+import { workTaskGroups, workTasks } from './work-tasks.js';
+
 (() => {
   if (!workClockRunning && !workClockFinished) return;
   const session = document.querySelector('meta[name="serenity-work-activity"]')?.content;
@@ -11,19 +13,22 @@
   }
 
   const control = $('workActivityControl'), picker = $('workActivityStatus');
-  const maintenance = $('vehicleMaintenanceStatus');
+  const taskButton = $('driverTaskButton'), taskDialog = $('driverTaskDialog');
+  const taskOptions = $('driverTaskOptions'), taskCurrent = $('driverTaskCurrent'), taskEnd = $('driverTaskEnd');
   const key = STORE + '_work_activity_' + session;
   const modes = new Set(['available', 'break', 'assigned-work', 'vehicle-maintenance']);
   const stages = ['available', 'to-pickup', 'at-pickup', 'on-board', 'to-drop-off', 'at-drop-off'];
   let saved;
   try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
   let mode = modes.has(saved?.mode) ? saved.mode : 'available';
+  let task = workTasks.get(saved?.task)?.status === mode ? saved.task : null;
   let last = saved?.last ?? null;
+  let lastTask = saved?.lastTask ?? null;
   let pending = Array.isArray(saved?.pending) ? saved.pending : [];
   let busy = false, retry = null, retryMs = 3000;
 
   function save() {
-    try { localStorage.setItem(key, JSON.stringify({ mode, last, pending })); } catch {}
+    try { localStorage.setItem(key, JSON.stringify({ mode, task, last, lastTask, pending })); } catch {}
   }
 
   async function flush() {
@@ -61,8 +66,9 @@
     if (!failed && pending.length) void flush();
   }
 
-  function queue(status) {
+  function queue(status, taskId) {
     pending.push({ id: crypto.randomUUID(), at: Math.max(Date.now(), payrollShift?.started ?? 0), status });
+    if (taskId) pending.at(-1).task = taskId;
   }
 
   function finishRun() {
@@ -77,30 +83,69 @@
     const realTime = usesDeviceTime() && !previewingServiceDay();
     const currentManifest = !state.serviceDate || state.serviceDate === localServiceDate();
     const trip = realTime && currentManifest && (currentRide() ?? state.trips.find(t => !t.outcome && t.status > 0 && t.status < 3));
-    if (trip) mode = 'available';
+    if (trip) {
+      mode = 'available';
+      task = null;
+    }
     picker.value = mode;
-    control.hidden = maintenance.hidden = !realTime || Boolean(trip);
-    maintenance.textContent = mode === 'vehicle-maintenance' ? 'End Vehicle Maintenance' : 'Vehicle Maintenance';
+    control.hidden = taskButton.hidden = !realTime || Boolean(trip);
+    if (taskButton.hidden && taskDialog.open) taskDialog.close();
+    taskButton.textContent = task ? workTasks.get(task).label + ' ◇' : 'What are you doing? ◇';
     const status = !realTime ? 'unrecorded' : trip ? stages[trip.status] : mode;
+    const taskId = realTime && !trip ? task : null;
     if (!status) return;
-    if (last !== status) {
-      queue(status);
+    if (last !== status || lastTask !== taskId) {
+      queue(status, taskId);
       last = status;
+      lastTask = taskId;
       save();
     }
     void flush();
   }
 
   picker.addEventListener('change', () => {
-    if (!modes.has(picker.value)) return;
+    if (taskButton.hidden || !modes.has(picker.value)) return;
     mode = picker.value;
+    task = null;
     capture();
   });
-  maintenance.addEventListener('click', () => {
-    if (maintenance.hidden) return;
-    mode = mode === 'vehicle-maintenance' ? 'available' : 'vehicle-maintenance';
+
+  function chooseTask(taskId) {
+    if (taskButton.hidden) return;
+    task = taskId;
+    mode = workTasks.get(taskId)?.status ?? 'available';
+    taskDialog.close();
     capture();
-  });
+  }
+
+  for (const { label, tasks } of workTaskGroups) {
+    const group = document.createElement('fieldset');
+    const title = document.createElement('legend');
+    title.textContent = label;
+    group.append(title);
+    for (const [id, name] of Object.entries(tasks)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn';
+      button.textContent = name;
+      button.addEventListener('click', () => chooseTask(id));
+      group.append(button);
+    }
+    taskOptions.append(group);
+  }
+
+  function openTasks() {
+    if (taskButton.hidden || taskDialog.open) return;
+    taskCurrent.textContent = task ? 'In progress · ' + workTasks.get(task).label : '';
+    taskCurrent.hidden = !task;
+    taskEnd.hidden = mode === 'available';
+    taskDialog.showModal();
+  }
+
+  installHold(taskButton, openTasks);
+  taskButton.addEventListener('click', openTasks);
+  taskEnd.addEventListener('click', () => chooseTask(null));
+  $('driverTaskClose').addEventListener('click', () => taskDialog.close());
   window.addEventListener('online', () => void flush());
   window.addEventListener('pagehide', () => void flush());
   document.addEventListener('visibilitychange', () => {

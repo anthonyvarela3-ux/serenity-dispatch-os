@@ -6,12 +6,14 @@ const vm = require('node:vm');
 const origin = 'https://autumn-hill-2d59.anthonyvarela3.workers.dev';
 const session = '065aa6e2-10f1-495b-9b5d-e6829c322111';
 const owner = 'a'.repeat(64);
+const catalogUrl = new URL('./assets/work-tasks.js', require('node:url').pathToFileURL(__filename)).href;
 
 test('activity is isolated by signed owner and session, with idempotent writes and a closed-shift receipt', async () => {
   const keys = await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'}, true, ['sign','verify']);
   const publicKey = Buffer.from(await crypto.subtle.exportKey('spki', keys.publicKey)).toString('base64');
   const source = fs.readFileSync('work-session.mjs','utf8');
-  const fixture = source.replace(/const publicKeyBytes = '[^']+';/, "const publicKeyBytes = '" + publicKey + "';");
+  const fixture = source.replace('./assets/work-tasks.js', catalogUrl)
+    .replace(/const publicKeyBytes = '[^']+';/, "const publicKeyBytes = '" + publicKey + "';");
   const {serveWorkActivity,storeWorkActivity} = await import('data:text/javascript;base64,' + Buffer.from(fixture).toString('base64'));
   const stored = new Map();
   const dbByOwner = {
@@ -48,8 +50,14 @@ test('activity is isolated by signed owner and session, with idempotent writes a
   assert.equal((await post('/api/work-activity',payload,{Origin:origin,Cookie:cookie})).status,200);
   const added = ['vehicle-maintenance','finished-run'].map((status,index) =>
     ({id:crypto.randomUUID(),at:now-20000+index,status}));
+  added[0].task = 'car-wash';
   assert.equal((await post('/api/work-activity',{session,events:added},{Origin:origin,Cookie:cookie})).status,200);
-  assert.deepEqual(await (await read()).json(),{[session]:[event,...added].map(({at,status})=>({at,status}))});
+  assert.deepEqual(await (await read()).json(),{[session]:[{at:event.at,status:event.status},
+    {at:added[0].at,status:'vehicle-maintenance',task:'car-wash'},{at:added[1].at,status:'finished-run'}]});
+  for (const task of ['paperwork','unknown-task']) {
+    const invalidTask = {...added[0],id:crypto.randomUUID(),task};
+    assert.equal((await post('/api/work-activity',{session,events:[invalidTask]},{Origin:origin,Cookie:cookie})).status,400);
+  }
   assert.deepEqual(await (await read('b'.repeat(64))).json(),{});
   assert.equal((await post('/api/work-activity/read',{sessions:[session]},{Authorization:'Bearer '+await signed('sign-in')})).status,401);
   const ended = {...shift,ended:now-1000};
@@ -75,14 +83,18 @@ test('activity is isolated by signed owner and session, with idempotent writes a
 
 test('the driver records live statuses through the shift and queues them without manifest fields', async () => {
   const calls = [], records = new Map();
-  const node = () => ({hidden:true,value:'',textContent:'',addEventListener(type,fn){this[type]=fn;}});
-  const ui = {workActivityControl:node(),workActivityStatus:node(),workActivitySync:node(),vehicleMaintenanceStatus:node()};
+  const node = () => ({hidden:true,value:'',textContent:'',dataset:{},children:[],
+    append(child){this.children.push(child);},showModal(){this.open=true;},close(){this.open=false;},
+    addEventListener(type,fn,capture){this[capture ? type+'Capture' : type]=fn;}});
+  const ui = Object.fromEntries(['workActivityControl','workActivityStatus','workActivitySync','driverTaskButton',
+    'driverTaskDialog','driverTaskOptions','driverTaskCurrent','driverTaskEnd','driverTaskClose'].map(id=>[id,node()]));
+  const catalog = await import(catalogUrl);
   const context = vm.createContext({
     workClockRunning:true,workClockFinished:false,STORE:'test',
-    document:{querySelector:()=>({content:session}),addEventListener(){}},
+    document:{querySelector:()=>({content:session}),addEventListener(){},createElement:node},
     window:{addEventListener(){}},$:id=>ui[id],
     localStorage:{getItem:k=>records.get(k),setItem:(k,v)=>records.set(k,v)},
-    crypto,Date,clearTimeout,setTimeout,workActivityController:null,
+    crypto,Date,clearTimeout,setTimeout,workActivityController:null,...catalog,
     state:{trips:[]},useRealTime:true,
     localServiceDate:()=> '2026-12-03',
     usesDeviceTime:()=>context.useRealTime,previewingServiceDay:()=>false,
@@ -95,36 +107,57 @@ test('the driver records live statuses through the shift and queues them without
     },
   });
   const drain = () => new Promise(resolve => setImmediate(resolve));
-  vm.runInContext(fs.readFileSync('assets/work-activity.js','utf8'),context);
+  const html = fs.readFileSync('assets/index.html','utf8');
+  vm.runInContext(html.slice(html.indexOf('function installHold('),html.indexOf('function shiftCorrection(')),context);
+  const client = fs.readFileSync('assets/work-activity.js','utf8').replace(/^import .*;\n/,'');
+  vm.runInContext(client,context);
   await drain();
   ui.workActivityStatus.value='break'; ui.workActivityStatus.change();
   await drain();
   ui.workActivityStatus.value='assigned-work'; ui.workActivityStatus.change();
   await drain();
-  ui.vehicleMaintenanceStatus.click();
+  ui.driverTaskButton.pointerdown({pointerType:'touch',clientX:20,clientY:20});
+  await new Promise(resolve=>setTimeout(resolve,620));
+  assert.equal(ui.driverTaskDialog.open,true,'Touch long press opens the picker');
+  ui.driverTaskButton.pointerup();
+  const findTask = name => ui.driverTaskOptions.children.flatMap(group=>group.children).find(node=>node.textContent===name);
+  findTask('Car wash').click();
   await drain();
-  assert.equal(ui.vehicleMaintenanceStatus.textContent,'End Vehicle Maintenance');
+  assert.match(ui.driverTaskButton.textContent,/Car wash/);
   assert.equal(ui.workActivityStatus.value,'vehicle-maintenance');
-  vm.runInContext(fs.readFileSync('assets/work-activity.js','utf8'),context);
+  ui.driverTaskOptions.children = [];
+  vm.runInContext(client,context);
   assert.equal(ui.workActivityStatus.value,'vehicle-maintenance','Maintenance survives a reload');
-  ui.vehicleMaintenanceStatus.click();
+  assert.match(ui.driverTaskButton.textContent,/Car wash/);
+  ui.driverTaskButton.click();
+  assert.match(ui.driverTaskCurrent.textContent,/Car wash/);
+  findTask('Oil change').click();
+  await drain();
+  ui.driverTaskButton.click();
+  ui.driverTaskEnd.click();
   await drain();
   assert.equal(ui.workActivityStatus.value,'available');
+  ui.driverTaskButton.click();
+  findTask('Paperwork or logs').click();
+  await drain();
   context.state.trips.push({status:1,who:'private',pickupArea:'private'});
   for (let stage=1;stage<=6;stage++) {
     context.state.trips[0].status=stage;
     if (stage===6) context.workActivityController.finishRun();
     context.workActivityController.capture();
-    assert.equal(ui.vehicleMaintenanceStatus.hidden,stage<6);
+    assert.equal(ui.driverTaskButton.hidden,stage<6);
     await drain();
   }
   context.useRealTime=false;
   context.workActivityController.finishRun();
   context.workActivityController.capture();
   await drain();
-  assert.deepEqual(calls.flatMap(call=>call.events.map(event=>event.status)),
-    ['available','break','assigned-work','vehicle-maintenance','available','to-pickup','at-pickup','on-board','to-drop-off','at-drop-off','finished-run','available','unrecorded']);
-  assert.ok(calls.every(call=>call.session===session && call.events.every(event=>Object.keys(event).sort().join(',')==='at,id,status')));
+  const events = calls.flatMap(call=>call.events);
+  assert.deepEqual(events.map(event=>event.status),
+    ['available','break','assigned-work','vehicle-maintenance','vehicle-maintenance','available','assigned-work','to-pickup','at-pickup','on-board','to-drop-off','at-drop-off','finished-run','available','unrecorded']);
+  assert.deepEqual(events.flatMap(event=>event.task ?? []),['car-wash','oil-change','paperwork']);
+  assert.ok(calls.every(call=>call.session===session && call.events.every(event=>
+    Object.keys(event).sort().join(',')===(event.task ? 'at,id,status,task' : 'at,id,status'))));
   assert.equal(JSON.stringify(calls).includes('private'),false);
 });
 
