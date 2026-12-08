@@ -184,7 +184,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.match(ids.roster.innerHTML,/Leave now[\s\S]*2:33 PM[\s\S]*iPad location/);
  assert.match(ids.roster.innerHTML,/Drive to next pickup: 8 min[\s\S]*Leave by 4:42 PM[\s\S]*From iPad location/);
  assert.match(ids.roster.innerHTML,/Scheduled pickup <strong>5:00 PM<\/strong>[^]*?class="pickup-leave-by"[^]*?4:42 PM[^]*?From iPad location/);
- assert.match(ids.betweenRuns.innerHTML,/8 min drive · iPad location/);
+ assert.equal(ids.betweenRuns.hidden,true,'The qualifying gap is shown once, inside Dispatch');
  assert.equal(run('availableGap(state.trips[1],project(),forecastTime()).minutes'),137);
  assert.equal(run('availableGap(state.trips[2],project(),forecastTime()).drive'),0,'The later gap still starts from its own preceding ride');
  start=paid();await ids.updateEtas.onclick();await flush();

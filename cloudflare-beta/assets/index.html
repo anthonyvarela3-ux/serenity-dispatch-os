@@ -1650,21 +1650,25 @@ function gapBar(gap){
     '<span>Drive to next pickup: '+gap.drive+' min</span><strong class="gap-leave-by">Leave by '+fmt(gap.leaveBy)+'</strong>'+
     '<span class="gap-basis">After '+esc(gap.previous)+' · '+[basis,gap.travelSource,gap.buffer+' min early-arrival buffer'].filter(Boolean).join(' · ')+'</span></div>';
 }
-function renderBetweenRuns(next,dropTrip,clock,projected){
+function renderBetweenRuns(next,dropTrip,clock,projected,origins){
   const panel=$('betweenRuns');
-  const direct=next&&dropTrip&&approachOrigins().get(next.id)===dropTrip.id;
+  const direct=next&&dropTrip&&origins.get(next.id)===dropTrip.id;
   const leg=direct?projected[next.id]?.connection:null;
-  panel.hidden=!leg||next.status>=3;
+  panel.hidden=!leg||next.status!==0;
   if(panel.hidden)return;
   const finished=dropTrip.actual.Finished;
   const conflict=unresolvedPickups().has(next.scheduled);
-  const minutes=next.scheduled-clock-leg.minutes;
-  const detail=conflict?'Pickup order pending':minutes<0?(-minutes)+' min short before scheduled pickup':
-    minutes+(leg.sameStop?' min until scheduled pickup':' min available before the drive');
+  const untilScheduled=next.scheduled-clock-leg.minutes;
+  const buffer=pickupLeadMinutes(next);
+  const available=untilScheduled-buffer;
+  const detail=conflict?'Pickup order pending':untilScheduled<0?(-untilScheduled)+' min short before scheduled pickup':
+    available<0?(-available)+' min short of early-arrival target':
+    available+(leg.sameStop?(buffer?' min until early-arrival target':' min until scheduled pickup'):' min available before the drive');
   panel.innerHTML='<div class="paneltitle">BETWEEN RUNS</div><strong>'+esc(detail)+'</strong>'+
     '<div class="small muted">Finished '+fmt(finished)+' · Next pickup '+fmt(next.scheduled)+
     (conflict?'':' · '+leg.minutes+' min drive'+(leg.rough?' (rough)':'')+
-      (leg.fromDevice?' · iPad location':leg.sameStop?' · If still at last stop':' · From last logged stop'))+'</div>';
+      (leg.fromDevice?' · iPad location':leg.sameStop?' · If still at last stop':' · From last logged stop')+
+      (buffer?' · '+buffer+' min early-arrival buffer':''))+'</div>';
 }
 function nextPickupDriveBar(current,trips,projected,origins){
   const next=current.status===0?current:trips.find(trip=>trip.status===0);
@@ -1924,8 +1928,14 @@ const returnTrip=unfinished.length?routeOrder().filter(t=>!t.outcome&&t.status<6
 const returnDrive=state.settings.planningModel==='town-estimate-v1'?
   townPlanningLeg(returnTrip?.dropArea,state.settings.garageTown??'Bay Shore')?.minutes??state.settings.firstDrive:state.settings.firstDrive;
 const home=finalDrop==null?null:finalDrop+returnDrive+state.settings.garagePrep+state.settings.commute;
-renderBetweenRuns(unfinished[0],dropTrip,clock,proj);
 const gapOrigins=approachOrigins();
+const dispatchTrips=state.trips.filter(t=>rosterFilter==='All'||filterStatus(t)===rosterFilter);
+const nextGap=next?availableGap(next,proj,clock,gapOrigins):null;
+if(nextGap&&!nextGap.projected){
+  const panel=$('betweenRuns');
+  panel.hidden=dispatchTrips.includes(next);
+  panel.innerHTML=panel.hidden?'':gapBar(nextGap);
+}else renderBetweenRuns(next,dropTrip,clock,proj,gapOrigins);
 const dispatchContactTrip=unfinished.find(trip=>trip.status>0)??nextUncontested();
 const dispatchRunLabel=dispatchContactTrip?'Run '+(state.trips.indexOf(dispatchContactTrip)+1):'';
 const dispatchCurrentRun=$('dispatchCurrentRun');
@@ -1945,7 +1955,7 @@ $('leaveNowToggle').setAttribute('aria-pressed',String(showLeaveNow));
 $('leaveNowNote').hidden=!showLeaveNow;
 $('leaveNowNote').textContent=previewingServiceDay()?'Leave-now estimates are available on the service day.':
   'Each row assumes that ride is next. Drop-off includes boarding and drive time.';
-document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===rosterFilter);const count=state.trips.filter(t=>filterStatus(t)===b.dataset.filter).length;b.textContent=b.dataset.filter+(b.dataset.filter==='All'?'':(' · '+count))});$('roster').innerHTML=state.trips.filter(t=>rosterFilter==='All'||filterStatus(t)===rosterFilter).map(t=>{const firstName=dispatchFirstName(t),p=proj[t.id],pending=!t.outcome&&t.status===0,active=filterStatus(t)==='Active',b=badge(t,p),compare=showLeaveNow&&!previewingServiceDay()&&!t.outcome&&t.status<2,variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-t.scheduled>0?'+':'')+(p.pickup-t.scheduled)+' min';return gapBar(availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(active?'active-run':'')+(t.outcome||t.status===6?'done':'')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div><div class="name dispatch-rider-name">'+esc(firstName||t.kind)+(active?' <span class="active-run-label">Active</span>':'')+'</div>'+(firstName?'<div class="info">'+esc(t.kind)+'</div>':'')+pickupGuidance(t)+(pending?scheduledPickupBox(t,p):'')+(!t.outcome&&t.status<6?runMileageBox(t):'')+'</div>'+(pending?pendingTiming(t,p,compare):'<div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div><div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+(compare?leaveNowComparison(p,t):'')+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+(compare?leaveNowComparison(p,t,true):'')+pickupWaitForecast(t,p,now)+'</div>')+'<div>'+(pending?'':'<span class="tag '+b[1]+'">'+esc(variance)+'</span>')+'</div><div>'+dispatchStatus(t)+'</div></div>'}).join('');
+document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===rosterFilter);const count=state.trips.filter(t=>filterStatus(t)===b.dataset.filter).length;b.textContent=b.dataset.filter+(b.dataset.filter==='All'?'':(' · '+count))});$('roster').innerHTML=dispatchTrips.map(t=>{const firstName=dispatchFirstName(t),p=proj[t.id],pending=!t.outcome&&t.status===0,active=filterStatus(t)==='Active',b=badge(t,p),compare=showLeaveNow&&!previewingServiceDay()&&!t.outcome&&t.status<2,variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-t.scheduled>0?'+':'')+(p.pickup-t.scheduled)+' min';return gapBar(t===next?nextGap:availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(active?'active-run':'')+(t.outcome||t.status===6?'done':'')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div><div class="name dispatch-rider-name">'+esc(firstName||t.kind)+(active?' <span class="active-run-label">Active</span>':'')+'</div>'+(firstName?'<div class="info">'+esc(t.kind)+'</div>':'')+pickupGuidance(t)+(pending?scheduledPickupBox(t,p):'')+(!t.outcome&&t.status<6?runMileageBox(t):'')+'</div>'+(pending?pendingTiming(t,p,compare):'<div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div><div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+(compare?leaveNowComparison(p,t):'')+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+(compare?leaveNowComparison(p,t,true):'')+pickupWaitForecast(t,p,now)+'</div>')+'<div>'+(pending?'':'<span class="tag '+b[1]+'">'+esc(variance)+'</span>')+'</div><div>'+dispatchStatus(t)+'</div></div>'}).join('');
 const sel=selected(),sp=sel&&proj[sel.id],handoff=sel&&state.handoff===sel.id;$('activePanel').innerHTML=sel?'<div class="paneltitle">'+(handoff?'NEXT RUN':'ACTIVE TRIP')+' <span class="muted small">· ◇ Hold for options</span></div><div class="statusline"><div><div style="font-weight:900">'+esc(sel.id)+' · '+esc(sel.who)+'</div><div class="small muted">'+esc(sel.kind)+' · '+rideStatus(sel)+'</div></div><span class="tag '+badge(sel,sp)[1]+'">'+badge(sel,sp)[0]+'</span></div><div class="two cockpit-time-summary"><div class="summary-pickup"><div class="muted micro">PICKUP</div>'+cockpitTownLabel(sel,'pickup')+'<strong>'+fmt(sel.scheduled)+'</strong><div class="micro muted">'+pickupText(sel,sp)+'</div>'+chainedPickupText(sel,sp)+connectionLabel(sp)+'</div><div class="summary-dropoff"><div class="muted micro">SCHEDULED DROP-OFF</div>'+cockpitTownLabel(sel,'drop')+dropoffTimes(sel,sp)+'<div class="micro muted">Drive '+(rideLeg(sel).google?rideLeg(sel).minutes+'m · Google traffic':sel.drive!=null?sel.drive+'m planned':sel.driveMiles!=null?legMinutes(null,sel.driveMiles)+'m rough at 30 mph':defaultRideMinutes+'m assumed')+'</div></div></div><div class="actions" style="margin-top:13px"><button class="btn primary big" id="openActiveTrip">Open Active Trip →</button></div>':'<div class="paneltitle">'+(unfinished.length?'Select a trip after confirming order':'No runs remaining')+'</div>';
 $('openActiveTrip')?.addEventListener('click',()=>{selectedTab='customer';render()});
 const warnings=[];
