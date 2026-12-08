@@ -992,6 +992,53 @@ tap('undo');
 check('displayTheme','dusk');
 console.log('Three read-only daily displays on Overview follow manifest timing and ignore legacy logs; Leave Garage counts backward from the first pickup using the early target and drive estimate. All three themes cycle and persist separately while unsaved fields and navigation are preserved.');
 
+run(`
+  state=simulationDay();state.serviceDate=localServiceDate();state.clockMode='device';selectedTab='dispatch';
+  deviceTime=()=>'14:00';state.trips=state.trips.slice(0,2);
+  Object.assign(state.settings,{planningModel:null,firstDrive:20,garagePrep:7,commute:8});
+  Object.assign(state.trips[0],{status:6,outcome:'Completed',actual:{Finished:790}});
+  Object.assign(state.trips[1],{scheduled:900,drive:30,reposition:15,combinedApproach:null});
+  state.selected='F-002';render();
+`);
+function checkHome(time){
+  assert.equal(ids.mHome.textContent,time);
+  assert.ok(ids.checkpoints.innerHTML.includes('Arrive Home · Estimated '+time+'"'));
+}
+checkHome('4:02 PM');
+run('stepMenu(selected())');tap('cancelAdvance');
+checkHome('2:35 PM');
+assert.equal(ids.mRemaining.textContent,0);
+assert.match(ids.roster.innerHTML,/Canceled in Advance/);
+run("selectedTab='overview';deviceTime=()=>'14:05';render()");
+checkHome('2:35 PM');
+run('state=loadRouteScenario(JSON.parse(localStorage.getItem(STORE)));render()');
+checkHome('2:35 PM');
+tap('undo');
+checkHome('4:02 PM');
+
+run(`
+  deviceTime=()=>'14:55';
+  Object.assign(state.settings,{planningModel:'town-estimate-v1',garageTown:'Bay Shore'});
+  Object.assign(state.trips[1],{status:2,actual:{'Arrived at Pickup':890},
+    pickupArea:'Bay Shore Public Library, Bay Shore, NY',dropArea:'Public Library, Riverhead, NY'});
+  state.selected='F-002';render();
+`);
+assert.match(ids.customerMain.innerHTML,/No Show/);
+tap('customerNoShow');
+const fromFinalPickup=run("fmt(895+townPlanningLeg(state.trips[1].pickupArea,'Bay Shore').minutes+15)");
+checkHome(fromFinalPickup);
+tap('undo');
+run('stepMenu(state.trips[1])');tap('lateCancel');
+checkHome(fromFinalPickup);
+run(`
+  state.trips[0].actual.Finished=905;
+  state.trips[0].dropArea='Public Library, Patchogue, NY';render();
+`);
+checkHome(run("fmt(905+townPlanningLeg(state.trips[0].dropArea,'Bay Shore').minutes+15)"));
+run("state.trips[1].outcome='Canceled in Advance';state.trips[1].actual={'Canceled in Advance':780};render()");
+checkHome(run("fmt(905+townPlanningLeg(state.trips[0].dropArea,'Bay Shore').minutes+15)"));
+console.log('Arrival home recalculates in both Overview displays after final advance cancellations, at-door cancellations and no-shows, follows the last reached stop, and survives clock ticks, reload and Undo.');
+
 check('cockpitTown({pickupArea:"100 Sample Road, Shirley, NY 11967"},"pickup")','Shirley');
 check('cockpitTown({dropArea:"100 Sample Road, Lake Success, NY 11042"},"drop")','Lake Success');
 check('cockpitTown({pickupArea:"100 Stony Brook Road, Unit 1, Shirley, NY 11967"},"pickup")','Shirley');

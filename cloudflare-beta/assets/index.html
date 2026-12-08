@@ -1234,18 +1234,46 @@ function project(clock=forecastTime(),leaveNowClock=clock,{skipPickupWait=false}
   if(!skipPickupWait)addEarliestPickups(result,trips,origins,leaveNowClock,riding);
   return result;
 }
-// Every alternative starts from the same latest known stop or the active rider's drop-off.
-function addEarliestPickups(projected,trips,origins,clock,riding){
-  const lastStop=trips.reduce((latest,t)=>{
+function lastLoggedStop(trips,includeActivePickup=false){
+  return trips.reduce((latest,t)=>{
     const atDoor=closedAtPickup(t);
-    const atPickup=!t.outcome&&t.status===2;
+    const atPickup=includeActivePickup&&!t.outcome&&t.status===2;
     const finished=filterStatus(t)==='Completed';
     if(!atDoor&&!atPickup&&!finished)return latest;
     const time=atDoor?t.actual[t.outcome]??t.actual['Arrived at Pickup']:
       atPickup?t.actual['Arrived at Pickup']:t.actual.Finished??t.actual['Arrived at Drop-Off'];
     if(!Number.isFinite(time)||time<latest.time)return latest;
-    return {time,origin:atDoor||atPickup?t.id+':pickup':t.id};
-  },{time:0,origin:null});
+    const pickup=atDoor||atPickup;
+    return {time,origin:pickup?t.id+':pickup':t.id,area:pickup?t.pickupArea:t.dropArea};
+  },{time:0,origin:null,area:null});
+}
+function arrivalHomeEstimate(remaining,projected,clock){
+  const trips=routeOrder();
+  let leaveAt,leaveFrom;
+  if(remaining.length){
+    const dropoffs=remaining.map(t=>projected[t.id].drop);
+    if(!dropoffs.every(Number.isFinite))return null;
+    leaveAt=Math.max(clock,...dropoffs);
+    leaveFrom=trips.findLast(t=>!t.outcome&&t.status<6).dropArea;
+  }else{
+    const lastStop=lastLoggedStop(trips);
+    if(!lastStop.origin)return null;
+    leaveAt=lastStop.time;
+    leaveFrom=lastStop.area;
+    // A late cancellation can release the driver after the last recorded stop.
+    for(const trip of trips){
+      const canceledAt=closedAtPickup(trip)||trip.outcome==='Canceled in Advance'?trip.actual[trip.outcome]:null;
+      if(Number.isFinite(canceledAt))leaveAt=Math.max(leaveAt,canceledAt);
+    }
+  }
+  const {planningModel,garageTown,firstDrive,garagePrep,commute}=state.settings;
+  const drive=planningModel==='town-estimate-v1'?
+    townPlanningLeg(leaveFrom,garageTown??'Bay Shore')?.minutes??firstDrive:firstDrive;
+  return leaveAt+drive+garagePrep+commute;
+}
+// Every alternative starts from the same latest known stop or the active rider's drop-off.
+function addEarliestPickups(projected,trips,origins,clock,riding){
+  const lastStop=lastLoggedStop(trips,true);
   const approach=trips.find(t=>!t.outcome&&t.status===1);
   const active=riding??approach;
 
@@ -1944,12 +1972,7 @@ const proj=project(clock,now),unfinished=state.trips.filter(t=>!t.outcome&&t.sta
 const continuous=selectedTab==='dispatch'&&unfinished.some(t=>t.status===0)?project(clock,now,{skipPickupWait:true}):null;
 renderPickupOutlook(unfinished,proj);
 const dropTrip=lastFinishedRun();
-const finalDrop=unfinished.length===0?dropTrip?.actual.Finished:
-  unfinished.some(t=>proj[t.id].drop==null)?null:Math.max(clock,...unfinished.map(t=>proj[t.id].drop));
-const returnTrip=unfinished.length?routeOrder().filter(t=>!t.outcome&&t.status<6).at(-1):dropTrip;
-const returnDrive=state.settings.planningModel==='town-estimate-v1'?
-  townPlanningLeg(returnTrip?.dropArea,state.settings.garageTown??'Bay Shore')?.minutes??state.settings.firstDrive:state.settings.firstDrive;
-const home=finalDrop==null?null:finalDrop+returnDrive+state.settings.garagePrep+state.settings.commute;
+const home=arrivalHomeEstimate(unfinished,proj,clock);
 const gapOrigins=approachOrigins();
 const dispatchTrips=state.trips.filter(t=>rosterFilter==='All'||filterStatus(t)===rosterFilter);
 const nextGap=next?availableGap(next,proj,clock,gapOrigins):null;
