@@ -1345,6 +1345,44 @@ const beforeNavigation=run('JSON.stringify(state)');
 for(const tab of ['overview','dispatch','customer','settings']){run('selectedTab='+JSON.stringify(tab)+';render()');check('JSON.stringify(state)',beforeNavigation);}
 console.log('Four-tab layout relocates summaries, imports and settings without duplicates; Dispatch arrows log one stage, preserve selection/history, reverse completed runs, restore handoffs with Undo, and share the customer forecast without changing schedules.');
 
+run(`
+ state=simulationDay();state.serviceDate=localServiceDate();state.clockMode='device';selectedTab='dispatch';
+ deviceTime=()=>'09:45';
+ state.trips=state.trips.slice(0,4);
+ const [waiting,canceled,following,later]=state.trips;
+ Object.assign(waiting,{who:'Fictional A',scheduled:600,status:2,actual:{'Arrived at Pickup':580},drive:20,
+   pickupArea:'Public Library, Bay Shore, NY',dropArea:'Public Park, Islip, NY'});
+ Object.assign(canceled,{outcome:'Canceled in Advance',scheduled:630,drive:90});
+ Object.assign(following,{who:'Fictional B',scheduled:690,drive:20,reposition:15,combinedApproach:null,
+   pickupArea:'Public Museum, Islip, NY',dropArea:'Public Station, Brentwood, NY'});
+ Object.assign(later,{who:'Fictional C',scheduled:765,drive:20,reposition:15,combinedApproach:null,
+   pickupArea:following.dropArea,dropArea:'Public Library, Central Islip, NY'});
+ render();
+`);
+const dispatchRow=id=>ids.roster.innerHTML.split(' data-trip="'+id+'"')[1].split(' data-trip="')[0];
+assert.doesNotMatch(dispatchRow('F-001'),/continuous-pickup/);
+assert.doesNotMatch(dispatchRow('F-002'),/continuous-pickup/);
+assert.match(dispatchRow('F-003'),/If driving straight through<strong>10:27 AM<\/strong><small>63 min early<\/small>[\s\S]*Scheduled pickup <strong>11:30 AM/);
+assert.match(dispatchRow('F-004'),/If driving straight through<strong>10:54 AM<\/strong><small>111 min early<\/small>[\s\S]*Scheduled pickup <strong>12:45 PM/);
+check('project()["F-003"].pickup',680);
+check('project()["F-004"].pickup',755);
+run("deviceTime=()=>'09:50'");
+onInterval();
+assert.match(dispatchRow('F-003'),/10:32 AM<\/strong><small>58 min early/);
+assert.match(dispatchRow('F-004'),/10:59 AM<\/strong><small>106 min early/);
+run('state.trips=[following,waiting,canceled,later];render()');
+assert.match(dispatchRow('F-004'),/If driving straight through<strong>10:59 AM<\/strong>/,'The pickup already in progress is finished first');
+run('state.trips=[waiting,canceled,following,later];following.drive=null;render()');
+assert.match(dispatchRow('F-004'),/11:14 AM<\/strong><small>91 min early · Rough estimate/);
+run('following.drive=20;following.scheduled=later.scheduled;render()');
+assert.match(dispatchRow('F-003'),/If driving straight through<small>Confirm run order/);
+assert.match(dispatchRow('F-004'),/If driving straight through<small>Confirm run order/);
+run(`
+ following.scheduled=690;waiting.status=4;waiting.actual['En Route to Drop-Off']=565;render();
+`);
+assert.match(dispatchRow('F-003'),/If driving straight through<small>Waiting on an earlier ETA/);
+console.log('Dispatch shows the straight-through pickup time and minutes early above the Scheduled pickup box, includes each preceding run and boarding, updates with the clock, and handles uncertain timing or order.');
+
 (async()=>{
   run('state=simulationDay();Object.assign(state.trips[0],{who:"Alex",phone:"+16315550123",messageLanguage:"es"});state.selected="F-001";render();');
   tap('macroCurb');
