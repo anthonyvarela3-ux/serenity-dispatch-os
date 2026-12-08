@@ -28,6 +28,9 @@
   function reviewDate(){
     return mode==='merge'?(state.serviceDate||localServiceDate()):(sourceDate||localServiceDate());
   }
+  function matchesSavedDay(date){
+    return !!date&&date===state.serviceDate&&state.trips.some(trip=>trip.riderName);
+  }
   function findHistoricalStop(row,serviceDate,records){
     const riderReference=row.riderReference||contactRoster?.routeIdentity?.(row);
     return M.historicalDrop({...row,riderReference},serviceDate,records);
@@ -97,7 +100,7 @@
   function open(nextMode){
     stop();mode=nextMode;draft=[];sourceText='';sourceDate='';importedHistory=[];
     modal(mode==='merge'?'Change Existing Manifest':'Upload New Manifest',
-      '<p>'+(mode==='merge'?'Add or revise today’s remaining runs. Existing runs and all recorded progress stay saved.':'Start a new service day. Your current day is backed up before replacement.')+'</p>'+
+      '<p>'+(mode==='merge'?'Add or revise today’s remaining runs. Existing runs and all recorded progress stay saved.':'Upload a manifest. If it matches the saved service date, review the changes to keep saved runs and verified numbers.')+'</p>'+
       '<p class="small muted">Choose one or more RoutingBox screenshots, or a Serenity JSON file. Screenshot text is read on this device. Complete new manifests load automatically. Check the review if a run needs attention.</p>'+
       '<label for="manifestFiles">Choose screenshots or JSON</label><input class="manifest-file-picker" id="manifestFiles" type="file" accept="image/png,image/jpeg,image/webp,application/json,.png,.jpg,.jpeg,.webp,.json" multiple>',
       '<button class="btn" id="closeModal">Cancel</button>');
@@ -139,14 +142,13 @@
           if(!contactRoster)throw Error('The contact roster could not load. Refresh Serenity and try again.');
           contactRoster.loadSheet(obj.localContactSheet,true);
           const historySaved=saveHistory(historyRecords());
-          if(mode==='new'&&sourceDate===state.serviceDate&&state.trips.some(trip=>trip.riderName)){
+          if(mode==='new'&&matchesSavedDay(sourceDate)){
             job=null;
             selectedTab='dispatch';rosterFilter='All';
             let summary;
             change('Fill saved customer details for '+sourceDate,()=>{summary=contactRoster.fillRuns(state.trips,sourceDate);});
             closeModal();
             toast(summary+(historySaved?'':' · Completed-run history could not be saved'));
-            contactRoster.promptPhoneCheck(true);
             return;
           }
         }
@@ -198,14 +200,16 @@
     reviewOrApply(warnings,fromUpload&&/\bASSIGNED\s+(?:Tomorrow|Today)\b/i.test(sourceText));
   }
   function reviewOrApply(warnings,dateSupplied){
+    const sameDay=matchesSavedDay(sourceDate);
+    if(mode==='new'&&dateSupplied&&sameDay)mode='merge';
     const currentDayInUse=state.shift?.start!=null&&state.shift.end==null||
       state.trips.some(trip=>!trip.outcome&&trip.status>0&&trip.status<6)||
-      state.serviceDate===sourceDate&&state.trips.some(trip=>trip.riderName);
+      sameDay;
     const ready=contactRoster&&mode==='new'&&dateSupplied&&!currentDayInUse&&!warnings.length&&
       /^\d{4}-\d{2}-\d{2}$/.test(sourceDate)&&sourceDate>=localServiceDate()&&draft.length&&
       draft.every(row=>!row._overlap&&!row._ocrConflicts&&!row._historyConflict&&row._historicalDrop?.evidence!=='manifest'&&!M.validate(row).length);
     review(warnings);
-    if(ready)apply();
+    if(ready)apply(warnings);
   }
   function field(id,label,value,type='text'){
     return '<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" value="'+esc(value)+'" autocomplete="off"></div>';
@@ -250,7 +254,7 @@
       '<div class="actions"><button class="btn primary" type="button" id="acceptManifestTop">Accept Runs</button>'+
       (draft.some(row=>row._overlap)?'<button class="btn" type="button" id="skipManifestDuplicates">Delete All Duplicates</button>':'')+
       '</div><p id="manifestRideCount" role="status"></p><p id="manifestDuplicateResult" role="status"></p><p id="manifestApplyError" role="alert"></p>'+
-      '<p>'+(mode==='merge'?'Missing rows will not be removed or canceled. Completed, canceled and active runs keep their saved information.':'Applying starts a new day after saving a backup of the current day.')+'</p>'+
+      '<p>'+(mode==='merge'?'Runs left out of the upload stay on the manifest. Saved phone numbers, notes and recorded progress stay with their runs.':'Confirm the service date. Uploads for the same date are reviewed as changes to the saved manifest.')+'</p>'+
       '<div class="field"><label for="manifestServiceDate">Service date</label><input id="manifestServiceDate" type="date" value="'+esc(reviewDate())+'" '+(mode==='merge'?'readonly':'')+'></div>'+
       (mode==='merge'&&sourceDate&&sourceDate!==(state.serviceDate||localServiceDate())?'<p class="notice">The source date differs from this saved day. Check that you chose the correct screenshot.</p>':'')+
       warnings.map(w=>'<p class="notice">'+esc(w)+'</p>').join('')+
@@ -323,8 +327,8 @@
       updateRow();
     });
     if($('manifestReparse'))$('manifestReparse').onclick=()=>{sourceText=$('manifestRawText').value;readScreenshotText();};
-    $('applyManifest').onclick=apply;
-    $('acceptManifestTop').onclick=apply;
+    $('applyManifest').onclick=()=>apply(warnings);
+    $('acceptManifestTop').onclick=()=>apply(warnings);
     const deleteDuplicates=$('skipManifestDuplicates');
     if(deleteDuplicates)deleteDuplicates.onclick=()=>{
       let skipped=0;
@@ -347,7 +351,7 @@
     const snapshot=deep(state);snapshot.events=snapshot.events.map(({restore,...event})=>event);
     localStorage.setItem(priorDayKey,JSON.stringify({format:'serenity-001',data:snapshot}));
   }
-  function apply(){
+  function apply(warnings){
     try{
       const serviceDate=$('manifestServiceDate').value;
       if(!/^\d{4}-\d{2}-\d{2}$/.test(serviceDate))throw Error('Choose a service date.');
@@ -394,6 +398,16 @@
           field.focus();
         }else $('manifestApplyError').scrollIntoView?.({block:'nearest'});
         toast(message);
+        return;
+      }
+      if(mode==='new'&&matchesSavedDay(serviceDate)){
+        mode='merge';
+        sourceDate=serviceDate;
+        draft.forEach((saved,i)=>{
+          const {row,target}=entries[i];
+          Object.assign(saved,row,{_target:target==='skip'?'skip':undefined});
+        });
+        review(warnings);
         return;
       }
       const clock=currentTime();

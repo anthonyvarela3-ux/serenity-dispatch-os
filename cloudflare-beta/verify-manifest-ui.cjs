@@ -45,6 +45,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  run('undo()');assert.equal(run('JSON.stringify(state)'),original,'Undo restores exact operational state');
  ids.uploadNewManifest.onclick();readText=firstText;
  await ids.manifestFiles.onchange({target:{files:[file],value:'test.png'}});
+ ids.manifestServiceDate.value=run("new Date(Date.parse(localServiceDate()+'T00:00:00Z')+86400000).toISOString().slice(0,10)");
  ids.applyManifest.onclick();
  assert.equal(run('state.trips.length'),1);assert.equal(run('state.trips[0].status'),0);assert.equal(run('state.shift.start'),null);
  run('undo()');assert.equal(run('JSON.stringify(state)'),original,'New-day replacement also has a complete Undo');
@@ -160,6 +161,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  run('state.clockMode="device";state.shift.end=870;');
  ids.uploadNewManifest.onclick();readText=firstText;
  await ids.manifestFiles.onchange({target:{files:[file],value:file.name}});
+ ids.manifestServiceDate.value='2026-12-08';
  ids.applyManifest.onclick();
  assert.equal(run('state.shift.start'),null);
  assert.deepEqual(JSON.parse(saved[payrollKey]),entries,'Starting a new manifest preserves the payroll audit');
@@ -223,4 +225,54 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.match(ids.customerMain.innerHTML,/631-555-0101/);
  assert.equal(ids.copyRecipient.disabled,false);
  console.log('A crossed contact cannot replace the rider heading or expose a phone number, and relinking clears the old per-run number.');
+
+ const addedRide='CASEY TEST\nPU: 11:30 AM\nPublic Library, Gamma, NY 11703\nDO: 12:00 PM\nPublic Station, Delta, NY 11704';
+ const sameDayFirst=firstText.replace('ALEX EXAMPLE','JORDAN IMAGINED');
+ context.sameDayOriginal=context.initialText.replace(firstText,sameDayFirst);
+ run(`
+   state=seed();state.serviceDate=localServiceDate();
+   state.trips=ManifestImport.parse(sameDayOriginal).rows.map((row,index)=>
+     ManifestImport.newTrip(row,'F-00'+(index+1)));
+   state.tripSeq=2;state.selected='F-001';
+   state.trips[0].phone='+16315550111';
+   state.trips[0].notes='Verified entrance';
+   state.trips[1].riderReference='TEST-002';
+   render();
+ `);
+ readText='ASSIGNED TODAY\n'+context.sameDayOriginal+'\n'+addedRide;
+ ids.uploadNewManifest.onclick();
+ await ids.manifestFiles.onchange({target:{files:[file],value:file.name}});
+ assert.match(ids.modalRoot.innerHTML,/Review Manifest Changes/);
+ assert.equal(ids.mrTarget0.value,'F-001');
+ assert.equal(ids.mrTarget1.value,'F-002');
+ assert.equal(ids.mrTarget2.value,'new');
+ ids.applyManifest.onclick();
+ assert.ok(ids.modalRoot.hidden,'A same-day upload does not reopen the phone-number prompt');
+ assert.equal(run('state.trips.length'),3);
+ assert.equal(run('contactRoster.resolve(state.trips[0]).phone'),'+16315550111','The number verified just for this run survives');
+ assert.equal(run('state.trips[0].notes'),'Verified entrance');
+ assert.equal(run('contactRoster.resolve(state.trips[1]).phone'),'+442079460957');
+ assert.equal(run('contactRoster.resolve(state.trips[2]).phone'),null,'The new rider cannot inherit a different rider’s number');
+ assert.equal(ids.dayPhoneCheck.textContent,'Check phone numbers · 1 rider');
+ ids.dayPhoneCheck.onclick();
+ assert.match(ids.modalRoot.innerHTML,/CASEY TEST/);
+ assert.doesNotMatch(ids.modalRoot.innerHTML,/JORDAN IMAGINED|JAMIE SAMPLE/);
+ run('closeModal();state.shift.start=420;state.trips[0].status=1;state.trips[0].actual={"En Route to Pickup":470};render();');
+
+ readText=sameDayFirst+'\n'+addedRide;
+ ids.uploadNewManifest.onclick();
+ await ids.manifestFiles.onchange({target:{files:[file],value:file.name}});
+ assert.match(ids.modalRoot.innerHTML,/Review New Manifest/);
+ ids.mrPickup1.value='11:40';
+ ids.applyManifest.onclick();
+ assert.match(ids.modalRoot.innerHTML,/Review Manifest Changes/);
+ assert.equal(ids.mrPickup1.value,'11:40','Edits survive switching to the same-day review');
+ assert.equal(run('state.trips[2].scheduled'),690,'The first confirmation leaves the saved manifest untouched');
+ ids.applyManifest.onclick();
+ assert.ok(ids.modalRoot.hidden);
+ assert.equal(run('state.trips[2].scheduled'),700);
+ assert.equal(run('state.trips[0].actual["En Route to Pickup"]'),470);
+ assert.equal(run('state.shift.start'),420);
+ assert.equal(run('contactRoster.resolve(state.trips[0]).phone'),'+16315550111');
+ console.log('Same-day manifest uploads preserve per-run and roster phones, notes and shift progress. The manual check lists the new rider.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
