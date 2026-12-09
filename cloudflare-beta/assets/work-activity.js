@@ -24,11 +24,12 @@ import { workTaskGroups, workTasks } from './work-tasks.js';
   let task = workTasks.get(saved?.task)?.status === mode ? saved.task : null;
   let last = saved?.last ?? null;
   let lastTask = saved?.lastTask ?? null;
+  let lastRun = saved?.lastRun ?? null;
   let pending = Array.isArray(saved?.pending) ? saved.pending : [];
   let busy = false, retry = null, retryMs = 3000;
 
   function save() {
-    try { localStorage.setItem(key, JSON.stringify({ mode, task, last, lastTask, pending })); } catch {}
+    try { localStorage.setItem(key, JSON.stringify({ mode, task, last, lastTask, lastRun, pending })); } catch {}
   }
 
   async function flush() {
@@ -66,15 +67,19 @@ import { workTaskGroups, workTasks } from './work-tasks.js';
     if (!failed && pending.length) void flush();
   }
 
-  function queue(status, taskId) {
-    pending.push({ id: crypto.randomUUID(), at: Math.max(Date.now(), payrollShift?.started ?? 0), status });
-    if (taskId) pending.at(-1).task = taskId;
+  function runCode(trip) {
+    return typeof trip?.id === 'string' && /^F-\d{3,8}$/.test(trip.id) ? trip.id : null;
   }
 
-  function finishRun() {
+  function queue(status, taskId, run) {
+    pending.push({ id: crypto.randomUUID(), at: Math.max(Date.now(), payrollShift?.started ?? 0), status,
+      ...(taskId ? {task: taskId} : {}), ...(run ? {run} : {}) });
+  }
+
+  function finishRun(trip) {
     if (!workClockRunning || !usesDeviceTime() || previewingServiceDay() ||
         (state.serviceDate && state.serviceDate !== localServiceDate())) return;
-    queue('finished-run');
+    queue('finished-run', null, runCode(trip));
     save();
   }
 
@@ -93,11 +98,13 @@ import { workTaskGroups, workTasks } from './work-tasks.js';
     taskButton.textContent = task ? workTasks.get(task).label + ' ◇' : 'What are you doing? ◇';
     const status = !realTime ? 'unrecorded' : trip ? stages[trip.status] : mode;
     const taskId = realTime && !trip ? task : null;
+    const run = runCode(trip);
     if (!status) return;
-    if (last !== status || lastTask !== taskId) {
-      queue(status, taskId);
+    if (last !== status || lastTask !== taskId || lastRun !== run) {
+      queue(status, taskId, run);
       last = status;
       lastTask = taskId;
+      lastRun = run;
       save();
     }
     void flush();

@@ -169,10 +169,12 @@ export async function serveWorkActivity(request, env, path) {
       const latest = shift.ended ?? Date.now() + 30000;
       if (!data.events.every(event => activityId(event?.id) && activityStatuses.has(event.status) &&
           (event.task === undefined || workTasks.get(event.task)?.status === event.status) &&
+          (event.run === undefined || (typeof event.run === 'string' && /^F-\d{3,8}$/.test(event.run) &&
+            (recoveredStatuses.has(event.status) || event.status === 'finished-run'))) &&
           Number.isSafeInteger(event.at) && event.at >= shift.started - 30000 && event.at <= latest + 1000))
-        return activityJSON({ error: 'Invalid activity timestamp, status or task' }, 400);
-      body = { session: ticket.shift.id, events: data.events.map(({ id, at, status, task }) =>
-        ({ id, at: Math.max(shift.started, Math.min(at, latest)), status, task })) };
+        return activityJSON({ error: 'Invalid activity timestamp, status, task or run code' }, 400);
+      body = { session: ticket.shift.id, events: data.events.map(({ id, at, status, task, run }) =>
+        ({ id, at: Math.max(shift.started, Math.min(at, latest)), status, task, run })) };
     }
     return await env.ROUTING_BUDGET.getByName('work-activity:' + ticket.owner).fetch(
       new Request('https://activity.internal/activity/' + (read ? 'read' : recover ? 'recover' : 'write'), {
@@ -193,7 +195,7 @@ export async function storeWorkActivity(request, storage) {
     for (let i = 0; i < data.sessions.length; i += 100) {
       const ids = data.sessions.slice(i, i + 100);
       const recorded = await storage.get(ids.map(shiftKey));
-      for (const [id, rows] of recorded) events[id.slice(6)] = rows.map(({ at, status, task }) => ({ at, status, task }));
+      for (const [id, rows] of recorded) events[id.slice(6)] = rows.map(({ at, status, task, run }) => ({ at, status, task, run }));
       if (data.includeRecovered) {
         const restored = await storage.get(ids.map(recoveryKey));
         for (const [id, rows] of restored) recovered[id.slice(10)] = rows;

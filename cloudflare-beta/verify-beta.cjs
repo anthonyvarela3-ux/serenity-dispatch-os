@@ -29,7 +29,7 @@ ids.modalRoot.hidden=true;
 let onInterval;
 const documentEvents = {};
 const context = vm.createContext({
-  console, confirm:()=>true, prompt:()=>'07:00', setTimeout(){}, clearTimeout(){}, setInterval(fn,delay){assert.equal(delay,15000);onInterval=fn;},
+  console, location:{hash:'#customer'}, confirm:()=>true, prompt:()=>'07:00', setTimeout(){}, clearTimeout(){}, setInterval(fn,delay){assert.equal(delay,15000);onInterval=fn;},
   document:{documentElement:new Element("html"),getElementById:id=>ids[id]??null,querySelectorAll:()=>[],addEventListener:(type,fn)=>{documentEvents[type]=fn;},createElement:()=>new Element(),body:{appendChild(){}}},
   localStorage:{getItem:k=>saved[k]??null,setItem:(k,v)=>saved[k]=v},
 });
@@ -37,6 +37,8 @@ const run = s=>vm.runInContext(s,context);
 run(fs.readFileSync('assets/driving-outlook-data.js','utf8'));
 run(script.split('</script>')[0]);
 const check=(s,result)=>assert.equal(run(s),result);
+check('selectedTab','customer');
+run("selectedTab='dispatch';render()");
 check('usesDeviceTime()',true);
 assert.match(ids.modeBadge.textContent,/DEVICE TIME · AUTO/);
 assert.equal(ids.dispatchDateMissing.hidden,false);

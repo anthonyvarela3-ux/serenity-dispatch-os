@@ -51,13 +51,16 @@ test('activity is isolated by signed owner and session, with idempotent writes a
   const added = ['vehicle-maintenance','finished-run'].map((status,index) =>
     ({id:crypto.randomUUID(),at:now-20000+index,status}));
   added[0].task = 'car-wash';
+  added[1].run = 'F-008';
   assert.equal((await post('/api/work-activity',{session,events:added},{Origin:origin,Cookie:cookie})).status,200);
   assert.deepEqual(await (await read()).json(),{[session]:[{at:event.at,status:event.status},
-    {at:added[0].at,status:'vehicle-maintenance',task:'car-wash'},{at:added[1].at,status:'finished-run'}]});
+    {at:added[0].at,status:'vehicle-maintenance',task:'car-wash'},{at:added[1].at,status:'finished-run',run:'F-008'}]});
   for (const task of ['paperwork','unknown-task']) {
     const invalidTask = {...added[0],id:crypto.randomUUID(),task};
     assert.equal((await post('/api/work-activity',{session,events:[invalidTask]},{Origin:origin,Cookie:cookie})).status,400);
   }
+  const invalidRun = {...added[1],id:crypto.randomUUID(),run:'private rider'};
+  assert.equal((await post('/api/work-activity',{session,events:[invalidRun]},{Origin:origin,Cookie:cookie})).status,400);
   assert.deepEqual(await (await read('b'.repeat(64))).json(),{});
   assert.equal((await post('/api/work-activity/read',{sessions:[session]},{Authorization:'Bearer '+await signed('sign-in')})).status,401);
   const ended = {...shift,ended:now-1000};
@@ -140,10 +143,10 @@ test('the driver records live statuses through the shift and queues them without
   ui.driverTaskButton.click();
   findTask('Paperwork or logs').click();
   await drain();
-  context.state.trips.push({status:1,who:'private',pickupArea:'private'});
+  context.state.trips.push({id:'F-013',status:1,who:'private',pickupArea:'private'});
   for (let stage=1;stage<=6;stage++) {
     context.state.trips[0].status=stage;
-    if (stage===6) context.workActivityController.finishRun();
+    if (stage===6) context.workActivityController.finishRun(context.state.trips[0]);
     context.workActivityController.capture();
     assert.equal(ui.driverTaskButton.hidden,stage<6);
     await drain();
@@ -156,8 +159,10 @@ test('the driver records live statuses through the shift and queues them without
   assert.deepEqual(events.map(event=>event.status),
     ['available','break','assigned-work','vehicle-maintenance','vehicle-maintenance','available','assigned-work','to-pickup','at-pickup','on-board','to-drop-off','at-drop-off','finished-run','available','unrecorded']);
   assert.deepEqual(events.flatMap(event=>event.task ?? []),['car-wash','oil-change','paperwork']);
+  assert.deepEqual(events.filter(event=>event.run).map(({status,run})=>[status,run]),
+    ['to-pickup','at-pickup','on-board','to-drop-off','at-drop-off','finished-run'].map(status=>[status,'F-013']));
   assert.ok(calls.every(call=>call.session===session && call.events.every(event=>
-    Object.keys(event).sort().join(',')===(event.task ? 'at,id,status,task' : 'at,id,status'))));
+    Object.keys(event).sort().join(',')===(event.task ? 'at,id,status,task' : event.run ? 'at,id,run,status' : 'at,id,status'))));
   assert.equal(JSON.stringify(calls).includes('private'),false);
 });
 

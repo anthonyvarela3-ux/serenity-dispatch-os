@@ -1561,7 +1561,7 @@ function logStep(t,allowHandoff=false){
     if(t.status===2||t.status===5)reviseSchedule(updateTrip,t.id);
     else updateTrip();
     if(t.status===6){
-      workActivityController?.finishRun();
+      workActivityController?.finishRun(t);
       selectNextRun();
     }
   });
@@ -2638,7 +2638,8 @@ $('themeToggle').onclick=()=>{
 $('textSizeDown').onclick=()=>adjustTextSize(-textSizeStep);
 $('textSizeUp').onclick=()=>adjustTextSize(textSizeStep);
 $('weatherRefresh').onclick=()=>updateWeather(true);
-if(workClockFinished)selectedTab='overview';
+if(globalThis.location?.hash==='#customer')selectedTab='customer';
+else if(workClockFinished)selectedTab='overview';
 applyDisplayTheme();
 applyTextSize();
 render();
@@ -2651,7 +2652,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=traffic-feedback-1"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=same-day-review-1"></script><script src="/contact-roster.js?v=verified-roster-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script type="module" src="/work-activity.js?v=driver-tasks-1"></script><script src="/work-activity-recovery.js?v=1"></script>
+</script><script src="/routing.js?v=traffic-feedback-1"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=same-day-review-1"></script><script src="/contact-roster.js?v=verified-roster-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script type="module" src="/work-activity.js?v=ride-status-1"></script><script src="/work-activity-recovery.js?v=1"></script>
 <dialog id="askDispatch" class="panel" aria-labelledby="askDispatchTitle" style="width:min(92vw,38rem);max-height:85vh;color:inherit">
 <form id="askDispatchForm">
 <h2 id="askDispatchTitle">Ask Dispatch</h2>
