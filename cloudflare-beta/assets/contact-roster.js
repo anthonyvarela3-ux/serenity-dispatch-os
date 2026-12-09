@@ -427,7 +427,7 @@ contactRoster=(()=>{
       const history=[entry.notes,...(entry.savedRoutes??[]).map(route=>route.notes)].filter(Boolean);
       const reports=[...locations.get(entry.reference).values()].flatMap(report=>{
         const details=[report.proposedAddress,report.notes].filter(Boolean).join(' · ');
-        return details?[(report.endpoint==='pickup'?'Pickup':'Drop-off')+' · '+details]:[];
+        return [(report.endpoint==='pickup'?'Pickup':'Drop-off')+' · '+report.issue+(details?' · '+details:'')];
       });
       return '<tr><th scope="row">'+esc(label(entry))+'</th>'+cell(phone)+cell(entry.verifiedOn)+
         cell(entry.enteredPhone)+cell([...new Set(history)].join('\n'))+

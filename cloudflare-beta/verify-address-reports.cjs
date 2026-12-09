@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync('assets/index.html','utf8');
 function boot(saved={}){
- const ids={},downloads=[],copies=[],shares=[],network=[];let failStorage=false,nextID=0;
+ const ids={},downloads=[],copies=[],shares=[],network=[],holdTimers=[];let failStorage=false,nextID=0;
  class Element{
   constructor(id){this.id=id;this.value='';this.dataset={};this.style={};this.attributes={};this.parentElement={open:false};this.classList={toggle(){},contains(){return false;}};}
   addEventListener(type,fn){this[type]??=fn;}setAttribute(n,v){this.attributes[n]=v;}removeAttribute(n){delete this.attributes[n];}
@@ -10,7 +10,9 @@ function boot(saved={}){
   get innerHTML(){return this.html;}
  }
  for(const m of html.split('<script>')[0].matchAll(/id="([^"]+)"/g))ids[m[1]]=new Element(m[1]);ids.modalRoot.hidden=true;
- const context=vm.createContext({console,confirm:()=>true,alert:message=>{throw Error(message);},setTimeout(){},clearTimeout(){},setInterval(){},
+ const context=vm.createContext({console,confirm:()=>true,alert:message=>{throw Error(message);},
+  setTimeout(fn,delay){if(delay===600){const timer={fn};holdTimers.push(timer);return timer;}},
+  clearTimeout(timer){if(timer)timer.canceled=true;},setInterval(){},
   crypto:{randomUUID:()=> 'test-report-'+Date.now()+'-'+(++nextID)},
   document:{visibilityState:'visible',documentElement:new Element(),getElementById:id=>ids[id]??null,querySelectorAll:()=>[],addEventListener(){},createElement:()=>new Element(),body:{appendChild(){}}},
   navigator:{clipboard:{writeText:async text=>copies.push(text)},share:async data=>shares.push(data)},
@@ -21,9 +23,34 @@ function boot(saved={}){
  run(html.split('<script>')[1].split('</script>')[0]);
  context.captureDownload=(name,body,type)=>downloads.push({name,body,type});run('download=captureDownload;');
  run(fs.readFileSync('assets/address-reports.js','utf8'));
- return {ids,run,context,saved,downloads,copies,shares,network,storageFailure:value=>failStorage=value};
+ return {ids,run,context,saved,downloads,copies,shares,network,holdTimers,storageFailure:value=>failStorage=value};
 }
 (async()=>{
+ const quick=boot();
+ quick.run("state=seed();state.trips[0].status=4;state.selected=state.trips[0].id;render()");
+ quick.ids.reportAddress.pointerdown({pointerType:'touch',clientX:20,clientY:20});
+ quick.holdTimers.at(-1).fn();
+ quick.ids.reportAddress.pointerup();
+ assert.match(quick.ids.modalRoot.innerHTML,/Quick Address Report/);
+ assert.match(quick.ids.modalRoot.innerHTML,/id="addressReportDetails">/);
+ assert.equal(quick.ids.addressSide.value,'dropoff');
+ assert.equal(quick.ids.addressIssue.focused,true);
+ assert.equal(quick.run('addressReportController.snapshot().length'),0);
+ quick.ids.addressIssue.value='Gate closed or access blocked';
+ quick.ids.saveAddressReport.onclick();
+ const savedQuick=quick.run('addressReportController.snapshot()[0]');
+ assert.equal(savedQuick.issue,'Gate closed or access blocked');
+ assert.equal(savedQuick.endpoint,'dropoff');
+ assert.equal(savedQuick.notes,'');
+ assert.equal(savedQuick.proposedAddress,'');
+ quick.ids.reportAddress.onclick();
+ quick.ids.addressIssue.value='Other address issue';
+ quick.ids.addressIssue.onchange();
+ assert.equal(quick.ids.addressReportDetails.open,true);
+ quick.ids.saveAddressReport.onclick();
+ assert.match(quick.ids.addressSaveError.textContent,/correction or a note/);
+ assert.equal(quick.run('addressReportController.snapshot().length'),1);
+
  const b=boot(),{ids,run}=b;
  run("state=seed();state.serviceDate=localServiceDate();state.clockMode='simulation';state.clock=600;state.trips[0].phone='+15555550123';render();");
  ids.notes.value='Unsaved note draft';

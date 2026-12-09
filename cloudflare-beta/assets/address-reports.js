@@ -1,8 +1,14 @@
 (() => {
   'use strict';
   const KEY=STORE+'_address_reports',MAX=500;
-  const issues=['Wrong street address','Wrong entrance or pickup point','Incorrect map pin','Other address issue'];
+  const otherIssue='Other address issue';
+  const issues=[
+    'Wrong street address','Wrong building or unit','Wrong entrance or pickup point','Incorrect map pin',
+    'Wrong side of street','Gate closed or access blocked','Address or entrance not marked','No safe place to stop',
+    otherIssue,
+  ];
   const bases=['Driver observation','Customer confirmed','Facility confirmed','Not yet confirmed'];
+  const hasDetails=record=>Boolean(record.proposedAddress||record.notes||record.gps);
   let records=[],loadError='';
   const clean=(value,max)=>typeof value==='string'&&value.length<=max?value.trim():null;
   function validateBackup(value){
@@ -31,7 +37,7 @@
         !['device','simulation'].includes(r.clockMode)||!Number.isFinite(Date.parse(r.createdAt))||
         !Number.isInteger(r.recordedMinute)||r.recordedMinute<0||r.recordedMinute>2880||
         !(r.scheduledPickup===null||Number.isInteger(r.scheduledPickup)&&r.scheduledPickup>=0&&r.scheduledPickup<1440)||
-        (!r.proposedAddress&&!r.notes&&!r.gps))throw Error('Incomplete address-report entry.');
+        (r.issue===otherIssue&&!hasDetails(r)))throw Error('Incomplete address-report entry.');
       ids.add(r.id);return r;
     });
   }
@@ -71,7 +77,13 @@
       addressKey(record.originalAddress)&&
       addressKey(record.originalAddress)===addressKey(record.endpoint==='pickup'?trip.pickupArea:trip.dropArea));
     const latest=ordered(applicable);
-    return ['pickup','dropoff'].map(side=>latest.find(record=>record.endpoint===side)).filter(Boolean);
+    return ['pickup','dropoff'].flatMap(side=>{
+      const matching=latest.filter(record=>record.endpoint===side);
+      const first=matching[0];
+      if(!first)return [];
+      const earlier=hasDetails(first)?null:matching.find(hasDetails);
+      return earlier?[first,earlier]:[first];
+    });
   }
   const mapLink=g=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(g.latitude+','+g.longitude);
   const gpsText=g=>g?g.latitude.toFixed(6)+', '+g.longitude.toFixed(6)+' · accuracy ±'+Math.ceil(g.accuracy)+' m · captured '+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'}).format(new Date(g.capturedAt))+' (New York)':'';
@@ -110,31 +122,36 @@
       const corrections=t?priorCorrections(t,state.serviceDate||localServiceDate()):[];
       previous.hidden=!corrections.length;
       previous.innerHTML=corrections.length?'<strong>Review saved location corrections</strong>'+corrections.map(record=>
-        '<p><strong>'+esc(endpoint(record))+' · '+esc(record.basis)+'</strong>'+
-        [record.proposedAddress,record.notes,record.gps?gpsText(record.gps):''].filter(Boolean)
+        '<p><strong>'+esc(endpoint(record))+' · '+esc(record.issue)+'</strong>'+
+        [record.basis,record.proposedAddress,record.notes,record.gps?gpsText(record.gps):''].filter(Boolean)
           .map(value=>'<br>'+esc(value)).join('')+'</p>').join(''):'';
     }
   }
-  function openReport(){
+  function openReport(quick=false){
     const t=selected();if(!t)return;
     const serviceDate=state.serviceDate||localServiceDate();
     const addresses={pickup:String(t.pickupArea||''),dropoff:String(t.dropArea||'')};
     let gps=null,gpsBusy=false,captureSerial=0;
-    modal('Report Wrong Address · '+t.id,
+    const initialSide=quick&&[3,4,5].includes(t.status)?'dropoff':'pickup';
+    modal((quick?'Quick Address Report':'Report Wrong Address')+' · '+t.id,
       '<p>'+esc(t.who)+' · '+esc(serviceDate)+'</p>'+
       '<div class="two"><div class="field"><label for="addressSide">Location</label><select id="addressSide"><option value="pickup">Pickup</option><option value="dropoff">Drop-off</option></select></div>'+
-      '<div class="field"><label for="addressIssue">Issue</label><select id="addressIssue">'+issues.map(v=>'<option>'+esc(v)+'</option>').join('')+'</select></div></div>'+
+      '<div class="field"><label for="addressIssue">Issue</label><select id="addressIssue"><option value="">Choose the problem</option>'+
+      issues.map(v=>'<option>'+esc(v)+'</option>').join('')+'</select></div></div>'+
       '<div class="field"><label for="addressOriginal">Address on this manifest</label><textarea id="addressOriginal" readonly></textarea></div>'+
+      '<details id="addressReportDetails"'+(quick?'':' open')+'><summary>Add details or GPS (optional)</summary>'+
       '<div class="field"><label for="addressProposed">Correct address or entrance, if known</label><input id="addressProposed" maxlength="350" autocomplete="off" placeholder="Leave blank if still unknown"></div>'+
       '<button class="btn" type="button" id="addressUseGps">Use Current GPS Location</button><p id="addressGpsStatus" class="small" role="status"></p>'+
       '<p class="small muted">Capture this location while you are at the pickup or drop-off. GPS records the map pin, accuracy and time; confirm the street address separately. No Google request is made.</p>'+
       '<div class="two"><div class="field"><label for="addressBasis">How do you know?</label><select id="addressBasis">'+bases.map(v=>'<option>'+esc(v)+'</option>').join('')+'</select></div>'+
       '<div class="field"><label for="addressInvoice">Invoice / dispatch reference (optional)</label><input id="addressInvoice" maxlength="80" autocomplete="off"></div></div>'+
-      '<div class="field"><label for="addressNotes">What needs correcting?</label><textarea id="addressNotes" maxlength="1000" placeholder="What you found, door or entrance details, who confirmed it…"></textarea></div>'+
+      '<div class="field"><label for="addressNotes">What needs correcting?</label><textarea id="addressNotes" maxlength="1000" placeholder="What you found, door or entrance details, who confirmed it…"></textarea></div></details>'+
       '<p class="small muted">Saves an issue for office review. It does not change the manifest, navigation address or MAS record.</p><p id="addressSaveError" role="alert"></p>',
       '<button class="btn primary" id="saveAddressReport">Save Address Report</button><button class="btn" id="closeModal">Cancel</button>');
-    $('addressSide').value='pickup';$('addressIssue').value=issues[0];$('addressBasis').value=bases[0];
-    $('addressOriginal').value=addresses.pickup;$('addressInvoice').value=String(t.invoiceNumber||t.invoiceReference||'').slice(0,80);
+    $('addressSide').value=initialSide;$('addressIssue').value='';$('addressBasis').value=bases[0];
+    $('addressOriginal').value=addresses[initialSide];$('addressInvoice').value=String(t.invoiceNumber||t.invoiceReference||'').slice(0,80);
+    if(quick)$('addressIssue').focus();
+    $('addressIssue').onchange=()=>{if($('addressIssue').value===otherIssue)$('addressReportDetails').open=true;};
     $('addressSide').onchange=()=>{captureSerial++;gps=null;gpsBusy=false;$('saveAddressReport').disabled=false;$('addressUseGps').disabled=false;$('addressSide').disabled=false;$('addressGpsStatus').textContent='';$('addressOriginal').value=addresses[$('addressSide').value]||'';};
     $('addressUseGps').onclick=()=>{
       if(gpsBusy)return;
@@ -167,7 +184,11 @@
         const reference=contactRoster?.routeIdentity?.(t);
         if(validRiderReference(reference))draft.riderReference=reference;
         if(gps)draft.gps={...gps};
-        if(!draft.proposedAddress&&!draft.notes&&!gps)throw Error('Enter a correction or a note describing the problem, or capture the GPS location.');
+        if(!draft.issue){
+          if(!hasDetails(draft))throw Error('Choose an issue, enter a correction or a note, or capture the GPS location.');
+          draft.issue=issues[0];
+        }
+        if(draft.issue===otherIssue&&!hasDetails(draft))throw Error('Add a correction or a note, or capture GPS for this issue.');
         const same=records.some(r=>Object.keys(draft).filter(k=>k!=='recordedMinute').every(k=>JSON.stringify(r[k])===JSON.stringify(draft[k])));
         if(same){closeModal();toast('This address issue is already logged');return;}
         const id=globalThis.crypto?.randomUUID?.()||'address-'+Date.now()+'-'+Math.random().toString(36).slice(2);
@@ -207,5 +228,9 @@
     update();
   }
   addressReportController={render:renderControls,snapshot:()=>deep(records),validateBackup,mergeBackup,openLog};
-  $('reportAddress').onclick=openReport;$('addressReportLog').onclick=openLog;renderControls();
+  const reportButton=$('reportAddress');
+  reportButton.onclick=()=>openReport();
+  installHold(reportButton,()=>openReport(true));
+  $('addressReportLog').onclick=openLog;
+  renderControls();
 })();
