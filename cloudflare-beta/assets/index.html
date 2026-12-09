@@ -332,6 +332,12 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 #driverTaskOptions fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.5rem;margin:0 0 .7rem;padding:.5rem;border:1px solid var(--border);border-radius:.5rem;min-width:0}
 #driverTaskOptions legend{font-weight:800}
 #driverTaskOptions .btn{font-size:1rem;min-height:44px;text-align:left}
+.notes-review-link{min-height:44px;margin-top:.4rem}
+.btn.notes-review-needed,.notes-review-status{background:#ffe092;color:#332200;border-color:#aa7200}
+.notes-review-status{display:inline-block;border:1px solid #aa7200;border-radius:.5rem;padding:.35rem .65rem;font-weight:800;margin:0 0 .5rem}
+.notes-review-status.reviewed{background:var(--panel);color:var(--text);border-color:var(--border)}
+#customerNotepad{scroll-margin-top:1rem}
+#savedCustomerNotesText{white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><div class="quickdock" role="group" aria-label="Display theme">
 
 <button class="btn" id="themeToggle" type="button">☾ Night</button>
@@ -403,7 +409,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   <div class="driving-outlook-links"><a href="https://511ny.org/" target="_blank" rel="noopener noreferrer">511NY live traffic &amp; closures</a></div>
 </section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
 <main id="dispatch" class="page hidden"><section class="panel dispatch-panel"><div class="section-heading"><div><h1>Dispatch</h1><p class="small muted">Full-day schedule · Tap a run for Customer · Hold ◇ for corrections</p></div><button type="button" class="btn warn" id="dayPhoneCheck" hidden>Check phone numbers</button></div><div id="dispatchVerifiedPhone"></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><div class="notice" id="pickupConflicts" role="status" hidden></div><div class="rosthead"><span>Run</span><span>Trip details</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Leave-now ETAs</button></div><p id="leaveNowNote" class="small muted"></p><div id="roster"></div></div></section></main>
-<main id="customer" class="page hidden"><div class="grid"><div class="panel"><div id="customerMain"></div><div class="actions" style="margin-top:14px"><button class="btn" id="reportAddress">Report Wrong Address</button><button class="btn" id="pickupGuidanceButton">Pickup Guidance</button></div><p id="addressReportHint" class="small muted" role="status"></p></div><div class="panel"><div class="paneltitle">DRIVER NOTES <span class="muted small">· Fictional test data only</span></div><div class="field"><label for="notes" id="notesLabel">Run notes</label><textarea id="notes" maxlength="2000" placeholder="Door, pickup point, call preference…"></textarea></div><button class="btn primary" id="saveNotes">Save Notes</button><div class="field"><label for="phone">Verified phone</label><input id="phone" type="tel" autocomplete="off" placeholder="Phone number"></div><p id="contactStatus" class="small" role="status"></p><div class="actions"><button class="btn" id="savePhone">Save Verified Number</button><button class="btn" id="linkRider" type="button">Link Saved Customer</button></div><p id="copyPhoneFeedback" class="small muted" role="status"></p><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
+<main id="customer" class="page hidden"><div class="grid"><div class="panel"><div id="customerMain"></div><div class="actions" style="margin-top:14px"><button class="btn" id="reportAddress">Report Wrong Address</button><button class="btn" id="pickupGuidanceButton">Pickup Guidance</button></div><p id="addressReportHint" class="small muted" role="status"></p></div><div class="panel"><section aria-labelledby="customerNotepad"><h2 class="paneltitle" id="customerNotepad" tabindex="-1">Driver notepad</h2><p class="notes-review-status" id="notesReviewStatus" role="status" hidden></p><div id="savedCustomerNotes" hidden><strong>Saved customer notes</strong><p id="savedCustomerNotesText"></p></div><div class="field"><label for="notes" id="notesLabel">Run notes</label><textarea id="notes" maxlength="2000" placeholder="Door, pickup point, call preference…"></textarea></div><button class="btn primary" id="saveNotes">Save Notes</button> <button class="btn" id="markNotesReviewed" type="button" hidden>Mark notes reviewed</button></section><div class="field"><label for="phone">Verified phone</label><input id="phone" type="tel" autocomplete="off" placeholder="Phone number"></div><p id="contactStatus" class="small" role="status"></p><div class="actions"><button class="btn" id="savePhone">Save Verified Number</button><button class="btn" id="linkRider" type="button">Link Saved Customer</button></div><p id="copyPhoneFeedback" class="small muted" role="status"></p><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
 <div class="actions" aria-label="Message language"><button class="btn" id="messageEn" aria-pressed="true">English</button><button class="btn" id="messageEs" aria-pressed="false">Español</button></div>
 <div class="actions" style="margin-top:10px" aria-label="Message templates">
 <button class="btn" id="macro10">10m Out</button><button class="btn" id="macroEarly">Running Early</button><button class="btn" id="macroCurb">At Curb</button><button class="btn" id="macroLate">Running Late</button><button class="btn" id="macroConfirm">Confirm Pickup</button></div>
@@ -2068,8 +2074,8 @@ $('leaveNowToggle').setAttribute('aria-pressed',String(showLeaveNow));
 $('leaveNowNote').hidden=!showLeaveNow;
 $('leaveNowNote').textContent=previewingServiceDay()?'Leave-now estimates are available on the service day.':
   'Leave now treats each ride as the next pickup. Straight-through estimates follow the remaining runs in order.';
-document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===rosterFilter);const count=state.trips.filter(t=>filterStatus(t)===b.dataset.filter).length;b.textContent=b.dataset.filter+(b.dataset.filter==='All'?'':(' · '+count))});$('roster').innerHTML=dispatchTrips.map(t=>{const firstName=dispatchFirstName(t),p=proj[t.id],pending=!t.outcome&&t.status===0,active=filterStatus(t)==='Active',b=badge(t,p),compare=showLeaveNow&&!previewingServiceDay()&&!t.outcome&&t.status<2,variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-t.scheduled>0?'+':'')+(p.pickup-t.scheduled)+' min';return gapBar(t===next?nextGap:availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(active?'active-run':'')+(t.outcome||t.status===6?'done':'')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div><div class="name dispatch-rider-name">'+esc(firstName||t.kind)+(active?' <span class="active-run-label">Active</span>':'')+'</div>'+(firstName?'<div class="info">'+esc(t.kind)+'</div>':'')+pickupGuidance(t)+(pending?continuousPickupBox(t,continuous?.[t.id])+scheduledPickupBox(t,p):'')+(!t.outcome&&t.status<6?runMileageBox(t):'')+'</div>'+(pending?pendingTiming(t,p,compare):'<div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div><div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+(compare?leaveNowComparison(p,t):'')+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+(compare?leaveNowComparison(p,t,true):'')+pickupWaitForecast(t,p,now)+'</div>')+'<div>'+(pending?'':'<span class="tag '+b[1]+'">'+esc(variance)+'</span>')+'</div><div>'+dispatchStatus(t)+'</div></div>'}).join('');
-const sel=selected(),sp=sel&&proj[sel.id],handoff=sel&&state.handoff===sel.id;$('activePanel').innerHTML=sel?'<div class="paneltitle">'+(handoff?'NEXT RUN':'ACTIVE TRIP')+' <span class="muted small">· ◇ Hold for options</span></div><div class="statusline"><div><div style="font-weight:900">'+esc(sel.id)+' · '+esc(sel.who)+'</div><div class="small muted">'+esc(sel.kind)+' · '+rideStatus(sel)+'</div></div><span class="tag '+badge(sel,sp)[1]+'">'+badge(sel,sp)[0]+'</span></div><div class="two cockpit-time-summary"><div class="summary-pickup"><div class="muted micro">PICKUP</div>'+cockpitTownLabel(sel,'pickup')+'<strong>'+fmt(sel.scheduled)+'</strong><div class="micro muted">'+pickupText(sel,sp)+'</div>'+chainedPickupText(sel,sp)+connectionLabel(sp)+'</div><div class="summary-dropoff"><div class="muted micro">SCHEDULED DROP-OFF</div>'+cockpitTownLabel(sel,'drop')+dropoffTimes(sel,sp)+'<div class="micro muted">Drive '+(rideLeg(sel).google?rideLeg(sel).minutes+'m · Google traffic':sel.drive!=null?sel.drive+'m planned':sel.driveMiles!=null?legMinutes(null,sel.driveMiles)+'m rough at 30 mph':defaultRideMinutes+'m assumed')+'</div></div></div><div class="actions" style="margin-top:13px"><button class="btn primary big" id="openActiveTrip">Open Active Trip →</button></div>':'<div class="paneltitle">'+(unfinished.length?'Select a trip after confirming order':'No runs remaining')+'</div>';
+document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===rosterFilter);const count=state.trips.filter(t=>filterStatus(t)===b.dataset.filter).length;b.textContent=b.dataset.filter+(b.dataset.filter==='All'?'':(' · '+count))});$('roster').innerHTML=dispatchTrips.map(t=>{const firstName=dispatchFirstName(t),p=proj[t.id],pending=!t.outcome&&t.status===0,active=filterStatus(t)==='Active',b=badge(t,p),compare=showLeaveNow&&!previewingServiceDay()&&!t.outcome&&t.status<2,variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-t.scheduled>0?'+':'')+(p.pickup-t.scheduled)+' min';return gapBar(t===next?nextGap:availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(active?'active-run':'')+(t.outcome||t.status===6?'done':'')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div><div class="name dispatch-rider-name">'+esc(firstName||t.kind)+(active?' <span class="active-run-label">Active</span>':'')+'</div>'+(firstName?'<div class="info">'+esc(t.kind)+'</div>':'')+pickupGuidance(t)+(pending?continuousPickupBox(t,continuous?.[t.id])+scheduledPickupBox(t,p):'')+(!t.outcome&&t.status<6?runMileageBox(t):'')+'</div>'+(pending?pendingTiming(t,p,compare):'<div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div><div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+(compare?leaveNowComparison(p,t):'')+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+(compare?leaveNowComparison(p,t,true):'')+pickupWaitForecast(t,p,now)+'</div>')+'<div>'+(pending?'':'<span class="tag '+b[1]+'">'+esc(variance)+'</span>')+'</div><div>'+dispatchStatus(t)+notesReviewButton(t)+'</div></div>'}).join('');
+const sel=selected(),sp=sel&&proj[sel.id],handoff=sel&&state.handoff===sel.id;$('activePanel').innerHTML=sel?'<div class="paneltitle">'+(handoff?'NEXT RUN':'ACTIVE TRIP')+' <span class="muted small">· ◇ Hold for options</span></div><div class="statusline"><div><div style="font-weight:900">'+esc(sel.id)+' · '+esc(sel.who)+'</div><div class="small muted">'+esc(sel.kind)+' · '+rideStatus(sel)+'</div></div><span class="tag '+badge(sel,sp)[1]+'">'+badge(sel,sp)[0]+'</span></div><div class="two cockpit-time-summary"><div class="summary-pickup"><div class="muted micro">PICKUP</div>'+cockpitTownLabel(sel,'pickup')+'<strong>'+fmt(sel.scheduled)+'</strong><div class="micro muted">'+pickupText(sel,sp)+'</div>'+chainedPickupText(sel,sp)+connectionLabel(sp)+'</div><div class="summary-dropoff"><div class="muted micro">SCHEDULED DROP-OFF</div>'+cockpitTownLabel(sel,'drop')+dropoffTimes(sel,sp)+'<div class="micro muted">Drive '+(rideLeg(sel).google?rideLeg(sel).minutes+'m · Google traffic':sel.drive!=null?sel.drive+'m planned':sel.driveMiles!=null?legMinutes(null,sel.driveMiles)+'m rough at 30 mph':defaultRideMinutes+'m assumed')+'</div></div></div><div class="actions" style="margin-top:13px"><button class="btn primary big" id="openActiveTrip">Open Active Trip →</button>' +notesReviewButton(sel)+'</div>':'<div class="paneltitle">'+(unfinished.length?'Select a trip after confirming order':'No runs remaining')+'</div>';
 $('openActiveTrip')?.addEventListener('click',()=>{selectedTab='customer';render()});
 const warnings=[];
 const conflicts=[...unresolvedPickups()].map(([time,trips])=>
@@ -2098,15 +2104,17 @@ $('checkpoints').innerHTML=[['wakeCheckpoint','Wake Up',wake],['garageCheckpoint
 ).join('');
 
 const customerContact=tripContact(sel);
+const customerNote=runNoteState(sel,customerContact);
+const reviewCustomerNote=sel?notesReviewButton(sel,customerNote):'';
 const customerPhone=customerContact.conflict
   ?'<p class="notice">'+esc(customerContact.label)+'</p>'
   :verifiedPhoneDisplay(customerContact);
 $('customerMain').innerHTML=handoff?
   '<div class="paneltitle" role="status">NEXT RUN · '+esc(sel.id)+' · '+esc(sel.riderName||sel.who)+'</div>'+
   '<div class="statusline">'+rideStatus(sel,'Status: ')+'<strong>Scheduled '+fmt(sel.scheduled)+'</strong></div>'+
-  customerPhone+'<p>'+esc(sel.pickupArea)+'</p>'+pickupGuidance(sel,true)+chainedPickupText(sel,sp)+connectionLabel(sp)+
+  reviewCustomerNote+customerPhone+'<p>'+esc(sel.pickupArea)+'</p>'+pickupGuidance(sel,true)+chainedPickupText(sel,sp)+connectionLabel(sp)+
   '<button class="btn primary big" id="openNextRun">Open Next Run</button>'
-  :sel?'<div class="customer-heading">'+esc(sel.id)+' · '+esc(sel.riderName||sel.who)+'</div><div class="statusline">'+rideStatus(sel,'Status: ')+'<span class="small muted">'+esc(sel.kind)+'</span></div>'+customerPhone+pickupGuidance(sel,true)+customerTimes(sel,sp,now)+pickupWaitForecast(sel,sp,now)+tripWaits(sel)+'<div class="actions"><button class="btn primary big" id="customerAdvance" '+(sel.outcome||sel.status===6?'disabled':'')+'>'+esc(sel.status===0&&!sel.outcome?'Start Pickup':stepLabels[sel.status]||'Done')+'</button><button class="btn" id="customerBack" '+(sel.status===0?'disabled':'')+'>↶ Back</button>'+(sel.status===2&&!sel.outcome?'<button class="btn warn" id="customerNoShow">No Show</button>':'')+(sel.status<3&&!sel.outcome?'<button type="button" class="btn danger" id="customerCancelRun">Cancel Run</button>':'')+'</div>':'<div class="paneltitle" role="status">'+(unfinished.length?'Confirm order with dispatch, then select the trip in Dispatch':'No runs remaining')+'</div>';
+  :sel?'<div class="customer-heading">'+esc(sel.id)+' · '+esc(sel.riderName||sel.who)+'</div><div class="statusline">'+rideStatus(sel,'Status: ')+'<span class="small muted">'+esc(sel.kind)+'</span></div>'+reviewCustomerNote+customerPhone+pickupGuidance(sel,true)+customerTimes(sel,sp,now)+pickupWaitForecast(sel,sp,now)+tripWaits(sel)+'<div class="actions"><button class="btn primary big" id="customerAdvance" '+(sel.outcome||sel.status===6?'disabled':'')+'>'+esc(sel.status===0&&!sel.outcome?'Start Pickup':stepLabels[sel.status]||'Done')+'</button><button class="btn" id="customerBack" '+(sel.status===0?'disabled':'')+'>↶ Back</button>'+(sel.status===2&&!sel.outcome?'<button class="btn warn" id="customerNoShow">No Show</button>':'')+(sel.status<3&&!sel.outcome?'<button type="button" class="btn danger" id="customerCancelRun">Cancel Run</button>':'')+'</div>':'<div class="paneltitle" role="status">'+(unfinished.length?'Confirm order with dispatch, then select the trip in Dispatch':'No runs remaining')+'</div>';
 $('openNextRun')?.addEventListener('click',()=>{
   state.handoff = null;
   persist();
@@ -2123,8 +2131,9 @@ if(!refreshOnly){
 contactRoster?.updateContactControls();
 $('pickupGuidanceButton').disabled=!sel;
 const contact=customerContact;
-$('notesLabel').textContent=contact.linked&&!sel?.notes?'Saved customer notes':'Run notes';
-$('notes').value=sel?.notes||contact.notes||'';
+$('notesLabel').textContent=customerNote.label;
+$('notes').value=customerNote.editor;
+renderNoteReview(customerNote);
 $('phone').value=contact.phone??'';
 $('linkRider').disabled=!sel;
 $('savePhone').disabled=!sel;
@@ -2198,6 +2207,37 @@ function tripContact(trip){
   if(trip?.riderReference||trip?.customerDetails)return {phone:null,verified:false,label:'Checking the saved customer link.'};
   const phone=messagePhone(trip?.phone);
   return {phone,verified:!!phone,label:phone?'Verified for this run.':'No verified number saved.'};
+}
+const reviewedRunNotes=new WeakMap();
+function runNoteState(trip,contact=tripContact(trip)){
+  const run=typeof trip?.notes==='string'?trip.notes:'';
+  const saved=typeof contact.notes==='string'?contact.notes:'';
+  const hasRun=!!run.trim(), hasSaved=!!saved.trim();
+  const extra=hasRun&&hasSaved&&run.trim()!==saved.trim()?saved:'';
+  const editor=hasRun?run:hasSaved?saved:'';
+  const key=trip&&editor?JSON.stringify([state.serviceDate??localServiceDate(),trip.riderReference??trip.riderName??trip.who,editor,extra]):'';
+  const reviewed=!!key&&reviewedRunNotes.get(trip)===key;
+  if(trip&&!reviewed)reviewedRunNotes.delete(trip);
+  return {editor,extra,key,reviewed,label:hasRun||!hasSaved?'Run notes':'Saved customer notes'};
+}
+function notesReviewButton(trip,note=runNoteState(trip)){
+  if(!note.key)return '';
+  return '<button type="button" class="btn notes-review-link'+(note.reviewed?'':' notes-review-needed')+
+    '" data-review-run-notes="'+esc(trip.id)+'" aria-label="'+esc((note.reviewed?'Notes reviewed':'Review notes')+' · '+trip.id)+'">'+
+    (note.reviewed?'Notes reviewed':'Review notes')+'</button>';
+}
+function focusNotepad(){
+  $('customerNotepad').scrollIntoView?.({block:'center'});
+  $('customerNotepad').focus({preventScroll:true});
+}
+function renderNoteReview(note){
+  const status=$('notesReviewStatus');
+  status.hidden=!note.key;
+  status.textContent=note.reviewed?'Notes reviewed':'Review notes';
+  status.classList.toggle('reviewed',note.reviewed);
+  $('markNotesReviewed').hidden=!note.key||note.reviewed;
+  $('savedCustomerNotes').hidden=!note.extra;
+  $('savedCustomerNotesText').textContent=note.extra;
 }
 function verifiedPhoneDisplay({phone,verified},runLabel=''){
   if(!verified||!phone)return '';
@@ -2309,6 +2349,21 @@ function editTrip(t){modal('Edit fictional assignment · '+t.id,'<div class="two
   quickField('eEarly','Early-arrival exception (minutes, optional)','minutes',t.earlyArrivalOverride,{min:0,optional:true})+
   quickField('eFare','Fictional trip fare ($)','dollars',t.fare??'',{optional:true})+'</div>','<button class="btn primary" id="saveTrip">Save Correction</button><button class="btn" id="closeModal">Cancel</button>');$('eKind').value=t.kind;$('closeModal').onclick=closeModal;$('saveTrip').onclick=()=>{const a=$('eWho').value.trim(),tm=parse24($('eTime').value),scheduledDrop=readOptionalTime('eDropTime'),d=readMinutes('eDrive',1),r=readMinutes('eReposition',0),combinedApproach=readMinutes('eCombined',1),driveMiles=readMiles('eDriveMiles',0.1),repositionMiles=readMiles('eApproachMiles',0),earlyArrivalOverride=readMinutes('eEarly',0),fareInput=$('eFare').value.trim(),fare=fareInput===''?null:Number(fareInput);if(!a||tm==null||Number.isNaN(scheduledDrop)||Number.isNaN(d)||Number.isNaN(r)||Number.isNaN(combinedApproach)||Number.isNaN(driveMiles)||Number.isNaN(repositionMiles)||Number.isNaN(earlyArrivalOverride)||(earlyArrivalOverride!==null&&earlyArrivalOverride>180)||(fare!==null&&(!Number.isFinite(fare)||fare<0||fare>10000))){alert('Check all fields, fare and HH:MM time');return}change('Edit '+t.id,()=>reviseSchedule(()=>Object.assign(t,{who:a,scheduled:tm,scheduledDrop,kind:$('eKind').value,drive:d,reposition:r,driveMiles,driveMilesEstimated:driveMiles===t.driveMiles&&!!t.driveMilesEstimated,repositionMiles,combinedApproach,fare,earlyArrivalOverride}),t.id));closeModal()}}
 function wireDynamic(){
+  document.querySelectorAll('[data-review-run-notes]').forEach(button=>{
+    button.onpointerdown=event=>event.stopPropagation();
+    button.onclick=event=>{
+      event.stopPropagation();
+      const trip=state.trips.find(t=>t.id===button.dataset.reviewRunNotes);
+      if(!trip)return;
+      if(selectedTab!=='customer'||selected()!==trip){
+        state.selected=trip.id;
+        selectedTab='customer';
+        persist();
+        render();
+      }
+      focusNotepad();
+    };
+  });
   document.querySelectorAll('[data-trip]').forEach(el=>{
     el.onclick=()=>{state.selected=el.dataset.trip;selectedTab='customer';persist();render()};
     el.onkeydown=e=>{if(e.target===el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();el.onclick()}};
@@ -2497,6 +2552,15 @@ $('shift').onclick=()=>{
     change('End shift',()=>state.shift.end=state.clock);
 };
 $('pickupGuidanceButton').onclick=()=>pickupGuidanceMenu(selected());
+$('markNotesReviewed').onclick=()=>{
+  const trip=selected();
+  const note=runNoteState(trip);
+  if(!note.key)return;
+  if($('notes').value!==note.editor){toast('Save your note before marking it reviewed.');return;}
+  reviewedRunNotes.set(trip,note.key);
+  render();
+  focusNotepad();
+};
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{selectedTab=b.dataset.tab;render()});document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{rosterFilter=b.dataset.filter;render()});$('saveNotes').onclick=()=>{const t=selected();if(!t)return;const val=$('notes').value;if(contactRoster?.saveNote(t,val))return;change('Update run note for '+t.id,()=>t.notes=val)};$('savePhone').onclick=()=>{
   const trip=selected();
   if(!trip)return;

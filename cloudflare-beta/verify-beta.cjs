@@ -76,6 +76,40 @@ run('state=originalOutlookState;render()');
 console.log('Driving Outlook matches stop towns across Nassau and Suffolk, scopes local events, separates school and federal holidays, and refreshes coverage after changes to the manifest.');
 
 const tap=id=>{const e=ids[id]; (e.click??e.onclick)();};
+// Fictional notes exercise the run-row shortcut and explicit acknowledgement.
+{
+  const originalQuery=context.document.querySelectorAll;
+  const button=new Element('testReviewRunNotes');
+  button.dataset.reviewRunNotes='F-002';
+  context.document.querySelectorAll=selector=>selector==='[data-review-run-notes]'?[button]:[];
+  run(`state=simulationDay();selectedTab='dispatch';state.selected='F-001';
+    state.trips[0].notes='   ';state.trips[1].notes='Use the ramp';
+    contactRoster={resolve:trip=>({notes:trip?.id==='F-002'?'Check in at the front desk':'',linked:!!trip}),
+      updateContactControls(){}};render()`);
+  assert.doesNotMatch(ids.roster.innerHTML,/data-review-run-notes="F-001"|front desk|Use the ramp/);
+  assert.match(ids.roster.innerHTML,/data-review-run-notes="F-002"[^>]*>Review notes/);
+  button.onclick({stopPropagation(){}});
+  check('selected().id','F-002');
+  check('selectedTab','customer');
+  assert.equal(ids.notes.value,'Use the ramp');
+  assert.equal(ids.savedCustomerNotesText.textContent,'Check in at the front desk');
+  ids.notes.value='Unsaved change';
+  button.onclick({stopPropagation(){}});
+  assert.equal(ids.notes.value,'Unsaved change');
+  tap('markNotesReviewed');
+  assert.equal(ids.markNotesReviewed.hidden,false);
+  ids.notes.value='Use the ramp';
+  tap('markNotesReviewed');
+  assert.equal(ids.notesReviewStatus.textContent,'Notes reviewed');
+  assert.match(ids.roster.innerHTML,/data-review-run-notes="F-002"[^>]*>Notes reviewed/);
+  run(`state.trips[1].notes='Try the other ramp';render()`);
+  assert.equal(ids.notesReviewStatus.textContent,'Review notes');
+  run(`delete state.trips[1].notes;render()`);
+  assert.equal(ids.notes.value,'Check in at the front desk');
+  assert.equal(ids.savedCustomerNotes.hidden,true);
+  context.document.querySelectorAll=originalQuery;
+  run(`contactRoster=null;state=simulationDay();selectedTab='dispatch';render()`);
+}
 assert.equal(ids.textSizeValue.textContent,'Text size 120%','Migrate the old 115% size to the new increment');
 assert.equal(ids.textSizeDown.disabled,false);
 assert.equal(ids.textSizeUp.disabled,false);
