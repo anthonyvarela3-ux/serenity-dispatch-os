@@ -6,12 +6,16 @@ const manifest = require('./assets/manifest-core.js');
 
 test('the local roster matches by reference and protects saved verification', async () => {
   const nodes = Object.fromEntries(
-    ['contactRosterStatus','contactRosterFile','linkRider','copyPhoneFeedback'].map(id=>[id,{}])
+    ['contactRosterStatus','contactRosterFile','linkRider','copyPhoneFeedback','futureNotesText',
+      'futureNotesStatus','confirmFutureNotes','closeModal','notes'].map(id=>[id,{}])
   );
   const data = new Map();
+  let dialog=null, feedback='';
   let denyWrite=false;
   const context=vm.createContext({
     STORE:'test',contactRoster:null,$:id=>nodes[id],render(){},
+    modal(title,body){dialog={title,body};},closeModal(){dialog=null;},toast(message){feedback=message;},
+    esc:value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;'),
     window:{addEventListener(){}},
     localStorage:{
       getItem:key=>data.get(key),
@@ -110,6 +114,33 @@ test('the local roster matches by reference and protects saved verification', as
   assert.equal(resolve({riderName:'Blaire Example'}).phone,'+16315550107');
   await importCsv('Full Name,Phone Number,Verified On,Notes\nBlair Example,631-555-0107,,Ask at the desk.');
   assert.equal(resolve({riderName:'Blair Example'}).notes,'Ask at the desk.');
+  const notedTrip={riderName:'Blair Example',notes:'Use the side ramp.'};
+  context.contactRoster.editFutureNotes(notedTrip,notedTrip.notes);
+  assert.equal(dialog.title,'Notes for future rides');
+  assert.match(dialog.body,/Ask at the desk\.\s+Use the side ramp\./);
+  assert.equal(resolve(notedTrip).notes,'Ask at the desk.','Opening the review leaves saved notes alone');
+  nodes.futureNotesText.value='Ask at the desk.\n\nUse the side ramp.';
+  nodes.confirmFutureNotes.onclick();
+  assert.equal(dialog,null);
+  assert.equal(notedTrip.notes,'Use the side ramp.');
+  vm.runInContext(rosterScript,context);
+  const future={riderName:'Blair Example'};
+  context.contactRoster.fillRuns([future],'2026-12-09');
+  assert.equal(future.customerDetails.notes,'Ask at the desk.\n\nUse the side ramp.');
+  context.contactRoster.editFutureNotes(notedTrip,notedTrip.notes);
+  assert.equal((dialog.body.match(/Use the side ramp\./g)??[]).length,1);
+  const master=JSON.parse(data.get('test_contact_roster_v1'));
+  master.find(entry=>entry.fullName==='Blair Example').notes='Changed in another tab.';
+  data.set('test_contact_roster_v1',JSON.stringify(master));
+  nodes.futureNotesText.value='Stale draft';
+  nodes.confirmFutureNotes.onclick();
+  assert.match(nodes.futureNotesStatus.textContent,/record changed/i);
+  assert.equal(JSON.parse(data.get('test_contact_roster_v1')).find(entry=>entry.fullName==='Blair Example').notes,
+    'Changed in another tab.');
+  nodes.closeModal.onclick();
+  context.contactRoster.editFutureNotes({who:'Blair'},'Never attach by first name');
+  assert.equal(dialog,null);
+  assert.match(feedback,/Link Saved Customer/);
   await importCsv('Full Name,Phone Number\nBlair Example,631-555-0107\nBlair Example,631-555-0108');
   assert.match(context.contactRoster.hint({riderName:'Blair Example'}),/Confirm/);
   assert.equal(resolve({riderName:'Blair Example'}).phone,null);

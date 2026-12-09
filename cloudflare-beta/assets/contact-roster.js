@@ -146,11 +146,11 @@ contactRoster=(()=>{
       entry.importedNames?.some(alias=>fullNameKey(alias)===name);
   }
 
-  function contradictsRider(entry,rawName){
+  function contradictsRider(entry,rawName,roster=contacts){
     const full=fullNameKey(rawName);
     if(full){
       if(fullNameKey(entry.fullName)===full)return false;
-      if([...contacts.values()].some(other=>fullNameKey(other.fullName)===full))return true;
+      if([...roster.values()].some(other=>fullNameKey(other.fullName)===full))return true;
       if(recordedName(entry,full))return false;
       if(fullNameKey(entry.fullName))return true;
     }
@@ -162,14 +162,14 @@ contactRoster=(()=>{
       last&&parts.length>1&&parts.at(-1)[0]!==last);
   }
 
-  function match(trip){
+  function match(trip,roster=contacts){
     if(trip?.skipRosterMatch)return {entry:null,candidates:[]};
     const rawName=trip?.riderName||trip?.who;
     const name=fullNameKey(rawName);
     if(trip?.riderReference){
-      const entry=contacts.get(trip.riderReference);
-      if(entry&&contradictsRider(entry,rawName)){
-        const candidates=name?[...contacts.values()].filter(other=>fullNameKey(other.fullName)===name):[];
+      const entry=roster.get(trip.riderReference);
+      if(entry&&contradictsRider(entry,rawName,roster)){
+        const candidates=name?[...roster.values()].filter(other=>fullNameKey(other.fullName)===name):[];
         return {entry:null,candidates,conflict:true};
       }
       return {entry,candidates:[]};
@@ -177,14 +177,14 @@ contactRoster=(()=>{
     if(!name){
       const first=nameKey(rawName);
       const candidates=/^[\p{L}'’-]{2,}$/u.test(first)?
-        [...contacts.values()].filter(entry=>nameKey(entry.firstName)===first):[];
+        [...roster.values()].filter(entry=>nameKey(entry.firstName)===first):[];
       return {entry:null,candidates};
     }
-    const exact=[...contacts.values()].filter(entry=>fullNameKey(entry.fullName)===name);
-    const matches=exact.length?exact:[...contacts.values()].filter(entry=>recordedName(entry,name));
+    const exact=[...roster.values()].filter(entry=>fullNameKey(entry.fullName)===name);
+    const matches=exact.length?exact:[...roster.values()].filter(entry=>recordedName(entry,name));
     if(matches.length)return {entry:matches.length===1?matches[0]:null,candidates:matches};
     const parts=name.split(' ');
-    const candidates=[...contacts.values()].filter(entry=>!entry.fullName&&!entry.confirmedNames?.length&&
+    const candidates=[...roster.values()].filter(entry=>!entry.fullName&&!entry.confirmedNames?.length&&
       nameKey(entry.firstName)===parts[0]&&nameKey(entry.lastInitial)===[...parts.at(-1)][0]);
     return {entry:null,candidates};
   }
@@ -648,6 +648,48 @@ contactRoster=(()=>{
     return true;
   }
 
+  function editFutureNotes(trip,draft){
+    const {entry}=match(trip);
+    if(!entry){
+      toast('Use Link Saved Customer to confirm the rider before saving notes for future rides.');
+      return;
+    }
+    const previous=entry.notes??'';
+    const resolved=resolve(trip).notes;
+    const inherited=!trip.notes?.trim()&&draft===resolved;
+    const keepDraft=draft!==(trip.notes?.trim()?trip.notes:resolved);
+    const reusable=draft.trim();
+    const alreadySaved=('\n\n'+previous.trim()+'\n\n').includes('\n\n'+reusable+'\n\n');
+    const proposed=[previous.trim(),inherited||alreadySaved?'':reusable].filter(Boolean).join('\n\n');
+    modal('Notes for future rides',
+      '<p>Review the notes to keep for '+esc(label(entry))+'. These appear on future rides for this customer.</p>'+
+      '<div class="field"><label for="futureNotesText">Customer notes</label><textarea id="futureNotesText" rows="7" maxlength="2000">'+
+      esc(proposed)+'</textarea></div><p id="futureNotesStatus" role="status"></p>',
+      '<button class="btn primary" id="confirmFutureNotes" type="button">Save Customer Notes</button>'+
+      '<button class="btn" id="closeModal" type="button">Cancel</button>');
+    $('closeModal').onclick=closeModal;
+    $('confirmFutureNotes').onclick=()=>{
+      const field=$('futureNotesText'), notes=field.value.trim();
+      if(notes.length>2000){
+        $('futureNotesStatus').textContent='Keep the customer notes to 2,000 characters or fewer.';
+        return;
+      }
+      try{
+        const next=load(),current=match(trip,next).entry;
+        if(current?.reference!==entry.reference||(current.notes??'')!==previous)
+          throw Error('The saved customer record changed. Reopen these notes and review them again.');
+        if(notes!==previous){
+          next.set(current.reference,{...current,notes});
+          write(next);
+        }
+        closeModal();
+        render();
+        if(keepDraft)$('notes').value=draft;
+        toast('Customer notes saved for future rides.');
+      }catch(error){$('futureNotesStatus').textContent=error.message;}
+    };
+  }
+
   reload();
   if(exportButton)exportButton.onclick=exportRoster;
   window.addEventListener('storage',event=>{
@@ -655,7 +697,7 @@ contactRoster=(()=>{
   });
   const button=$('dayPhoneCheck');
   if(button)button.onclick=()=>openPhoneCheck();
-  return {resolve,hint,saveVerified,saveNote,updateContactControls,promptPhoneCheck,loadSheet,fillRuns,routeIdentity,savedRoutes};
+  return {resolve,hint,saveVerified,saveNote,editFutureNotes,updateContactControls,promptPhoneCheck,loadSheet,fillRuns,routeIdentity,savedRoutes};
 })();
 render();
 render();
