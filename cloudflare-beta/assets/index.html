@@ -338,6 +338,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .notes-review-status.reviewed{background:var(--panel);color:var(--text);border-color:var(--border)}
 #customerNotepad{scroll-margin-top:1rem}
 #savedCustomerNotesText{white-space:pre-wrap;overflow-wrap:anywhere}
+#savedAddressCorrections{border:1px solid var(--border);border-left:4px solid #aa7200;border-radius:.5rem;padding:.65rem;margin-top:.5rem;overflow-wrap:anywhere}
+#savedAddressCorrections p{margin:.4rem 0 0}
 #noteDraftActions{flex-wrap:wrap}
 #noteDraftActions .btn{min-height:44px}
 </style></head><body><div class="quickdock" role="group" aria-label="Display theme">
@@ -411,7 +413,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   <div class="driving-outlook-links"><a href="https://511ny.org/" target="_blank" rel="noopener noreferrer">511NY live traffic &amp; closures</a></div>
 </section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
 <main id="dispatch" class="page hidden"><section class="panel dispatch-panel"><div class="section-heading"><div><h1>Dispatch</h1><p class="small muted">Full-day schedule · Tap a run for Customer · Hold ◇ for corrections</p></div><button type="button" class="btn warn" id="dayPhoneCheck" hidden>Check phone numbers</button></div><div id="dispatchVerifiedPhone"></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><div class="notice" id="pickupConflicts" role="status" hidden></div><div class="rosthead"><span>Run</span><span>Trip details</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Leave-now ETAs</button></div><p id="leaveNowNote" class="small muted"></p><div id="roster"></div></div></section></main>
-<main id="customer" class="page hidden"><div class="grid"><div class="panel"><div id="customerMain"></div><div class="actions" style="margin-top:14px"><button class="btn" id="reportAddress">Report Wrong Address</button><button class="btn" id="pickupGuidanceButton">Pickup Guidance</button></div><p id="addressReportHint" class="small muted" role="status"></p></div><div class="panel"><section aria-labelledby="customerNotepad"><h2 class="paneltitle" id="customerNotepad" tabindex="-1">Driver notepad</h2><p class="notes-review-status" id="notesReviewStatus" role="status" hidden></p><div id="savedCustomerNotes" hidden><strong>Saved customer notes</strong><p id="savedCustomerNotesText"></p></div><div class="field"><label for="notes" id="notesLabel">Run notes</label><textarea id="notes" maxlength="2000" placeholder="Door, pickup point, call preference…"></textarea></div><div class="actions" id="noteDraftActions"><button class="btn primary" id="saveNotes">Save Notes</button><button class="btn" id="saveFutureNotes" type="button">Save for Future Rides</button><button class="btn" id="cleanNoteDraft" type="button" aria-controls="notes">Clean Up Draft</button><button class="btn" id="restoreNoteDraft" type="button" hidden>Restore Original</button><button class="btn" id="markNotesReviewed" type="button" hidden>Mark notes reviewed</button></div><div class="small muted" id="noteCleanupStatus" role="status"></div></section><div class="field"><label for="phone">Verified phone</label><input id="phone" type="tel" autocomplete="off" placeholder="Phone number"></div><p id="contactStatus" class="small" role="status"></p><div class="actions"><button class="btn" id="savePhone">Save Verified Number</button><button class="btn" id="linkRider" type="button">Link Saved Customer</button></div><p id="copyPhoneFeedback" class="small muted" role="status"></p><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
+<main id="customer" class="page hidden"><div class="grid"><div class="panel"><div id="customerMain"></div><div class="actions" style="margin-top:14px"><button class="btn" id="reportAddress">Report Wrong Address</button><button class="btn" id="pickupGuidanceButton">Pickup Guidance</button></div><p id="addressReportHint" class="small muted" role="status"></p><section id="savedAddressCorrections" hidden></section></div><div class="panel"><section aria-labelledby="customerNotepad"><h2 class="paneltitle" id="customerNotepad" tabindex="-1">Driver notepad</h2><p class="notes-review-status" id="notesReviewStatus" role="status" hidden></p><div id="savedCustomerNotes" hidden><strong>Saved customer notes</strong><p id="savedCustomerNotesText"></p></div><div class="field"><label for="notes" id="notesLabel">Run notes</label><textarea id="notes" maxlength="2000" placeholder="Door, pickup point, call preference…"></textarea></div><div class="actions" id="noteDraftActions"><button class="btn primary" id="saveNotes">Save Notes</button><button class="btn" id="saveFutureNotes" type="button">Save for Future Rides</button><button class="btn" id="cleanNoteDraft" type="button" aria-controls="notes">Clean Up Draft</button><button class="btn" id="restoreNoteDraft" type="button" hidden>Restore Original</button><button class="btn" id="markNotesReviewed" type="button" hidden>Mark notes reviewed</button></div><div class="small muted" id="noteCleanupStatus" role="status"></div></section><div class="field"><label for="phone">Verified phone</label><input id="phone" type="tel" autocomplete="off" placeholder="Phone number"></div><p id="contactStatus" class="small" role="status"></p><div class="actions"><button class="btn" id="savePhone">Save Verified Number</button><button class="btn" id="linkRider" type="button">Link Saved Customer</button></div><p id="copyPhoneFeedback" class="small muted" role="status"></p><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
 <div class="actions" aria-label="Message language"><button class="btn" id="messageEn" aria-pressed="true">English</button><button class="btn" id="messageEs" aria-pressed="false">Español</button></div>
 <div class="actions" style="margin-top:10px" aria-label="Message templates">
 <button class="btn" id="macro10">10m Out</button><button class="btn" id="macroEarly">Running Early</button><button class="btn" id="macroCurb">At Curb</button><button class="btn" id="macroLate">Running Late</button><button class="btn" id="macroConfirm">Confirm Pickup</button></div>
@@ -2078,7 +2080,7 @@ $('leaveNowNote').textContent=previewingServiceDay()?'Leave-now estimates are av
   'Leave now treats each ride as the next pickup. Straight-through estimates follow the remaining runs in order.';
 document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===rosterFilter);const count=state.trips.filter(t=>filterStatus(t)===b.dataset.filter).length;b.textContent=b.dataset.filter+(b.dataset.filter==='All'?'':(' · '+count))});$('roster').innerHTML=dispatchTrips.map(t=>{const firstName=dispatchFirstName(t),p=proj[t.id],pending=!t.outcome&&t.status===0,active=filterStatus(t)==='Active',b=badge(t,p),compare=showLeaveNow&&!previewingServiceDay()&&!t.outcome&&t.status<2,variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-t.scheduled>0?'+':'')+(p.pickup-t.scheduled)+' min';return gapBar(t===next?nextGap:availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(active?'active-run':'')+(t.outcome||t.status===6?'done':'')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div><div class="name dispatch-rider-name">'+esc(firstName||t.kind)+(active?' <span class="active-run-label">Active</span>':'')+'</div>'+(firstName?'<div class="info">'+esc(t.kind)+'</div>':'')+pickupGuidance(t)+(pending?continuousPickupBox(t,continuous?.[t.id])+scheduledPickupBox(t,p):'')+(!t.outcome&&t.status<6?runMileageBox(t):'')+'</div>'+(pending?pendingTiming(t,p,compare):'<div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div><div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+(compare?leaveNowComparison(p,t):'')+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+(compare?leaveNowComparison(p,t,true):'')+pickupWaitForecast(t,p,now)+'</div>')+'<div>'+(pending?'':'<span class="tag '+b[1]+'">'+esc(variance)+'</span>')+'</div><div>'+dispatchStatus(t)+notesReviewButton(t)+'</div></div>'}).join('');
 const sel=selected(),sp=sel&&proj[sel.id],handoff=sel&&state.handoff===sel.id;$('activePanel').innerHTML=sel?'<div class="paneltitle">'+(handoff?'NEXT RUN':'ACTIVE TRIP')+' <span class="muted small">· ◇ Hold for options</span></div><div class="statusline"><div><div style="font-weight:900">'+esc(sel.id)+' · '+esc(sel.who)+'</div><div class="small muted">'+esc(sel.kind)+' · '+rideStatus(sel)+'</div></div><span class="tag '+badge(sel,sp)[1]+'">'+badge(sel,sp)[0]+'</span></div><div class="two cockpit-time-summary"><div class="summary-pickup"><div class="muted micro">PICKUP</div>'+cockpitTownLabel(sel,'pickup')+'<strong>'+fmt(sel.scheduled)+'</strong><div class="micro muted">'+pickupText(sel,sp)+'</div>'+chainedPickupText(sel,sp)+connectionLabel(sp)+'</div><div class="summary-dropoff"><div class="muted micro">SCHEDULED DROP-OFF</div>'+cockpitTownLabel(sel,'drop')+dropoffTimes(sel,sp)+'<div class="micro muted">Drive '+(rideLeg(sel).google?rideLeg(sel).minutes+'m · Google traffic':sel.drive!=null?sel.drive+'m planned':sel.driveMiles!=null?legMinutes(null,sel.driveMiles)+'m rough at 30 mph':defaultRideMinutes+'m assumed')+'</div></div></div><div class="actions" style="margin-top:13px"><button class="btn primary big" id="openActiveTrip">Open Active Trip →</button>' +notesReviewButton(sel)+'</div>':'<div class="paneltitle">'+(unfinished.length?'Select a trip after confirming order':'No runs remaining')+'</div>';
-$('openActiveTrip')?.addEventListener('click',()=>{selectedTab='customer';render()});
+$('openActiveTrip')?.addEventListener('click',()=>openCustomerTab());
 const warnings=[];
 const conflicts=[...unresolvedPickups()].map(([time,trips])=>
   'Schedule conflict · '+fmt(time)+' · '+trips.map(t=>t.id).join(', ')+' · Estimates if each goes first. Confirm order with dispatch');
@@ -2234,6 +2236,16 @@ function notesReviewButton(trip,note=runNoteState(trip)){
 function focusNotepad(){
   $('customerNotepad').scrollIntoView?.({block:'center'});
   $('customerNotepad').focus({preventScroll:true});
+}
+function openCustomerTab(trip){
+  selectedTab='customer';
+  if(trip){
+    state.selected=trip.id;
+    persist();
+  }
+  render();
+  const note=runNoteState(selected());
+  if(note.key&&!note.reviewed)focusNotepad();
 }
 function renderNoteReview(note){
   const status=$('notesReviewStatus');
@@ -2400,7 +2412,10 @@ function wireDynamic(){
     };
   });
   document.querySelectorAll('[data-trip]').forEach(el=>{
-    el.onclick=()=>{state.selected=el.dataset.trip;selectedTab='customer';persist();render()};
+    el.onclick=()=>{
+      const trip=state.trips.find(item=>item.id===el.dataset.trip);
+      if(trip)openCustomerTab(trip);
+    };
     el.onkeydown=e=>{if(e.target===el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();el.onclick()}};
     installHold(el,e=>{state.selected=el.dataset.trip;persist();render();stepMenu(selected())});
   });
@@ -2625,7 +2640,12 @@ $('markNotesReviewed').onclick=()=>{
   render();
   focusNotepad();
 };
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{selectedTab=b.dataset.tab;render()});document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{rosterFilter=b.dataset.filter;render()});$('saveNotes').onclick=()=>{const t=selected();if(!t)return;const val=$('notes').value;if(contactRoster?.saveNote(t,val))return;change('Update run note for '+t.id,()=>t.notes=val)};$('savePhone').onclick=()=>{
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='customer'){openCustomerTab();return;}selectedTab=b.dataset.tab;render()});document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{rosterFilter=b.dataset.filter;render()});$('saveNotes').onclick=()=>{const t=selected();if(!t)return;const val=$('notes').value;if(contactRoster?.saveNote(t,val))return;change('Update run note for '+t.id,()=>{
+  t.notes=val;
+  if(val.trim()&&contactRoster)t.noteAwaitingCustomer=true;
+  else delete t.noteAwaitingCustomer;
+});
+if(t.noteAwaitingCustomer)toast('Note saved for this ride. Confirm the customer link to reuse it.');};$('savePhone').onclick=()=>{
   const trip=selected();
   if(!trip)return;
   const input=$('phone').value.trim();
@@ -2657,7 +2677,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=traffic-feedback-1"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=same-day-review-1"></script><script src="/contact-roster.js?v=future-notes-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js"></script><script src="/payroll-hours.js?v=1"></script><script type="module" src="/work-activity.js?v=ride-status-1"></script><script src="/work-activity-recovery.js?v=1"></script>
+</script><script src="/routing.js?v=traffic-feedback-1"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=same-day-review-1"></script><script src="/contact-roster.js?v=customer-recall-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js?v=customer-recall-1"></script><script src="/payroll-hours.js?v=1"></script><script type="module" src="/work-activity.js?v=ride-status-1"></script><script src="/work-activity-recovery.js?v=1"></script>
 <dialog id="askDispatch" class="panel" aria-labelledby="askDispatchTitle" style="width:min(92vw,38rem);max-height:85vh;color:inherit">
 <form id="askDispatchForm">
 <h2 id="askDispatchTitle">Ask Dispatch</h2>

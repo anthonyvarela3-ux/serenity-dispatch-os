@@ -14,6 +14,7 @@ test('the local roster matches by reference and protects saved verification', as
   let denyWrite=false;
   const context=vm.createContext({
     STORE:'test',contactRoster:null,$:id=>nodes[id],render(){},
+    crypto,change(_label,update){update();},
     modal(title,body){dialog={title,body};},closeModal(){dialog=null;},toast(message){feedback=message;},
     esc:value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;'),
     window:{addEventListener(){}},
@@ -144,6 +145,21 @@ test('the local roster matches by reference and protects saved verification', as
   await importCsv('Full Name,Phone Number\nBlair Example,631-555-0107\nBlair Example,631-555-0108');
   assert.match(context.contactRoster.hint({riderName:'Blair Example'}),/Confirm/);
   assert.equal(resolve({riderName:'Blair Example'}).phone,null);
+
+  const newRider={id:'F-011',riderName:'Marin Example',notes:'Use the west ramp.'};
+  assert.equal(context.contactRoster.saveNote(newRider,newRider.notes),true);
+  assert.match(newRider.riderReference,/^LOCAL-/);
+  const later={id:'F-015',riderName:newRider.riderName};
+  context.contactRoster.fillRuns([later],'2026-12-09');
+  assert.equal(later.customerDetails.notes,newRider.notes);
+  assert.equal(resolve(later).phone,null);
+  assert.equal(context.contactRoster.saveNote(newRider,'Use the west ramp after 9.'),true);
+  vm.runInContext(rosterScript,context);
+  assert.equal(resolve(later).notes,'Use the west ramp after 9.');
+  assert.equal(context.contactRoster.saveNote({who:'Blair'},'Do not guess'),false);
+  assert.equal(context.contactRoster.saveNote({riderName:'Blair Example'},'Do not choose between duplicates'),false);
+  assert.equal(context.contactRoster.recallIdentity({riderName:'Blair Example'}),'');
+  assert.equal(context.contactRoster.recallIdentity(later),'reference:'+newRider.riderReference);
 });
 
 test('manifest contact metadata never becomes a verified number', () => {

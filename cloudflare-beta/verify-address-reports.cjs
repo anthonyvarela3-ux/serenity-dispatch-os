@@ -46,6 +46,27 @@ function boot(saved={}){
  assert.equal(run('addressReportController.snapshot().length'),2);
  const reports=run('JSON.stringify(addressReportController.snapshot())');
  assert.equal(b.shares.length,0);assert.equal(b.copies.length,0);
+ const recall=boot();
+ recall.run(`state=seed();state.clockMode='device';state.serviceDate='2026-12-08';
+   state.trips[0].riderName='Marin Example';state.trips[0].riderReference='DEMO-100';
+   contactRoster={resolve(){return {}},updateContactControls(){},
+     routeIdentity(t){return t?.riderReference},
+     recallIdentity(t){return t?.riderReference?'reference:'+t.riderReference:''}};
+   render()`);
+ recall.ids.reportAddress.onclick();
+ recall.ids.addressProposed.value='Public Library side door, Bay Shore, NY';
+ recall.ids.addressNotes.value='Use the ramp to the left.';
+ recall.ids.addressBasis.value='Facility confirmed';
+ recall.ids.saveAddressReport.onclick();
+ assert.equal(recall.run('addressReportController.snapshot()[0].riderReference'),'DEMO-100');
+ recall.run("state.serviceDate='2026-12-09';state.trips[0].id='F-101';render()");
+ assert.equal(recall.ids.savedAddressCorrections.hidden,false);
+ assert.match(recall.ids.savedAddressCorrections.innerHTML,/side door.*ramp to the left/);
+ assert.doesNotMatch(recall.run('selected().pickupArea'),/side door/);
+ recall.run("state.trips[0].riderReference='DEMO-101';render()");
+ assert.equal(recall.ids.savedAddressCorrections.hidden,true);
+ recall.run("state.trips[0].riderReference='DEMO-100';state.trips[0].pickupArea='Different public location';render()");
+ assert.equal(recall.ids.savedAddressCorrections.hidden,true);
  ids.addressReportLog.onclick();assert.match(ids.addressLogRows.innerHTML,/&lt;|Not yet known/);
  ids.copyAddressReport.onclick();await Promise.resolve();
  assert.match(b.copies[0],/OFFICE-123/);assert.match(b.copies[0],/Manifest address:/);assert.match(b.copies[0],/Proposed correct address:/);assert.doesNotMatch(b.copies[0],/15555550123/);

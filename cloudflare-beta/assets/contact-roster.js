@@ -201,6 +201,14 @@ contactRoster=(()=>{
     return match(trip).entry?.reference;
   }
 
+  function recallIdentity(trip){
+    const {entry,candidates,conflict}=match(trip);
+    if(entry)return 'reference:'+entry.reference;
+    if(conflict||candidates.length||trip?.skipRosterMatch||trip?.riderReference)return '';
+    const name=fullNameKey(trip?.riderName||trip?.who);
+    return name?'name:'+name:'';
+  }
+
   function savedRoutes(){
     return [...contacts.values()].flatMap(entry=>(entry.savedRoutes??[]).map(route=>({
       ...route,riderReference:entry.reference,riderName:label(entry),
@@ -301,19 +309,22 @@ contactRoster=(()=>{
       match({...trip,riderReference:undefined}).candidates:candidates};
   }
 
-  function saveMasterPhone(trip,entry,phone,fullName){
-    const next=load();
-    const reference=entry?.reference||trip.riderReference||'LOCAL-'+crypto.randomUUID();
-    const saved=next.get(reference);
-    if(entry&&(!saved||saved.phone!==entry.phone))throw Error('The saved contact changed. Open the phone check again.');
-    if(!entry&&saved)throw Error('This rider is already in the customer database. Choose the saved record.');
+  function newContact(trip,fullName){
+    const supplied=validRiderReference(trip.riderReference)?trip.riderReference:'';
     fullName=rosterName(fullName);
     const parts=fullName.split(/\s+/);
-    const record=saved??{reference,fullName,firstName:parts[0],lastInitial:[...parts.at(-1)][0]?.toUpperCase()??'',
-      generatedReference:!trip.riderReference};
-    next.set(reference,{...record,phone,verifiedOn:localServiceDate()});
+    return {reference:supplied||'LOCAL-'+crypto.randomUUID(),fullName,firstName:parts[0],
+      lastInitial:[...parts.at(-1)][0]?.toUpperCase()??'',generatedReference:!supplied};
+  }
+
+  function saveMasterPhone(trip,entry,phone,fullName){
+    const next=load();
+    const record=entry?next.get(entry.reference):newContact(trip,fullName);
+    if(entry&&(!record||record.phone!==entry.phone))throw Error('The saved contact changed. Open the phone check again.');
+    if(!entry&&next.has(record.reference))throw Error('This rider is already in the customer database. Choose the saved record.');
+    next.set(record.reference,{...record,phone,verifiedOn:localServiceDate()});
     write(next);
-    return reference;
+    return record.reference;
   }
 
   function confirmRosterPhone(trips,phone,{onSaved,onBack}){
@@ -357,6 +368,7 @@ contactRoster=(()=>{
           }
           fillRuns(trips);
         });
+        for(const item of trips)if(item.noteAwaitingCustomer&&item.notes?.trim())saveNote(item,item.notes);
         onSaved();
       }catch(err){error.textContent=err.message||'The number could not be saved.';}
     }
@@ -599,6 +611,7 @@ contactRoster=(()=>{
           trip.skipRosterMatch=true;
         }
       });
+      if(reference&&trip.noteAwaitingCustomer&&trip.notes?.trim())saveNote(trip,trip.notes);
     };
   };
 
@@ -635,15 +648,39 @@ contactRoster=(()=>{
   }
 
   function saveNote(trip,notes){
-    const {entry}=match(trip);
-    if(!entry||trip.notes)return false;
     try{
-      const next=load(),saved=next.get(entry.reference);
-      if(!saved)throw Error('The roster changed. Link this rider again.');
-      next.set(saved.reference,{...saved,notes});
+      const next=load(), {entry,candidates,conflict}=match(trip,next);
+      const fullName=trip.riderName||trip.who;
+      if(!entry&&(conflict||candidates.length||trip.skipRosterMatch||!fullNameKey(fullName)||
+          (trip.riderReference&&match({riderName:fullName},next).candidates.length)))return false;
+      const text=notes.trim();
+      if(!text&&!entry)return false;
+      if(entry&&!trip.notes&&notes===resolve(trip).notes)return true;
+      const saved=entry??newContact(trip,fullName);
+      const previous=(saved.notes??'').trim();
+      const runNote=(trip.notes??'').trim();
+      // An imported run may have its own note in addition to the customer's saved notes.
+      let memo=text;
+      if(runNote&&previous&&previous!==runNote){
+        const paragraphs='\n\n'+previous+'\n\n', former='\n\n'+runNote+'\n\n';
+        if(paragraphs.includes(former))memo=paragraphs.replace(former,()=>text?'\n\n'+text+'\n\n':'\n\n').trim();
+        else if(!text||paragraphs.includes('\n\n'+text+'\n\n'))memo=previous;
+        else memo=previous+'\n\n'+text;
+      }
+      if(memo.length>2000){
+        toast('The customer notes are full. Use Save for Future Rides to review and shorten them.');
+        return true;
+      }
+      next.set(saved.reference,{...saved,notes:memo});
       write(next);
-      render();
-      toast('Customer note saved.');
+      if(trip.notes||!entry){
+        change('Update run note for '+trip.id,()=>{
+          if(!entry)trip.riderReference=saved.reference;
+          trip.notes=notes;
+          delete trip.noteAwaitingCustomer;
+        });
+      }else render();
+      toast('Notes saved for this customer’s future rides.');
     }catch(error){toast('Note unchanged. '+error.message);}
     return true;
   }
@@ -697,7 +734,7 @@ contactRoster=(()=>{
   });
   const button=$('dayPhoneCheck');
   if(button)button.onclick=()=>openPhoneCheck();
-  return {resolve,hint,saveVerified,saveNote,editFutureNotes,updateContactControls,promptPhoneCheck,loadSheet,fillRuns,routeIdentity,savedRoutes};
+  return {resolve,hint,saveVerified,saveNote,editFutureNotes,updateContactControls,promptPhoneCheck,loadSheet,fillRuns,routeIdentity,recallIdentity,savedRoutes};
 })();
 render();
 render();

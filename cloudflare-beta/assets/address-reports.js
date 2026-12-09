@@ -16,6 +16,10 @@
         r[key]=clean(raw[key],max);if(r[key]===null)throw Error('Invalid address-report '+key+'.');
       }
       r.recordedMinute=raw.recordedMinute;r.scheduledPickup=raw.scheduledPickup;
+      if(raw.riderReference!==undefined){
+        if(!validRiderReference(raw.riderReference))throw Error('Invalid address-report rider reference.');
+        r.riderReference=raw.riderReference;
+      }
       if(raw.gps!==undefined){
         const g=raw.gps;
         if(!g||!Number.isFinite(g.latitude)||Math.abs(g.latitude)>90||!Number.isFinite(g.longitude)||Math.abs(g.longitude)>180||
@@ -56,6 +60,18 @@
   const endpoint=r=>r.endpoint==='pickup'?'Pickup':'Drop-off';
   const stamp=r=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'}).format(new Date(r.createdAt))+' (New York)';
   const ordered=rows=>rows.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  const addressKey=value=>String(value??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+  function priorCorrections(trip,date){
+    const identity=contactRoster?.recallIdentity?.(trip);
+    if(!identity)return [];
+    const applicable=records.filter(record=>record.clockMode==='device'&&record.serviceDate<=date&&
+      !(record.serviceDate===date&&record.tripId===trip.id)&&
+      identity===(record.riderReference?'reference:'+record.riderReference:contactRoster.recallIdentity({riderName:record.rider}))&&
+      addressKey(record.originalAddress)&&
+      addressKey(record.originalAddress)===addressKey(record.endpoint==='pickup'?trip.pickupArea:trip.dropArea));
+    const latest=ordered(applicable);
+    return ['pickup','dropoff'].map(side=>latest.find(record=>record.endpoint===side)).filter(Boolean);
+  }
   const mapLink=g=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(g.latitude+','+g.longitude);
   const gpsText=g=>g?g.latitude.toFixed(6)+', '+g.longitude.toFixed(6)+' · accuracy ±'+Math.ceil(g.accuracy)+' m · captured '+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'}).format(new Date(g.capturedAt))+' (New York)':'';
   function report(rows){
@@ -87,6 +103,15 @@
     if($('addressReportHint')){
       const n=t?records.filter(r=>r.tripId===t.id&&r.serviceDate===(state.serviceDate||localServiceDate())).length:0;
       $('addressReportHint').textContent=n?n+' address issue'+(n===1?'':'s')+' logged for this run.':'';
+    }
+    const previous=$('savedAddressCorrections');
+    if(previous){
+      const corrections=t?priorCorrections(t,state.serviceDate||localServiceDate()):[];
+      previous.hidden=!corrections.length;
+      previous.innerHTML=corrections.length?'<strong>Review saved location corrections</strong>'+corrections.map(record=>
+        '<p><strong>'+esc(endpoint(record))+' · '+esc(record.basis)+'</strong>'+
+        [record.proposedAddress,record.notes,record.gps?gpsText(record.gps):''].filter(Boolean)
+          .map(value=>'<br>'+esc(value)).join('')+'</p>').join(''):'';
     }
   }
   function openReport(){
@@ -138,6 +163,8 @@
           endpoint:side,originalAddress:addresses[side],proposedAddress:$('addressProposed').value.trim(),issue:$('addressIssue').value,
           basis:$('addressBasis').value,notes:$('addressNotes').value.trim(),invoiceReference:$('addressInvoice').value.trim(),
           clockMode:usesDeviceTime()?'device':'simulation',recordedMinute:currentTime(),scheduledPickup:t.scheduled??null};
+        const reference=contactRoster?.routeIdentity?.(t);
+        if(validRiderReference(reference))draft.riderReference=reference;
         if(gps)draft.gps={...gps};
         if(!draft.proposedAddress&&!draft.notes&&!gps)throw Error('Enter a correction or a note describing the problem, or capture the GPS location.');
         const same=records.some(r=>Object.keys(draft).filter(k=>k!=='recordedMinute').every(k=>JSON.stringify(r[k])===JSON.stringify(draft[k])));
