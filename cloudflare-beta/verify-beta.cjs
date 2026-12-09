@@ -79,6 +79,16 @@ console.log('Driving Outlook matches stop towns across Nassau and Suffolk, scope
 
 const tap=id=>{const e=ids[id]; (e.click??e.onclick)();};
 {
+  let checkpoints=0;
+  context.checkpointTest=()=>checkpoints++;
+  run('contactRoster={checkpoint:checkpointTest,resolve:()=>({}),updateContactControls(){}};');
+  ids.updateEtas.click();
+  assert.equal(checkpoints,1,'Update ETAs saves roster entries independently of traffic');
+  ids.endOfDayReport.onclick();
+  assert.equal(checkpoints,2,'Opening the end-of-day report saves roster entries');
+  run('contactRoster=null;closeModal();');
+}
+{
   const draft='um, okay so use the the side ramp at 17B Main St. at 8:15 AM and do not ring the front bell for the morning pickup after that call the office if you cannot get in.';
   const formatted='Use the side ramp at 17B Main St. at 8:15 AM and do not ring the front bell for the morning pickup\nAfter that call the office if you cannot get in.';
   // The draft stays private, editable, and unsaved until Save Notes is pressed.

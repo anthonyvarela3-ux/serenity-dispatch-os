@@ -340,6 +340,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 #savedCustomerNotesText{white-space:pre-wrap;overflow-wrap:anywhere}
 #savedAddressCorrections{border:1px solid var(--border);border-left:4px solid #aa7200;border-radius:.5rem;padding:.65rem;margin-top:.5rem;overflow-wrap:anywhere}
 #savedAddressCorrections p{margin:.4rem 0 0}
+.master-roster-table{overflow:auto}
+.master-roster-table th,.master-roster-table td{vertical-align:top;text-align:left;padding:.45rem;white-space:pre-wrap;overflow-wrap:anywhere}
 #noteDraftActions{flex-wrap:wrap}
 #noteDraftActions .btn{min-height:44px}
 </style></head><body><div class="quickdock" role="group" aria-label="Display theme">
@@ -428,7 +430,9 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   <div class="paneltitle" id="contactRosterTitle">CONTACT ROSTER</div>
   <div class="field"><label for="contactRosterFile">Import Contact Roster CSV</label><input id="contactRosterFile" type="file" accept=".csv,text/csv"></div>
   <p id="contactRosterStatus" class="small muted" role="status">Contacts are stored in this browser.</p>
+  <button type="button" class="btn" id="viewMasterRoster" disabled>View Master Roster</button>
   <button type="button" class="btn" id="exportContactRoster" disabled>Download Updated Contact Sheet</button>
+  <p id="rosterCheckpointStatus" class="small muted" role="status"></p>
   <p class="small muted">Use Full Name to match customers on import. Existing roster CSVs still work. Use YYYY-MM-DD for Verified On or leave it blank.</p>
   <a class="btn" href="/contact-roster-example.csv" download>Download Fictional Roster</a>
 </section>
@@ -2141,7 +2145,7 @@ resetNoteCleanup();
 $('cleanNoteDraft').disabled=!sel;
 $('saveFutureNotes').disabled=!sel;
 renderNoteReview(customerNote);
-$('phone').value=contact.phone??'';
+$('phone').value=contactRoster?.phoneInput?.(sel,contact)??contact.phone??'';
 $('linkRider').disabled=!sel;
 $('savePhone').disabled=!sel;
 $('contactStatus').textContent=sel?contact.label:'';
@@ -2575,7 +2579,12 @@ function addTrip(){
   quickField('newApproach','Previous stop → this pickup (minutes)','minutes',null,{optional:true})+
   quickField('newApproachMiles','Previous stop → pickup mileage','miles',null,{optional:true})+'</div>','<button class="btn primary" id="saveNew">Add Assignment</button><button class="btn" id="closeModal">Cancel</button>');$('closeModal').onclick=closeModal;$('saveNew').onclick=()=>{let who=($('newWho').value??'').trim()||fictionalLabel,tm=parse24($('newTime').value),scheduledDrop=readOptionalTime('newDropTime'),drive=readMinutes('newDrive',1),reposition=readMinutes('newApproach',0),driveMiles=readMiles('newDriveMiles',0.1),repositionMiles=readMiles('newApproachMiles',0);if(tm===null||Number.isNaN(scheduledDrop)||Number.isNaN(drive)||Number.isNaN(reposition)||Number.isNaN(driveMiles)||Number.isNaN(repositionMiles)){alert('Check pickup time and drive estimates');return}change('Add fictional assignment',()=>reviseSchedule(()=>{state.tripSeq++;let id='F-'+String(state.tripSeq).padStart(3,'0');state.trips.push({id,who,scheduled:tm,scheduledDrop,kind:$('newKind').value,drive,reposition,driveMiles,repositionMiles,pickupArea:'Public test pickup',dropArea:'Public test destination',status:0,actual:{},notes:'',phone:'',fare:null,outcome:null});}));closeModal()}}
 function download(name,body,type){const blob=new Blob([body],{type});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}
-$('endOfDayReport').onclick=openEndOfDayReport;
+$('endOfDayReport').onclick=()=>{
+  contactRoster?.checkpoint?.();
+  openEndOfDayReport();
+};
+$('updateEtas').addEventListener('click',()=>contactRoster?.checkpoint?.());
+$('routingRefresh').addEventListener('click',()=>contactRoster?.checkpoint?.());
 $('revenueToggle').onclick=()=>{revenueOpen=!revenueOpen;render()};
 $('nextTime').onclick=()=>{
   const now=currentTime();
@@ -2590,6 +2599,7 @@ $('refresh').onclick=updateDay;
 $('undo').onclick=undo;
 $('shift').onclick=()=>{
   if(linkedWorkClock()){
+    if(workClockRunning)contactRoster?.checkpoint?.();
     location.assign(workPortal+(workClockRunning?'/work/end':'/work/start'));
     return;
   }
@@ -2598,10 +2608,16 @@ $('shift').onclick=()=>{
     contactRoster?.promptPhoneCheck();
   }
   else if(state.shift.end!==null)change('Reopen shift',()=>state.shift.end=null);
-  else if(confirm('End shift at '+fmt(currentTime())+'? You can undo or correct this later.'))
+  else if(confirm('End shift at '+fmt(currentTime())+'? You can undo or correct this later.')){
+    contactRoster?.checkpoint?.();
     change('End shift',()=>state.shift.end=state.clock);
+  }
 };
 $('pickupGuidanceButton').onclick=()=>pickupGuidanceMenu(selected());
+$('phone').addEventListener('input',()=>{
+  const trip=selected();
+  if(trip)contactRoster?.phoneDraft?.(trip,$('phone').value);
+});
 $('cleanNoteDraft').onclick=()=>{
   if(!selected())return;
   const field=$('notes'), original=field.value;
@@ -2677,7 +2693,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=traffic-feedback-1"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=same-day-review-1"></script><script src="/contact-roster.js?v=customer-recall-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js?v=customer-recall-1"></script><script src="/payroll-hours.js?v=1"></script><script type="module" src="/work-activity.js?v=ride-status-1"></script><script src="/work-activity-recovery.js?v=1"></script>
+</script><script src="/routing.js?v=traffic-feedback-1"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=same-day-review-1"></script><script src="/contact-roster.js?v=master-roster-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js?v=customer-recall-1"></script><script src="/payroll-hours.js?v=1"></script><script type="module" src="/work-activity.js?v=ride-status-1"></script><script src="/work-activity-recovery.js?v=1"></script>
 <dialog id="askDispatch" class="panel" aria-labelledby="askDispatchTitle" style="width:min(92vw,38rem);max-height:85vh;color:inherit">
 <form id="askDispatchForm">
 <h2 id="askDispatchTitle">Ask Dispatch</h2>

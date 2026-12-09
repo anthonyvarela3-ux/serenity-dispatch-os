@@ -7,13 +7,16 @@ const manifest = require('./assets/manifest-core.js');
 test('the local roster matches by reference and protects saved verification', async () => {
   const nodes = Object.fromEntries(
     ['contactRosterStatus','contactRosterFile','linkRider','copyPhoneFeedback','futureNotesText',
-      'futureNotesStatus','confirmFutureNotes','closeModal','notes'].map(id=>[id,{}])
+      'futureNotesStatus','confirmFutureNotes','closeModal','notes','rosterCheckpointStatus',
+      'viewMasterRoster','exportContactRoster'].map(id=>[id,{}])
   );
   const data = new Map();
   let dialog=null, feedback='';
+  let exported='';
   let denyWrite=false;
   const context=vm.createContext({
-    STORE:'test',contactRoster:null,$:id=>nodes[id],render(){},
+    STORE:'test',contactRoster:null,$:id=>nodes[id],render(){},addressReportController:null,
+    download(_name,body){exported=body;},
     crypto,change(_label,update){update();},
     modal(title,body){dialog={title,body};},closeModal(){dialog=null;},toast(message){feedback=message;},
     esc:value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;'),
@@ -160,6 +163,32 @@ test('the local roster matches by reference and protects saved verification', as
   assert.equal(context.contactRoster.saveNote({riderName:'Blair Example'},'Do not choose between duplicates'),false);
   assert.equal(context.contactRoster.recallIdentity({riderName:'Blair Example'}),'');
   assert.equal(context.contactRoster.recallIdentity(later),'reference:'+newRider.riderReference);
+
+  const known={id:'F-021',riderName:'Kai Lane'};
+  const ambiguous={id:'F-022',riderName:'Blair Example'};
+  const checkpointManifest={id:'F-023',riderName:'Avery Sample',manifestPhone:'631-555-0111'};
+  context.state={serviceDate:'2026-12-07',trips:[known,ambiguous,checkpointManifest]};
+  const verified=resolve(known).phone;
+  assert.ok(resolve(known).verified);
+  context.contactRoster.phoneDraft(known,'631-555-0112');
+  context.contactRoster.phoneDraft(ambiguous,'631-555-0113');
+  context.contactRoster.checkpoint();
+  assert.equal(resolve(known).phone,verified);
+  assert.equal(resolve(known).enteredPhone,'+16315550112');
+  assert.equal(resolve(ambiguous).enteredPhone,null);
+  assert.equal(resolve(checkpointManifest).enteredPhone,null);
+  assert.match(nodes.rosterCheckpointStatus.textContent,/1 entered numbers need a customer match/);
+  nodes.viewMasterRoster.onclick();
+  assert.match(dialog.body,/Kai Lane[\s\S]*6315550112/);
+  nodes.exportContactRoster.onclick();
+  assert.match(exported,/"Entered Phone"/);
+  assert.match(exported,/6315550112/);
+  assert.doesNotMatch(exported,/6315550113|6315550111/);
+  // A verified save promotes the entered number and the next checkpoint does not restore it as pending.
+  context.contactRoster.saveVerified(known,'+16315550112');
+  context.contactRoster.checkpoint();
+  assert.equal(resolve(known).phone,'+16315550112');
+  assert.equal(resolve(known).enteredPhone,null);
 });
 
 test('manifest contact metadata never becomes a verified number', () => {
