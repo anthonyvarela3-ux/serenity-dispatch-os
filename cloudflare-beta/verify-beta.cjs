@@ -76,6 +76,32 @@ run('state=originalOutlookState;render()');
 console.log('Driving Outlook matches stop towns across Nassau and Suffolk, scopes local events, separates school and federal holidays, and refreshes coverage after changes to the manifest.');
 
 const tap=id=>{const e=ids[id]; (e.click??e.onclick)();};
+{
+  const draft='um, okay so use the the side ramp at 17B Main St. at 8:15 AM and do not ring the front bell for the morning pickup after that call the office if you cannot get in.';
+  const formatted='Use the side ramp at 17B Main St. at 8:15 AM and do not ring the front bell for the morning pickup\nAfter that call the office if you cannot get in.';
+  // The draft stays private, editable, and unsaved until Save Notes is pressed.
+  run(`state=simulationDay();state.selected='F-001';state.trips[0].notes='Existing note';selectedTab='customer';render()`);
+  ids.notes.value=draft;
+  tap('cleanNoteDraft');
+  assert.equal(ids.notes.value,formatted);
+  check('selected().notes','Existing note');
+  assert.equal(ids.restoreNoteDraft.hidden,false);
+  tap('cleanNoteDraft');
+  tap('restoreNoteDraft');
+  assert.equal(ids.notes.value,draft);
+  tap('cleanNoteDraft');
+  ids.notes.value+='\nWait at door 4.';
+  ids.notes.input();
+  assert.equal(ids.restoreNoteDraft.hidden,true);
+  tap('saveNotes');
+  check('selected().notes',formatted+'\nWait at door 4.');
+  check(`cleanDictatedNote('If you know the code, use it. Otherwise do not enter.\\nCall 631-555-0109 at 8:15 a.m.')`,
+    'If you know the code, use it. Otherwise do not enter.\nCall 631-555-0109 at 8:15 a.m.');
+  ids.notes.value='um, uh';
+  tap('cleanNoteDraft');
+  assert.equal(ids.notes.value,'um, uh');
+  run(`state=simulationDay();selectedTab='dispatch';render()`);
+}
 // Fictional notes exercise the run-row shortcut and explicit acknowledgement.
 {
   const originalQuery=context.document.querySelectorAll;
