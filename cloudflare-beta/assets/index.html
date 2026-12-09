@@ -978,7 +978,11 @@ function openEndOfDayReport(){
     '<p class="small muted">'+report.onTime+' of '+report.measured+
     ' measured pickups arrived at or before the scheduled time. Excludes canceled rides, no-shows and unmeasured pickups. Mileage and revenue may include estimates.</p>'+
     '<h4>Review items</h4>'+(exceptions.length?'<ul class="day-report-exceptions">'+exceptions.map(item=>'<li>'+item+'</li>').join('')+'</ul>':'<p>No exceptions flagged.</p>')+
-    '<h4>Run details</h4>'+(table?'<div class="day-report-table"><table><thead><tr><th scope="col">Run</th><th scope="col">Outcome</th><th scope="col">Scheduled pickup</th><th scope="col">Actual pickup</th><th scope="col">Actual drop-off</th><th scope="col">Pickup timing</th><th scope="col">Loaded miles</th><th scope="col">Revenue</th></tr></thead><tbody>'+table+'</tbody></table></div>':'<p>No runs on this manifest.</p>'));
+    '<h4>Run details</h4>'+(table?'<div class="day-report-table"><table><thead><tr><th scope="col">Run</th><th scope="col">Outcome</th><th scope="col">Scheduled pickup</th><th scope="col">Actual pickup</th><th scope="col">Actual drop-off</th><th scope="col">Pickup timing</th><th scope="col">Loaded miles</th><th scope="col">Revenue</th></tr></thead><tbody>'+table+'</tbody></table></div>':'<p>No runs on this manifest.</p>'),
+    '<button type="button" class="btn primary" id="downloadNightRoster">Download Master Roster</button>'+
+    '<button type="button" class="btn" id="closeModal">Close</button>');
+  $('downloadNightRoster').onclick=()=>contactRoster?.exportRoster?.();
+  $('closeModal').onclick=closeModal;
 }
 function renderRevenue(r){
   const driverNote=r.hours==null?'Use Start Shift to record hours':r.hours.toFixed(2)+' hours recorded';
@@ -2693,7 +2697,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=traffic-feedback-1"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=same-day-review-1"></script><script src="/contact-roster.js?v=master-roster-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js?v=customer-recall-1"></script><script src="/payroll-hours.js?v=1"></script><script type="module" src="/work-activity.js?v=ride-status-1"></script><script src="/work-activity-recovery.js?v=1"></script>
+</script><script src="/routing.js?v=traffic-feedback-1"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=same-day-review-1"></script><script src="/contact-roster.js?v=portable-roster-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js?v=portable-roster-1"></script><script src="/payroll-hours.js?v=1"></script><script type="module" src="/work-activity.js?v=ride-status-1"></script><script src="/work-activity-recovery.js?v=1"></script>
 <dialog id="askDispatch" class="panel" aria-labelledby="askDispatchTitle" style="width:min(92vw,38rem);max-height:85vh;color:inherit">
 <form id="askDispatchForm">
 <h2 id="askDispatchTitle">Ask Dispatch</h2>

@@ -64,7 +64,8 @@
   function priorCorrections(trip,date){
     const identity=contactRoster?.recallIdentity?.(trip);
     if(!identity)return [];
-    const applicable=records.filter(record=>record.clockMode==='device'&&record.serviceDate<=date&&
+    const portable=contactRoster.locationReports?.(trip)??[];
+    const applicable=[...portable,...records].filter(record=>record.clockMode==='device'&&record.serviceDate<=date&&
       !(record.serviceDate===date&&record.tripId===trip.id)&&
       identity===(record.riderReference?'reference:'+record.riderReference:contactRoster.recallIdentity({riderName:record.rider}))&&
       addressKey(record.originalAddress)&&

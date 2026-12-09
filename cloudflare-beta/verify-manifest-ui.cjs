@@ -300,4 +300,38 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.equal(run('contactRoster.resolve({riderName:"Casey Test"}).notes'),'=Fictional note');
  assert.equal(run('contactRoster.resolve({riderName:"Casey Test"}).phone'),'+16315550119');
  console.log('Verified numbers fill the day and later matching manifests, and the local roster can export and restore verification, aliases and notes.');
+
+ const transferLocation=fs.readFileSync('assets/address-reports.js','utf8');
+ run(transferLocation);
+ run("state.clockMode='device';state.selected=state.trips[2].id;render()");
+ ids.reportAddress.onclick();
+ ids.addressProposed.value='Public Library side entrance';
+ ids.addressNotes.value='Use the painted ramp.';
+ ids.addressBasis.value='Facility confirmed';
+ ids.saveAddressReport.onclick();
+ assert.equal(run('addressReportController.snapshot().length'),1);
+ ids.endOfDayReport.onclick();
+ assert.match(ids.modalRoot.innerHTML,/Download Master Roster/);
+ ids.downloadNightRoster.onclick();
+ assert.match(rosterExport.csv,/"Location Reports"/);
+ assert.match(rosterExport.csv,/Use the painted ramp/);
+ // The morning import works without today's roster or the previous browser's location-log storage.
+ delete saved[run("STORE+'_contact_roster_v1'")];
+ delete saved[run("STORE+'_address_reports'")];
+ run(transferLocation);
+ run(fs.readFileSync('assets/contact-roster.js','utf8'));
+ run("state.serviceDate='2099-12-09';state.trips[2].id='F-066';state.selected='F-066';render()");
+ ids.dayPhoneCheck.onclick();
+ await ids.dayPhoneRoster.onchange({target:Object.assign(ids.dayPhoneRoster,{files:[{
+   size:rosterExport.csv.length,text:async()=>rosterExport.csv,
+ }]})});
+ assert.equal(run("contactRoster.resolve(selected()).phone"),'+16315550119');
+ assert.equal(run("contactRoster.resolve(selected()).notes"),'=Fictional note');
+ assert.equal(run('addressReportController.snapshot().length'),0);
+ assert.match(ids.savedAddressCorrections.innerHTML,/Use the painted ramp/);
+ assert.doesNotMatch(run('selected().pickupArea'),/side entrance/i);
+ assert.match(ids.modalRoot.innerHTML,/Contact sheet loaded/);
+ ids.downloadMorningRoster.onclick();
+ assert.match(rosterExport.csv,/Use the painted ramp/);
+ console.log('End-of-day roster CSV imports through the next morning phone check and recalls verified numbers, notes and matched location reports.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -7,6 +7,7 @@ contactRoster=(()=>{
   const exportButton=$('exportContactRoster');
   const viewButton=$('viewMasterRoster');
   const draftKey=key+'_phone_drafts';
+  const maxRosterSize=4*1024*1024;
   const label=contact=>contact.fullName||contact.firstName+(contact.lastInitial?' '+contact.lastInitial+'.':'');
   const nameKey=value=>String(value??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
   function rosterName(value){
@@ -56,17 +57,34 @@ contactRoster=(()=>{
     contacts=next;
     renderStatus();
   }
+  function rosterLocationIndex(){
+    const locations=new Map([...contacts.values()].map(entry=>[
+      entry.reference,new Map((entry.locationReports??[]).map(report=>[report.id,report])),
+    ]));
+    for(const report of addressReportController?.snapshot?.()??[]){
+      if(report.clockMode!=='device')continue;
+      const reference=report.riderReference||routeIdentity({riderName:report.rider});
+      locations.get(reference)?.set(report.id,{...report,riderReference:reference});
+    }
+    return locations;
+  }
+
   function exportRoster(){
+    if(checkpoint()===false){toast('The roster could not be updated. Try downloading it again.');return;}
+    if(!contacts.size){toast('Add or import contacts before downloading the master roster.');return;}
+    const locations=rosterLocationIndex();
     const cell=value=>{
       const text=String(value??'');
       const safe=/^\s*[=+@-]/.test(text)?"'"+text:text;
       return '"'+safe.replace(/"/g,'""')+'"';
     };
-    const rows=[['Rider Reference','First Name','Last Initial','Phone Number','Verified On','Full Name','Name Aliases','Notes','Saved Routes','Entered Phone']];
+    const rows=[['Rider Reference','First Name','Last Initial','Phone Number','Verified On','Full Name','Name Aliases','Notes','Saved Routes','Entered Phone','Location Reports']];
     for(const entry of contacts.values()){
+      const reports=[...locations.get(entry.reference).values()].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,500);
       rows.push([entry.reference,entry.firstName,entry.lastInitial,entry.phone,entry.verifiedOn,rosterName(entry.fullName),
         [...new Set([...(entry.importedNames??[]),...(entry.confirmedNames??[])])].join('|'),
-        entry.notes,entry.savedRoutes?.length?JSON.stringify(entry.savedRoutes):'',entry.enteredPhone]);
+        entry.notes,entry.savedRoutes?.length?JSON.stringify(entry.savedRoutes):'',entry.enteredPhone,
+        reports.length?JSON.stringify(reports):'']);
     }
     download('Elite_Dispatch_Contact_Roster_'+localServiceDate()+'.csv',
       rows.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n','text/csv;charset=utf-8');
@@ -104,7 +122,7 @@ contactRoster=(()=>{
     const [header=[],...rows]=csvRows(text.replace(/^\uFEFF/,''));
     const columns=header.map(value=>value.toLowerCase());
     const legacyFields=['rider reference','first name','last initial','phone number','verified on'];
-    const fields=[...legacyFields,'full name','notes','name aliases','saved routes','entered phone'];
+    const fields=[...legacyFields,'full name','notes','name aliases','saved routes','entered phone','location reports'];
     const fullNames=columns.includes('full name');
     if((!fullNames&&!legacyFields.every(name=>columns.includes(name)))||
       fields.some(name=>columns.indexOf(name)!==columns.lastIndexOf(name))){
@@ -114,7 +132,7 @@ contactRoster=(()=>{
     const references=new Set(),namesWithoutReference=new Set();
     const indices=fields.map(name=>columns.indexOf(name));
     return rows.map((row,i)=>{
-      const [reference,firstName,rawInitial,rawPhone,verifiedOn,fullName,notes,aliases,routeText,rawEntered]=indices.map(index=>
+      const [reference,firstName,rawInitial,rawPhone,verifiedOn,fullName,notes,aliases,routeText,rawEntered,locationText]=indices.map(index=>
         (row[index]??'').replace(/^'(?=\s*[=+@-])/,''));
       const lastInitial=(rawInitial.replace(/\.$/,'')||(fullName?[...fullName.split(/\s+/).at(-1)][0]:'')).toUpperCase();
       const phone=messagePhone(rawPhone);
@@ -144,9 +162,16 @@ contactRoster=(()=>{
           if(savedRoutes.some(route=>!route))throw Error();
         }catch{throw Error('Check the saved routes in contact row '+(i+1)+'.');}
       }
+      let locationReports;
+      if(locationText){
+        try{
+          locationReports=addressReportController.validateBackup(JSON.parse(locationText));
+          if(!reference||locationReports.some(report=>report.riderReference!==reference||report.clockMode!=='device'))throw Error();
+        }catch{throw Error('Check the saved location reports in contact row '+(i+1)+'.');}
+      }
       return {reference,firstName:firstName||fullName.split(/\s+/)[0],lastInitial,phone,verifiedOn,fullName,notes,
         ...(enteredPhone?{enteredPhone}:{}),
-        ...(importedNames?{importedNames}:{}),...(savedRoutes?{savedRoutes}:{})};
+        ...(importedNames?{importedNames}:{}),...(savedRoutes?{savedRoutes}:{}),...(locationReports?{locationReports}:{})};
     });
   }
 
@@ -309,10 +334,10 @@ contactRoster=(()=>{
     const button=$('dayPhoneCheck');
     if(!button)return;
     const check=state.serviceDate?phoneCheck():null;
-    button.hidden=!check?.groups.length;
+    button.hidden=false;
     button.classList.toggle('warn',!!check?.needsCheck);
     if(check?.needsCheck)button.textContent='Check phone numbers · '+check.needsCheck+' '+(check.needsCheck===1?'rider':'riders');
-    else if(check?.groups.length)button.textContent='Review phone numbers';
+    else button.textContent='Contact Sheet';
   }
 
   function matchForPhone(trip){
@@ -387,30 +412,26 @@ contactRoster=(()=>{
       }
       feedback.textContent=unresolved?unresolved+' entered numbers need a customer match. Open the ride and use Link Saved Customer.':
         added||updated?'Master roster updated on this device.':'Master roster is up to date on this device.';
+      return true;
     }catch{
       feedback.textContent='Could not finish updating the master roster. Your ride data was kept.';
+      return false;
     }
   }
 
   function viewMasterRoster(){
-    const locations=new Map();
-    const reports=addressReportController?.snapshot()??[];
-    for(const report of reports){
-      if(report.clockMode!=='device')continue;
-      const ref=report.riderReference||routeIdentity({riderName:report.rider});
-      if(!ref)continue;
-      const details=[report.proposedAddress,report.notes].filter(Boolean).join(' · ');
-      if(!details)continue;
-      if(!locations.has(ref))locations.set(ref,new Set());
-      locations.get(ref).add((report.endpoint==='pickup'?'Pickup':'Drop-off')+' · '+details);
-    }
+    const locations=rosterLocationIndex();
     const cell=value=>'<td>'+esc(value||'—')+'</td>';
     const rows=[...contacts.values()].sort((a,b)=>label(a).localeCompare(label(b))).map(entry=>{
       const phone=entry.phone?(entry.verifiedOn?entry.phone:entry.phone+' (unverified)'):'';
       const history=[entry.notes,...(entry.savedRoutes??[]).map(route=>route.notes)].filter(Boolean);
+      const reports=[...locations.get(entry.reference).values()].flatMap(report=>{
+        const details=[report.proposedAddress,report.notes].filter(Boolean).join(' · ');
+        return details?[(report.endpoint==='pickup'?'Pickup':'Drop-off')+' · '+details]:[];
+      });
       return '<tr><th scope="row">'+esc(label(entry))+'</th>'+cell(phone)+cell(entry.verifiedOn)+
         cell(entry.enteredPhone)+cell([...new Set(history)].join('\n'))+
-        cell([...(locations.get(entry.reference)??[])].join('\n'))+'</tr>';
+        cell([...new Set(reports)].join('\n'))+'</tr>';
     });
     modal('Master Customer Roster',
       '<p>'+rows.length+' customers saved on this device.</p><div class="master-roster-table"><table>'+
@@ -509,13 +530,15 @@ contactRoster=(()=>{
       '<p>'+available+' '+(available===1?'run has':'runs have')+' a phone number. '+
       (needsCheck?needsCheck+' '+(needsCheck===1?'rider needs':'riders need')+' a check.':'All pending runs have a number.')+'</p>'+
       (rosterMissing&&!available&&items?'<details><summary>Enter numbers manually</summary>'+items+'</details>':items),
+      '<button type="button" class="btn primary" id="downloadMorningRoster">Download Master Roster</button>'+
       '<button type="button" class="btn" id="closeModal">'+(needsCheck?'Done for now':'Done')+'</button>');
+    $('downloadMorningRoster').onclick=exportRoster;
     $('dayPhoneRoster').onchange=async event=>{
       const input=event.target;
       const file=input.files[0];
       input.value='';
       if(!file)return;
-      const result=await importRoster(file);
+      const result=await importRoster(file,true);
       if($('dayPhoneRoster')!==input)return;
       if(result.ok)openPhoneCheck(new Map(),true);
       else $('dayPhoneRosterStatus').textContent=result.message;
@@ -597,7 +620,7 @@ contactRoster=(()=>{
   }
 
   function loadSheet(contents,preserveLocal=false){
-    if(typeof contents!=='string'||contents.length>1024*1024)throw Error('Choose a contact sheet smaller than 1 MB.');
+    if(typeof contents!=='string'||contents.length>maxRosterSize)throw Error('Choose a contact sheet smaller than 4 MB.');
     const next=load();
     const incoming=parse(contents);
     const assigned=new Set(incoming.map(record=>record.reference).filter(Boolean));
@@ -631,6 +654,9 @@ contactRoster=(()=>{
       if(previous&&!samePerson&&previous.verifiedOn)throw Error('A saved verified contact has a different name. Check the roster before importing.');
       next.set(reference,samePerson?{...previous,...record,fullName:record.fullName||previous.fullName,
         notes:preserveLocal?previous.notes??record.notes:record.notes||previous.notes,
+        ...(preserveLocal&&previous.enteredAt?{enteredPhone:previous.enteredPhone}:{}),
+        locationReports:[...new Map([...(record.locationReports??[]),...(previous.locationReports??[])].map(report=>[report.id,report])).values()]
+          .sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,500),
         savedRoutes:[...new Map([...(previous.savedRoutes??[]),...(record.savedRoutes??[])].map(route=>[JSON.stringify(route),route])).values()]
           .sort((a,b)=>b.serviceDate.localeCompare(a.serviceDate)).slice(0,100)}:record);
     }
@@ -638,13 +664,13 @@ contactRoster=(()=>{
     status.textContent=incoming.length+' contacts read. '+kept+' saved verified numbers kept. '+next.size+' total. '+status.textContent;
   }
 
-  async function importRoster(file){
+  async function importRoster(file,preserveLocal=false){
     const current=++readSequence;
     try{
-      if(file.size>1024*1024)throw Error('Choose a CSV smaller than 1 MB.');
+      if(file.size>maxRosterSize)throw Error('Choose a CSV smaller than 4 MB.');
       const contents=await file.text();
       if(current!==readSequence)return {ok:false,message:''};
-      loadSheet(contents);
+      loadSheet(contents,preserveLocal);
       render();
       return {ok:true};
     }catch(error){
@@ -846,7 +872,8 @@ contactRoster=(()=>{
   });
   const button=$('dayPhoneCheck');
   if(button)button.onclick=()=>openPhoneCheck();
-  return {resolve,hint,saveVerified,saveNote,editFutureNotes,updateContactControls,promptPhoneCheck,loadSheet,fillRuns,routeIdentity,recallIdentity,savedRoutes,checkpoint,phoneDraft,phoneInput};
+  const locationReports=trip=>match(trip).entry?.locationReports??[];
+  return {resolve,hint,saveVerified,saveNote,editFutureNotes,updateContactControls,promptPhoneCheck,loadSheet,fillRuns,routeIdentity,recallIdentity,savedRoutes,checkpoint,phoneDraft,phoneInput,exportRoster,locationReports};
 })();
 render();
 render();
