@@ -256,7 +256,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   background:var(--surface);color:var(--text);
 }
 .verified-phone-label{font-size:.875rem;font-weight:700;color:var(--muted)}
-.verified-phone-number{font-size:1.65rem;font-weight:850;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.verified-phone-number{font-size:1.65rem;font-weight:850;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.copy-phone{min-height:44px}
 .trip .status-current{border:2px solid var(--active-trip-edge);background:var(--surface)}
 .trip .status-current .ride-status{font-size:1rem;font-weight:900}
 .dispatch-current-run{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .65rem;flex:1 0 100%;min-width:0}
@@ -427,7 +428,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 </section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
 <main id="dispatch" class="page hidden"><section class="panel dispatch-panel"><div class="section-heading"><div><h1>Dispatch</h1><p class="small muted">Full-day schedule · Tap a run for Customer · Hold ◇ for corrections</p></div><button type="button" class="btn warn" id="dayPhoneCheck" hidden>Check phone numbers</button></div><div id="dispatchVerifiedPhone"></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><div class="notice" id="pickupConflicts" role="status" hidden></div><div class="rosthead"><span>Run</span><span>Trip details</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Leave-now ETAs</button></div><p id="leaveNowNote" class="small muted"></p><div id="roster"></div></div></section></main>
 <main id="customer" class="page hidden"><div class="grid"><div class="panel"><div id="customerMain"></div><div class="actions" style="margin-top:14px"><button class="btn" id="reportAddress">Report Wrong Address ◇</button><button class="btn" id="pickupGuidanceButton">Pickup Guidance</button></div><p id="addressReportHint" class="small muted" role="status"></p><section id="savedAddressCorrections" hidden></section></div><div class="panel"><section aria-labelledby="customerNotepad"><h2 class="paneltitle" id="customerNotepad" tabindex="-1">Driver notepad</h2><p class="notes-review-status" id="notesReviewStatus" role="status" hidden></p><div id="savedCustomerNotes" hidden><strong>Saved customer notes</strong><p id="savedCustomerNotesText"></p></div><div class="field"><label for="notes" id="notesLabel">Run notes</label><textarea id="notes" maxlength="2000" placeholder="Door, pickup point, call preference…"></textarea></div><div class="actions" id="noteDraftActions"><button class="btn primary" id="saveNotes">Save Notes</button><button class="btn" id="saveFutureNotes" type="button">Save for Future Rides</button><button class="btn" id="cleanNoteDraft" type="button" aria-controls="notes">Clean Up Draft</button><button class="btn" id="restoreNoteDraft" type="button" hidden>Restore Original</button><button class="btn" id="markNotesReviewed" type="button" hidden>Mark notes reviewed</button></div><div class="small muted" id="noteCleanupStatus" role="status"></div></section><div class="field"><label for="phone">Verified phone</label><input id="phone" type="tel" autocomplete="off" placeholder="Phone number"></div><p id="contactStatus" class="small" role="status"></p><div class="actions"><button class="btn" id="savePhone">Save Verified Number</button><button class="btn" id="linkRider" type="button">Link Saved Customer</button></div><p id="copyPhoneFeedback" class="small muted" role="status"></p>
-<fieldset class="phone-type-settings"><legend>Phone types</legend><div class="phone-type-fields"><div class="field"><label for="phoneTypeHome">Home</label><input id="phoneTypeHome" type="tel" autocomplete="off" maxlength="32" disabled></div><div class="field"><label for="phoneTypeCell">Cell</label><input id="phoneTypeCell" type="tel" autocomplete="off" maxlength="32" disabled></div><div class="field"><label for="phoneTypeFacility">Facility</label><input id="phoneTypeFacility" type="tel" autocomplete="off" maxlength="32" disabled></div></div><button class="btn" id="savePhoneTypes" type="button" disabled>Save Phone Types</button><p id="phoneTypeFeedback" class="small muted" role="status"></p></fieldset><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
+<fieldset class="phone-type-settings"><legend>Phone types</legend><div class="phone-type-fields"><div class="field"><label for="phoneTypeHome">Home</label><input id="phoneTypeHome" type="tel" autocomplete="off" maxlength="32" disabled><button class="btn copy-phone" id="copyPhoneTypeHome" type="button" aria-label="Copy home phone number" disabled>Copy</button></div><div class="field"><label for="phoneTypeCell">Cell</label><input id="phoneTypeCell" type="tel" autocomplete="off" maxlength="32" disabled><button class="btn copy-phone" id="copyPhoneTypeCell" type="button" aria-label="Copy cell phone number" disabled>Copy</button></div><div class="field"><label for="phoneTypeFacility">Facility</label><input id="phoneTypeFacility" type="tel" autocomplete="off" maxlength="32" disabled><button class="btn copy-phone" id="copyPhoneTypeFacility" type="button" aria-label="Copy facility phone number" disabled>Copy</button></div></div><button class="btn" id="savePhoneTypes" type="button" disabled>Save Phone Types</button><p id="phoneTypeFeedback" class="small muted" role="status"></p></fieldset><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
 <div class="actions" aria-label="Message language"><button class="btn" id="messageEn" aria-pressed="true">English</button><button class="btn" id="messageEs" aria-pressed="false">Español</button></div>
 <div class="actions" style="margin-top:10px" aria-label="Message templates">
 <button class="btn" id="macro10">10m Out</button><button class="btn" id="macroEarly">Running Early</button><button class="btn" id="macroCurb">At Curb</button><button class="btn" id="macroLate">Running Late</button><button class="btn" id="macroConfirm">Confirm Pickup</button></div>
@@ -2169,6 +2170,8 @@ $('saveFutureNotes').disabled=!sel;
 renderNoteReview(customerNote);
 $('phone').value=contactRoster?.phoneInput?.(sel,contact)??contact.phone??'';
 contactRoster?.phoneTypeFields?.(sel);
+for(const type of ['Home','Cell','Facility'])
+  $('copyPhoneType'+type).disabled=!sel||!!contact.conflict;
 $('linkRider').disabled=!sel;
 $('savePhone').disabled=!sel;
 $('contactStatus').textContent=sel?contact.label:'';
@@ -2318,7 +2321,9 @@ function verifiedPhoneDisplay({phone,verified},runLabel=''){
   const number=phone.replace(/^\+1(\d{3})(\d{3})(\d{4})$/,'$1-$2-$3');
   const label=runLabel?runLabel+' · Verified phone':'Verified phone';
   return '<div class="verified-phone"><span class="verified-phone-label">'+esc(label)+'</span>'+
-    '<strong class="verified-phone-number">'+esc(number)+'</strong></div>';
+    '<strong class="verified-phone-number">'+esc(number)+'</strong>'+
+    '<button class="btn copy-phone" type="button" data-copy-phone="'+esc(phone)+'" aria-label="'+
+    esc(runLabel?'Copy verified phone number for '+runLabel:'Copy verified phone number')+'">Copy Number</button></div>';
 }
 function appleSmsDevice(){
   if(typeof navigator==='undefined')return false;
@@ -2368,6 +2373,33 @@ async function copyMessageText(text){
   }catch{
     return false;
   }
+}
+async function copyDisplayedPhone(event){
+  const button=event.target.closest('button[data-copy-phone]');
+  if(!button)return;
+  const copied=await copyMessageText(button.dataset.copyPhone);
+  toast(copied?'Number copied.':'Touch and hold the displayed number to copy it.');
+}
+for(const id of ['dispatchVerifiedPhone','customerMain'])
+  $(id).addEventListener('click',copyDisplayedPhone);
+for(const type of ['Home','Cell','Facility']){
+  const input=$('phoneType'+type);
+  $('copyPhoneType'+type).onclick=async()=>{
+    const trip=selected();
+    if(!trip||tripContact(trip).conflict)return;
+    const phone=messagePhone(input.value);
+    if(!phone){
+      toast('Enter a valid '+type.toLowerCase()+' phone number first.');
+      input.focus();
+      return;
+    }
+    const copied=await copyMessageText(phone);
+    toast(copied?type+' number copied.':'Select and copy the '+type.toLowerCase()+' number in the field.');
+    if(!copied&&trip===selected()&&messagePhone(input.value)===phone){
+      input.focus();
+      input.select();
+    }
+  };
 }
 $('messageEn').onclick=()=>setMessageLanguage('en');
 $('messageEs').onclick=()=>setMessageLanguage('es');

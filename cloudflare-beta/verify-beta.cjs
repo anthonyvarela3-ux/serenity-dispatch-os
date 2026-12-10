@@ -1550,6 +1550,28 @@ console.log('Dispatch shows the straight-through pickup time and minutes early a
   assert.match(copiedDrafts.at(-1),/Hola, soy Anthony de Serenity/);
   await ids.copyRecipient.onclick();
   assert.equal(copiedDrafts.at(-1),'+16315550123');
+
+  run('state.trips[0].status=1;Object.assign(state.trips[1],{phone:"+16315550124",messageLanguage:"es"});state.selected="F-002";render();');
+  const copyCard=container=>{
+    const attribute=container.innerHTML.match(/data-copy-phone="([^"]+)"/);
+    assert.ok(attribute);
+    return container.click({target:{closest:()=>({dataset:{copyPhone:attribute[1]}})}});
+  };
+  await copyCard(ids.dispatchVerifiedPhone);
+  assert.equal(copiedDrafts.at(-1),'+16315550123','Dispatch copies the active ride');
+  await copyCard(ids.customerMain);
+  assert.equal(copiedDrafts.at(-1),'+16315550124','Customer copies the viewed ride');
+  const beforeCopy=run('JSON.stringify(state)');
+  for(const [type,lastFour] of [['Home','0125'],['Cell','0126'],['Facility','0127']]){
+    ids['phoneType'+type].value='(631) 555-'+lastFour;
+    await ids['copyPhoneType'+type].onclick();
+    assert.equal(copiedDrafts.at(-1),'+1631555'+lastFour);
+  }
+  assert.equal(run('JSON.stringify(state)'),beforeCopy,'Copying does not edit or save a contact');
+  run('selected().phone="";render()');
+  assert.doesNotMatch(ids.customerMain.innerHTML,/data-copy-phone/);
+  run('selected().phone="+16315550124";render()');
+
   assert.equal(openedApps.length,0,'Contact testing opens no external app');
   assert.doesNotMatch(markup,/(?:href|id)="(?:sms:|tel:|openSms|openVoice|openMessagesWeb)/i);
   context.navigator.clipboard.writeText=async()=>{throw Error('Clipboard unavailable');};
@@ -1558,7 +1580,11 @@ console.log('Dispatch shows the straight-through pickup time and minutes early a
   assert.match(ids.messagePreview.value,/Hola, soy Anthony/);
   await ids.copyRecipient.onclick();
   assert.match(ids.messageFeedback.textContent,/Select and copy the recipient/);
-  console.log('English and Spanish courtesy macros, verified recipient copy and clipboard fallback pass without messaging launches.');
+  let selectedForCopy=false;
+  ids.phoneTypeHome.select=()=>{selectedForCopy=true;};
+  await ids.copyPhoneTypeHome.onclick();
+  assert.equal(selectedForCopy,true,'When clipboard access fails the typed number can be copied manually');
+  console.log('Verified phone cards and Home, Cell, and Facility fields copy the corresponding numbers. Clipboard fallback and courtesy messages work without messaging launches.');
   const weatherNow=Date.parse('2026-11-19T12:00:00Z');
   const weatherPeriods=[
     {startTime:'2026-11-19T07:00:00-05:00',endTime:'2026-11-19T08:00:00-05:00',temperature:40,temperatureUnit:'F',shortForecast:'Sunny',windSpeed:'3 mph',probabilityOfPrecipitation:{value:0}},
