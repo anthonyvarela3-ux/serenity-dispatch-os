@@ -259,17 +259,24 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .verified-phone-number{font-size:1.65rem;font-weight:850;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .trip .status-current{border:2px solid var(--active-trip-edge);background:var(--surface)}
 .trip .status-current .ride-status{font-size:1rem;font-weight:900}
-.dispatch-current-run{flex:1 0 100%;min-width:0}
+.dispatch-current-run{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .65rem;flex:1 0 100%;min-width:0}
 .dispatch-current-run .btn{
-  display:inline-flex;align-items:center;gap:.6rem;max-width:100%;min-height:48px;
+  display:inline-flex;flex-wrap:wrap;align-items:center;gap:.25rem .65rem;max-width:100%;min-height:48px;
   padding:.4rem .75rem;border:2px solid var(--active-trip-edge);border-inline-start-width:.4rem;
   background:var(--surface);text-align:start;
 }
-.dispatch-current-run .run-number{flex:none;font-size:.875rem;font-weight:850;white-space:nowrap}
+.dispatch-current-run .run-number{flex:none;font-size:.9rem;font-weight:850;white-space:nowrap}
 .dispatch-current-run .ride-status{
-  padding:0;border:0;background:none;font-size:1.25rem;font-weight:900;line-height:1.2;
+  padding:0;border:0;background:none;font-size:1.4rem;font-weight:900;line-height:1.15;
 }
 .dispatch-current-run .btn:hover{background:var(--selection)}
+.driver-status-empty{
+  display:inline-block;padding:.4rem .75rem;border-inline-start:3px solid var(--accent);
+  border-radius:.35rem;background:var(--surface);font-weight:800;
+}
+.customer-ride-status{justify-content:flex-start;flex-wrap:wrap;gap:.5rem 1rem;margin:.6rem 0}
+.customer-status-caption{display:block;margin-bottom:.25rem;color:var(--muted);font-size:.85rem;font-weight:850}
+.customer-ride-status .ride-status{font-size:1.55rem;font-weight:900;line-height:1.2;padding:.38rem .7rem}
 .next-pickup-drive{
   display:flex;flex-wrap:wrap;align-items:baseline;gap:.18rem .65rem;width:fit-content;
   max-width:100%;margin-top:.25rem;padding:.28rem .65rem;border-inline-start:3px solid var(--accent);
@@ -372,7 +379,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
     <button class="btn" id="latePickupDismiss" type="button">Ignore This Warning</button>
     <button class="btn" id="latePickupMute" type="button" title="Mute late pickup warnings for this service day">Ignore All Warnings</button>
   </div>
-</aside><div class="dispatch-current-run" id="dispatchCurrentRun" hidden></div></nav><div id="routingBrief" class="micro muted" role="status" style="margin:8px 0">Saved travel estimates · Google routing not active</div>
+</aside><div class="dispatch-current-run" id="dispatchCurrentRun" role="group" aria-label="Run status"></div></nav><div id="routingBrief" class="micro muted" role="status" style="margin:8px 0">Saved travel estimates · Google routing not active</div>
 <div class="toolbar" id="workSessionActions">
   <button class="btn warn" id="shift" type="button" aria-describedby="workShiftStatus">Start Shift</button>
   <span class="small muted" id="workShiftStatus" role="status" hidden></span>
@@ -577,6 +584,10 @@ function rideStatus(t,prefix=''){
     t.outcome==='Completed'?'completed':
     t.outcome?'canceled':(statusColors[t.status]??'pending');
   return '<span class="ride-status '+color+'">'+esc(prefix+statusText(t))+'</span>';
+}
+function customerRideStatus(trip,detail){
+  return '<div class="statusline customer-ride-status"><div><span class="customer-status-caption">Ride status</span>'+
+    rideStatus(trip)+'</div>'+detail+'</div>';
 }
 function filterStatus(t){
   if(t.outcome)return t.outcome==='Completed'?'Completed':'Canceled';
@@ -2075,11 +2086,13 @@ if(nextGap&&!nextGap.projected){
 const dispatchContactTrip=unfinished.find(trip=>trip.status>0)??nextUncontested();
 const dispatchRunLabel=dispatchContactTrip?'Run '+(state.trips.indexOf(dispatchContactTrip)+1):'';
 const dispatchCurrentRun=$('dispatchCurrentRun');
-dispatchCurrentRun.hidden=selectedTab!=='dispatch'||!dispatchContactTrip;
-dispatchCurrentRun.innerHTML=dispatchCurrentRun.hidden?'':'<button type="button" class="btn" id="dispatchCurrentStatus"'+
+const driverStatus=dispatchContactTrip?'<button type="button" class="btn" id="dispatchCurrentStatus"'+
   ' data-trip-options="'+esc(dispatchContactTrip.id)+'" aria-label="'+esc(dispatchRunLabel+' · '+statusText(dispatchContactTrip)+' · Status options')+'">'+
-  '<span class="run-number">'+dispatchRunLabel+'</span>'+rideStatus(dispatchContactTrip)+'</button>'+
-  nextPickupDriveBar(dispatchContactTrip,unfinished,proj,gapOrigins);
+  '<span class="run-number">'+(dispatchContactTrip.status>0?'Current · ':'Next · ')+dispatchRunLabel+'</span>'+
+  rideStatus(dispatchContactTrip)+'</button>':
+  '<div class="driver-status-empty">'+(unfinished.length?'Confirm pickup order':state.trips.length?'No runs remaining':'No runs on this manifest')+'</div>';
+dispatchCurrentRun.innerHTML=driverStatus+(dispatchContactTrip&&selectedTab==='dispatch'?
+  nextPickupDriveBar(dispatchContactTrip,unfinished,proj,gapOrigins):'');
 $('dispatchVerifiedPhone').innerHTML=dispatchContactTrip?verifiedPhoneDisplay(tripContact(dispatchContactTrip),dispatchRunLabel):'';
 
 const deviceMode=usesDeviceTime();
@@ -2128,10 +2141,10 @@ const customerPhone=customerContact.conflict
   :verifiedPhoneDisplay(customerContact);
 $('customerMain').innerHTML=handoff?
   '<div class="paneltitle" role="status">NEXT RUN · '+esc(sel.id)+' · '+esc(sel.riderName||sel.who)+'</div>'+
-  '<div class="statusline">'+rideStatus(sel,'Status: ')+'<strong>Scheduled '+fmt(sel.scheduled)+'</strong></div>'+
+  customerRideStatus(sel,'<strong>Scheduled '+fmt(sel.scheduled)+'</strong>')+
   reviewCustomerNote+customerPhone+'<p>'+esc(sel.pickupArea)+'</p>'+pickupGuidance(sel,true)+chainedPickupText(sel,sp)+connectionLabel(sp)+
   '<button class="btn primary big" id="openNextRun">Open Next Run</button>'
-  :sel?'<div class="customer-heading">'+esc(sel.id)+' · '+esc(sel.riderName||sel.who)+'</div><div class="statusline">'+rideStatus(sel,'Status: ')+'<span class="small muted">'+esc(sel.kind)+'</span></div>'+reviewCustomerNote+customerPhone+pickupGuidance(sel,true)+customerTimes(sel,sp,now)+pickupWaitForecast(sel,sp,now)+tripWaits(sel)+'<div class="actions"><button class="btn primary big" id="customerAdvance" '+(sel.outcome||sel.status===6?'disabled':'')+'>'+esc(sel.status===0&&!sel.outcome?'Start Pickup':stepLabels[sel.status]||'Done')+'</button><button class="btn" id="customerBack" '+(sel.status===0?'disabled':'')+'>↶ Back</button>'+(sel.status===2&&!sel.outcome?'<button class="btn warn" id="customerNoShow">No Show</button>':'')+(sel.status<3&&!sel.outcome?'<button type="button" class="btn danger" id="customerCancelRun">Cancel Run</button>':'')+'</div>':'<div class="paneltitle" role="status">'+(unfinished.length?'Confirm order with dispatch, then select the trip in Dispatch':'No runs remaining')+'</div>';
+  :sel?'<div class="customer-heading">'+esc(sel.id)+' · '+esc(sel.riderName||sel.who)+'</div>'+customerRideStatus(sel,'<span class="small muted">'+esc(sel.kind)+'</span>')+reviewCustomerNote+customerPhone+pickupGuidance(sel,true)+customerTimes(sel,sp,now)+pickupWaitForecast(sel,sp,now)+tripWaits(sel)+'<div class="actions"><button class="btn primary big" id="customerAdvance" '+(sel.outcome||sel.status===6?'disabled':'')+'>'+esc(sel.status===0&&!sel.outcome?'Start Pickup':stepLabels[sel.status]||'Done')+'</button><button class="btn" id="customerBack" '+(sel.status===0?'disabled':'')+'>↶ Back</button>'+(sel.status===2&&!sel.outcome?'<button class="btn warn" id="customerNoShow">No Show</button>':'')+(sel.status<3&&!sel.outcome?'<button type="button" class="btn danger" id="customerCancelRun">Cancel Run</button>':'')+'</div>':'<div class="paneltitle" role="status">'+(unfinished.length?'Confirm order with dispatch, then select the trip in Dispatch':'No runs remaining')+'</div>';
 $('openNextRun')?.addEventListener('click',()=>{
   state.handoff = null;
   persist();

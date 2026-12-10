@@ -192,7 +192,7 @@ check('selected().status',5);
 advance(1);
 tap('openNextRun');
 check('selected().status',0);
-assert.match(ids.customerMain.innerHTML,/Status: Pending/);
+assert.match(ids.customerMain.innerHTML,/customer-status-caption">Ride status<\/span><span class="ride-status pending">Pending/);
 assert.match(ids.customerMain.innerHTML,/Start Pickup/);
 assert.equal(ids.customerAdvance.dataset.holdInstalled,'1');
 advance(1);
@@ -330,7 +330,7 @@ tap('customerAdvance');
 check('project()["F-002"].pickup',575);
 assert.match(ids.customerMain.innerHTML,/NEXT RUN · F-002/);
 tap('openNextRun');
-assert.match(ids.customerMain.innerHTML,/Status: Pending/);
+assert.match(ids.customerMain.innerHTML,/customer-status-caption">Ride status<\/span><span class="ride-status pending">Pending/);
 tap('plus5');
 check('state.clockMode','simulation');
 run('state=simulationDay();Object.assign(state.trips[0],{drive:null,driveMiles:20});Object.assign(state.trips[1],{reposition:null,repositionMiles:17.5,combinedApproach:null});render()');
@@ -366,7 +366,6 @@ for(let i=0;i<expected.length;i++){
   assert.equal(ids.roster.innerHTML.includes('class="active-run-label">Active'),i>0&&i<6);
   assert.match(ids.roster.innerHTML,new RegExp('class="ride-status '+expected[i]+'"'));
   if(i<expected.length-1){
-    assert.equal(ids.dispatchCurrentRun.hidden,false);
     assert.match(ids.dispatchCurrentRun.innerHTML,/data-trip-options="F-001"/);
     assert.match(ids.dispatchCurrentRun.innerHTML,new RegExp('class="ride-status '+expected[i]+'"'));
     assert.match(ids.customerMain.innerHTML,new RegExp('class="ride-status '+expected[i]+'"'));
@@ -384,12 +383,21 @@ assert.match(ids.dispatchCurrentRun.innerHTML,/data-trip-options="F-001" aria-la
 run('state.trips[0].outcome="Canceled at Door";render()');
 assert.doesNotMatch(ids.roster.innerHTML,/class="trip [^"]*active-run/);
 assert.match(ids.dispatchCurrentRun.innerHTML,/data-trip-options="F-002"/);
-run('selectedTab="settings";render()');
-assert.equal(ids.dispatchCurrentRun.hidden,true);
+for(const tab of ['overview','customer','settings']){
+  run('selectedTab='+JSON.stringify(tab)+';render()');
+  assert.match(ids.dispatchCurrentRun.innerHTML,/data-trip-options="F-002"/);
+  assert.match(ids.dispatchCurrentRun.innerHTML,/Next · Run 2/);
+  assert.doesNotMatch(ids.dispatchCurrentRun.innerHTML,/next-pickup-drive/);
+}
+run('selectedTab="customer";state.trips[0].outcome=null;render()');
+assert.match(ids.dispatchCurrentRun.innerHTML,/Current · Run 1.*En Route to Pickup/i);
+assert.match(ids.customerMain.innerHTML,/customer-ride-status.*Ride status.*Pending/i);
+run('state.trips[0].outcome="Canceled at Door";render()');
 run('selectedTab="dispatch";state.trips[1].scheduled=state.trips[2].scheduled;render()');
-assert.equal(ids.dispatchCurrentRun.hidden,true);
+assert.match(ids.dispatchCurrentRun.innerHTML,/Confirm pickup order/);
+assert.doesNotMatch(ids.dispatchCurrentRun.innerHTML,/data-trip-options/);
 run('state.trips[1].scheduled=530;render()');
-console.log('The sticky Dispatch status follows an active run and its handoff, and hides outside Dispatch or when the next run is unresolved.');
+console.log('The shared sticky status follows the active or next run on every Driver tab, and Customer separately shows the viewed ride’s status.');
 console.log('All five active stages highlight the full Dispatch row independently of selection and clear the highlight on completion or cancellation.');
 
 const beforeNextDriveTest=run('state');
