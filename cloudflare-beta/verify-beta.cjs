@@ -1275,19 +1275,19 @@ context.navigator={
 };
 context.window={open:(...args)=>{openedApps.push(args);}};
 run('state=simulationDay();state.clockMode="device";Object.assign(state.trips[0],{who:"José Rivera",pickupArea:"Public library – North & West entrance, Huntington, NY",scheduled:500,reposition:15,drive:20});state.selected="F-001";deviceTime=()=>"07:50";render();');
-const tenMinuteMessage="Hi, it's Anthony from Serenity. I just wanted to let you know I'm on my way. I'm approximately ten minutes out. I'll see you soon.";
+const tenMinuteMessage="Hi, it's Anthony from ADS. I just wanted to let you know I'm on my way. I'm approximately ten minutes out. I'll see you soon.";
 const templates={
   '10':tenMinuteMessage,
-  early:"Hi, it's Anthony from Serenity. I'm running a little early for your pickup. If you're ready, I can pick you up a bit sooner. Just let me know what works for you.",
-  curb:"Hi, it's Anthony from Serenity. I'm outside for your pickup. Come on out when you're ready. I'll see you in a moment.",
-  late:"Hi, it's Anthony from Serenity. I'm running a little behind for your pickup. Thanks for your patience. I'll be there as soon as I can."
+  early:"Hi, it's Anthony from ADS. I'm running a little early for your pickup. If you're ready, I can pick you up a bit sooner. Just let me know what works for you.",
+  curb:"Hi, it's Anthony from ADS. I'm outside for your pickup. Come on out when you're ready. I'll see you in a moment.",
+  late:"Hi, it's Anthony from ADS. I'm running a little behind for your pickup. Thanks for your patience. I'll be there as soon as I can."
 };
 tap('macro10');
 assert.equal(ids.messagePreview.value,tenMinuteMessage);
 assert.equal(ids.copyRecipient.disabled,true);
 ids.notes.value='Unsaved test note';
 tap('messageEs');
-assert.match(ids.messagePreview.value,/Hola, soy Anthony de Serenity/);
+assert.match(ids.messagePreview.value,/Hola, soy Anthony de ADS/);
 assert.match(ids.messagePreview.value,/unos diez minutos/);
 check('JSON.parse(localStorage.getItem(STORE)).trips[0].messageLanguage','es');
 assert.equal(ids.notes.value,'Unsaved test note');
@@ -1313,7 +1313,7 @@ for(const type of ['10','early','curb','late']){
     run('selected().status=statusUnderTest;selected().outcome=statusUnderTest===6?"Completed":null;selected().drive=null;selected().driveMiles=null;selected().actual={};render()');
     assert.equal(run('messageFor(selected(),'+JSON.stringify(type)+',"en")'),templates[type]);
     const spanish=run('messageFor(selected(),'+JSON.stringify(type)+',"es")');
-    assert.match(spanish,/Hola, soy Anthony de Serenity/);
+    assert.match(spanish,/Hola, soy Anthony de ADS/);
     assert.doesNotMatch(spanish,/estimación|confirmaré/);
   }
 }
@@ -1563,7 +1563,7 @@ console.log('Dispatch shows the straight-through pickup time and minutes early a
   run('state=simulationDay();Object.assign(state.trips[0],{who:"Alex",phone:"+16315550123",messageLanguage:"es"});state.selected="F-001";render();');
   tap('macroCurb');
   await ids.copyMessage.onclick();
-  assert.match(copiedDrafts.at(-1),/Hola, soy Anthony de Serenity/);
+  assert.match(copiedDrafts.at(-1),/Hola, soy Anthony de ADS/);
   await ids.copyRecipient.onclick();
   assert.equal(copiedDrafts.at(-1),'+16315550123');
 

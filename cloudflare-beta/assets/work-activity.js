@@ -7,7 +7,7 @@ import { workTaskGroups, workTasks } from './work-tasks.js';
   if (!session) {
     if (workClockRunning) {
       feedback.hidden = false;
-      feedback.textContent = 'Reopen Live Driver from Serenity Home to start the activity timeline for this shift.';
+      feedback.textContent = 'Reopen Live Driver from ADS Home to start the activity timeline for this shift.';
     }
     return;
   }
@@ -47,7 +47,7 @@ import { workTaskGroups, workTasks } from './work-tasks.js';
       if (!response.ok) {
         if (response.status < 500) {
           feedback.hidden = false;
-          feedback.textContent = 'Activity sync paused. Reopen Live Driver from Serenity Home to retry.';
+          feedback.textContent = 'Activity sync paused. Reopen Live Driver from ADS Home to retry.';
           return;
         }
         throw Error('Activity temporarily unavailable');

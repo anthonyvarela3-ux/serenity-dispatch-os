@@ -133,7 +133,7 @@
           ROUTING_LOCKED: 'Connect Google Routing in Settings, then try Find Gas again.',
           FUEL_RATE_LIMIT: 'Wait a minute, then try again.',
           FUEL_DAILY_LIMIT: 'Today’s fuel-search limit has been reached.',
-          FUEL_PROVIDER_UNAVAILABLE: 'Serenity could not complete the fuel lookup. Try again later.',
+          FUEL_PROVIDER_UNAVAILABLE: 'ADS could not complete the fuel lookup. Try again later.',
         };
         throw new Error(messages[payload.error] || 'Fuel prices are temporarily unavailable. Try again later.');
       }

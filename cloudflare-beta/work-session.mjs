@@ -90,7 +90,7 @@ export async function serveWorkSession(request, env, path) {
     return ticket ? driverPage(request, env, shiftFrom(ticket), ticket) : seeOther(portal + '/work/start');
   }
   if (request.method !== 'POST') return new Response(null, { status: 405 });
-  if (request.headers.get('Origin') !== portal) return new Response('Open Serenity Home to manage your work session.', { status: 403 });
+  if (request.headers.get('Origin') !== portal) return new Response('Open ADS Home to manage your work session.', { status: 403 });
   if (path === '/api/work-recover') {
     const raw = await request.text();
     if (raw.length > 4096) return activityJSON({ error: 'Request too large' }, 413);

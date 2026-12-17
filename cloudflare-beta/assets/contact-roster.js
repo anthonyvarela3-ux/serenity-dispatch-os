@@ -594,7 +594,7 @@ contactRoster=(()=>{
           '<p id="dayPhoneError'+i+'" role="alert"></p>')+'</section>';
     }).join('');
     modal('Check phone numbers before your first pickup',
-      (rosterMissing?'<p>Load your saved contact sheet to fill in the numbers for this day. Serenity remembers the sheet in this browser.</p>':'')+
+      (rosterMissing?'<p>Load your saved contact sheet to fill in the numbers for this day. ADS remembers the sheet in this browser.</p>':'')+
       '<div class="field"><label for="dayPhoneRoster">'+(rosterMissing?'Load saved contact sheet (CSV)':'Update saved contact sheet (CSV)')+
       '</label><input type="file" id="dayPhoneRoster" accept=".csv,text/csv"></div><p id="dayPhoneRosterStatus" role="status">'+
       (imported?'Contact sheet loaded.':'')+'</p>'+

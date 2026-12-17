@@ -61,7 +61,7 @@
         return;
       }
       localStorage.setItem(key, JSON.stringify(items));
-      download('Serenity_Payroll_Hours_' + localServiceDate() + '.json',
+      download('ADS_Payroll_Hours_' + localServiceDate() + '.json',
         JSON.stringify({format: 'serenity-payroll-1', events: items}), 'application/json');
       feedback.textContent = 'Hours exported. Import the file under Administration → Payroll.';
     } catch {

@@ -1,4 +1,4 @@
-# Serenity beta requirements
+# Anthony's Dispatch System (ADS) beta requirements
 
 ## Revenue
 
@@ -95,7 +95,7 @@ Reuse original CV4 town centers. Prefer saved loaded mileage. Otherwise estimate
 - A future service-date import previews at its planning clock until that New York date arrives, then uses device time automatically. Import is undoable and can restore the replaced day. Published source must never contain a passenger manifest.
 - Tomorrow's screenshot is transcribed into a private JSON file with first names and the exact shown schedule. No OCR/upload integration or external API is added.
 
-- Deferred until the timing foundation is reliable: a question-only Ask Serenity assistant, future shared dispatcher Q&A, and the previously requested graded daily review. These are requirements, not connected features in this release.
+- Deferred until the timing foundation is reliable: a question-only Ask Dispatch assistant, future shared dispatcher Q&A, and the previously requested graded daily review. These are requirements, not connected features in this release.
 
 ## Pickup-anchored start and early-arrival limits
 
@@ -137,7 +137,7 @@ Reuse original CV4 town centers. Prefer saved loaded mileage. Otherwise estimate
 
 - Upload New Manifest and Change Existing Manifest remain available beside Update Day and Undo. Existing JSON backup restore remains available in Settings.
 - Tesseract.js 6.0.1 runs image OCR in the browser with a single sequential worker; pinned CDN engine/core downloads require a connection on first use. Images are not uploaded to an OCR service. No additional API key is required.
-- Supports up to four PNG/JPEG/WebP screenshots or one Serenity JSON manifest; overlapping screenshots deduplicate. PDFs and HEIC are not supported.
+- Supports up to four PNG/JPEG/WebP screenshots or one ADS JSON manifest; overlapping screenshots deduplicate. PDFs and HEIC are not supported.
 - Review service date, each rider, scheduled pickup/drop-off, addresses, leg type and existing-run match before applying. Ambiguous matches require a selection. OCR text can be corrected and parsed again.
 - Before review, fill a missing drop-off from a completed, earlier run in device time when the rider identity, pickup address, and both scheduled times match. Label the historical source in review. Keep provided addresses, require review for conflicting destinations or rider references, and recheck the evidence if the reviewed rider, times, pickup, or service date changes.
 - Retain a browser-local history of up to 500 distinct completed routes as new manifests are applied. A prepared manifest can carry completed-run records from the driver's earlier backup to initialize that history. Review and cancellation leave the current manifest untouched.

@@ -198,7 +198,7 @@ export default {
       return serveWorkSession(request, env, path);
     if (path === '/api/health') {
       if (!['GET', 'HEAD'].includes(request.method)) return json({ error: 'METHOD_NOT_ALLOWED' }, 405, { Allow: 'GET, HEAD' });
-      const response = json({ service: 'Serenity Dispatch', version: VERSION, runtime: 'worker',
+      const response = json({ service: 'ADS', version: VERSION, runtime: 'worker',
         googleRoutesKeyConfigured: Boolean(env.GOOGLE_MAPS_API_KEY), googleValidationPending: true,
         routingAvailable: Boolean(env.GOOGLE_MAPS_API_KEY && env.ROUTING_BUDGET), authenticationRequired: true });
       return request.method === 'HEAD' ? new Response(null, {status: response.status, headers: response.headers}) : response;

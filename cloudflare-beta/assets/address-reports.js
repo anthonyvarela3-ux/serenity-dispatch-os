@@ -88,7 +88,7 @@
   const mapLink=g=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(g.latitude+','+g.longitude);
   const gpsText=g=>g?g.latitude.toFixed(6)+', '+g.longitude.toFixed(6)+' · accuracy ±'+Math.ceil(g.accuracy)+' m · captured '+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'}).format(new Date(g.capturedAt))+' (New York)':'';
   function report(rows){
-    return 'Serenity Dispatch — Address Issue Report\n'+rows.length+' recorded issue'+(rows.length===1?'':'s')+'\nFor office review. Proposed corrections are driver reports, not MAS-approved changes.\n\n'+ordered(rows).map((r,i)=>
+    return 'ADS — Address Issue Report\n'+rows.length+' recorded issue'+(rows.length===1?'':'s')+'\nFor office review. Proposed corrections are driver reports, not MAS-approved changes.\n\n'+ordered(rows).map((r,i)=>
       (i+1)+'. '+r.serviceDate+' · '+r.tripId+' · '+r.rider+'\n'+
       'Recorded: '+stamp(r)+(r.clockMode==='simulation'?' · SIMULATION':'')+'\n'+
       'Scheduled pickup: '+fmt(r.scheduledPickup)+'\n'+
@@ -170,7 +170,7 @@
         if(c.accuracy>250){failure('GPS accuracy is ±'+Math.ceil(c.accuracy)+' m, too uncertain to record this stop. Move to a clearer location and try again.');return;}
         gps={latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy,capturedAt:new Date(at).toISOString()};finish();
         feedback.textContent='GPS recorded: '+gpsText(gps)+'. Review and save the report. The street address has not been inferred.';
-      },error=>failure(error.code===1?'Location access was denied. Allow location for Serenity in your browser settings, or enter the details manually.':error.code===3?'GPS timed out. Try again or enter the details manually.':'GPS location could not be determined. Try again or enter the details manually.'),
+      },error=>failure(error.code===1?'Location access was denied. Allow location for ADS in your browser settings, or enter the details manually.':error.code===3?'GPS timed out. Try again or enter the details manually.':'GPS location could not be determined. Try again or enter the details manually.'),
       {enableHighAccuracy:true,maximumAge:0,timeout:15000});}catch{failure('GPS location is unavailable. Enter the details manually.');}
     };
     $('saveAddressReport').onclick=()=>{
@@ -219,10 +219,10 @@
     };
     $('shareAddressReport').onclick=async()=>{
       if(!navigator.share){$('addressLogFeedback').textContent='Sharing is unavailable here. Copy the report or download a file to attach.';return;}
-      try{await navigator.share({title:'Serenity Address Issue Report',text:report(visible())});$('addressLogFeedback').textContent='Returned from sharing. Delivery is not tracked by Serenity.';}
+      try{await navigator.share({title:'ADS Address Issue Report',text:report(visible())});$('addressLogFeedback').textContent='Returned from sharing. Delivery is not tracked by ADS.';}
       catch(error){$('addressLogFeedback').textContent=error.name==='AbortError'?'Sharing canceled. Your reports remain saved.':'Could not open sharing. Copy the report or download a file.';}
     };
-    const filename=()=> 'Serenity_Address_Issues_'+($('addressDateFilter').value||'All_Dates');
+    const filename=()=> 'ADS_Address_Issues_'+($('addressDateFilter').value||'All_Dates');
     $('csvAddressReport').onclick=()=>download(filename()+'.csv',csv(visible()),'text/csv;charset=utf-8');
     $('txtAddressReport').onclick=()=>download(filename()+'.txt',report(visible()),'text/plain;charset=utf-8');
     update();

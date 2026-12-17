@@ -34,7 +34,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.equal(ids.notes.value,'Unsaved note');assert.equal(ids.phone.value,'Unsaved number');
  assert.equal(opened.length,0);assert.equal(copied.length,0,'An alert cannot open an app, send a message or write the clipboard');
  ids.pickupReminderReview.onclick();
- assert.match(ids.pickupReminderDraft.value,/Hi, it's Anthony from Serenity/);
+ assert.match(ids.pickupReminderDraft.value,/Hi, it's Anthony from ADS/);
  assert.doesNotMatch(ids.pickupReminderDraft.value,/Alex/);
  assert.match(ids.pickupReminderRecipient.textContent,/^To Run 1/);
  assert.match(ids.pickupReminderDraft.value,/approximately ten minutes out/);
@@ -64,7 +64,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.match(ids.pickupReminderDraft.value,/just a few minutes out/);assert.doesNotMatch(ids.pickupReminderDraft.value,/ten minutes out/);
  assert.equal(ids.pickupReminderNumber.disabled,true);
  run("closeModal();selectedTab='customer';state.trips[1].who='Spanish test';state.trips[1].messageLanguage='es';pickupReminderController.tick();");ids.pickupReminderReview.onclick();
- assert.match(ids.pickupReminderDraft.value,/Hola Spanish, soy Anthony de Serenity/);assert.match(ids.pickupReminderDraft.value,/solo unos minutos/);
+ assert.match(ids.pickupReminderDraft.value,/Hola Spanish, soy Anthony de ADS/);assert.match(ids.pickupReminderDraft.value,/solo unos minutos/);
  run("closeModal();deviceTime=()=> '09:29';state.trips[1].who='ETA expired';pickupReminderController.tick();");
  assert.equal(ids.pickupReminder.hidden,true,'An expired estimate does not offer an arrival text');
  assert.equal(ids.modalRoot.hidden,true);
@@ -81,7 +81,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  run('closeModal();pickupReminderController.offerDraft();');
  assert.match(ids.modalRoot.innerHTML,/Review pickup text/,'The iPad opens the due draft without a tap');
  assert.equal(ids.pickupReminderRecipient.textContent,'To Taylor Example · +15555550124');
- assert.match(ids.pickupReminderDraft.value,/Hi Taylor, it's Anthony from Serenity.*ten minutes out/);
+ assert.match(ids.pickupReminderDraft.value,/Hi Taylor, it's Anthony from ADS.*ten minutes out/);
  assert.equal(opened.length,0);
  const copiesBefore= copied.length;
  run('closeModal();pickupReminderController.tick();');
@@ -137,7 +137,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  ids.latePickupReview.onclick();
  assert.match(ids.modalRoot.innerHTML,/Review late pickup text/);
  assert.equal(ids.pickupReminderRecipient.textContent,'To Next Test Rider · +15555550131');
- assert.match(ids.pickupReminderDraft.value,/Hi Next, it's Anthony from Serenity.*about 20 minutes late/);
+ assert.match(ids.pickupReminderDraft.value,/Hi Next, it's Anthony from ADS.*about 20 minutes late/);
  assert.equal(ids.pickupReminderNumber.disabled,false);
  assert.equal(run('JSON.stringify(state)'),tripStateBeforeWarning,'Review preserves the running ride and its timestamps');
  assert.equal(opened.length,originalMessages,'The warning and review open no messaging apps automatically');
@@ -178,7 +178,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  run("closeModal();next.messageLanguage='es';");
  ids.latePickupReview.onclick();
  assert.match(ids.modalRoot.innerHTML,/Review late pickup text/);
- assert.match(ids.pickupReminderDraft.value,/Hola Another, soy Anthony de Serenity.*unos 5 minutos tarde/);
+ assert.match(ids.pickupReminderDraft.value,/Hola Another, soy Anthony de ADS.*unos 5 minutos tarde/);
  run("closeModal();state.clockMode='simulation';pickupReminderController.tick();");
  assert.equal(ids.latePickupReminder.hidden,true,'Simulation never produces a live warning');
  run("state.clockMode='device';document.visibilityState='hidden';pickupReminderController.tick();");

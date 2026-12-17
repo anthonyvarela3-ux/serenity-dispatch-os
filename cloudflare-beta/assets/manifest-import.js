@@ -101,7 +101,7 @@
     stop();mode=nextMode;draft=[];sourceText='';sourceDate='';importedHistory=[];
     modal(mode==='merge'?'Change Existing Manifest':'Upload New Manifest',
       '<p>'+(mode==='merge'?'Add or revise today’s remaining runs. Existing runs and all recorded progress stay saved.':'Upload a manifest. If it matches the saved service date, review the changes to keep saved runs and verified numbers.')+'</p>'+
-      '<p class="small muted">Choose one or more RoutingBox screenshots, or a Serenity JSON file. Screenshot text is read on this device. Complete new manifests load automatically. Check the review if a run needs attention.</p>'+
+      '<p class="small muted">Choose one or more RoutingBox screenshots, or a ADS JSON file. Screenshot text is read on this device. Complete new manifests load automatically. Check the review if a run needs attention.</p>'+
       '<label for="manifestFiles">Choose screenshots or JSON</label><input class="manifest-file-picker" id="manifestFiles" type="file" accept="image/png,image/jpeg,image/webp,application/json,.png,.jpg,.jpeg,.webp,.json" multiple>',
       '<button class="btn" id="closeModal">Cancel</button>');
     $('manifestFiles').onchange=readFiles;
@@ -119,17 +119,17 @@
       if(files.length>4||files.some(f=>f.size>20*1024*1024))throw Error('Choose at most four screenshots, each smaller than 20 MB.');
       const jsonFiles=files.filter(f=>/\.json$/i.test(f.name)||f.type==='application/json');
       if(jsonFiles.length&&files.length!==1)throw Error('Choose a JSON file by itself, or choose screenshots together.');
-      if(!jsonFiles.length&&files.some(f=>!isScreenshot(f)))throw Error('Use PNG, JPEG, or WebP screenshots, or a Serenity JSON file.');
+      if(!jsonFiles.length&&files.some(f=>!isScreenshot(f)))throw Error('Use PNG, JPEG, or WebP screenshots, or a ADS JSON file.');
       modal(jsonFiles.length?'Reading manifest file':'Reading manifest screenshots',
-        '<p id="manifestOCRProgress" role="status">'+(jsonFiles.length?'Reading saved manifest…':'Loading OCR… The first use may take a little longer.')+'</p><p class="small muted">Serenity checks the schedule and fills in saved customer details.</p>',
+        '<p id="manifestOCRProgress" role="status">'+(jsonFiles.length?'Reading saved manifest…':'Loading OCR… The first use may take a little longer.')+'</p><p class="small muted">ADS checks the schedule and fills in saved customer details.</p>',
         '<button class="btn" id="cancelManifestOCR">Cancel</button>');
       $('cancelManifestOCR').onclick=()=>{stop();closeModal();};
       if(jsonFiles.length){
         const text=await readStep(token,()=>files[0].text(),15000,'The file took too long to open. Save it to your device and try again.');
         if(token.cancelled)return;
         let obj;
-        try{obj=JSON.parse(text);}catch{throw Error('Choose a Serenity manifest JSON backup.');}
-        if(obj?.format!=='serenity-001'||!Array.isArray(obj.data?.trips)||obj.data.trips.length>100)throw Error('Choose a Serenity manifest JSON backup.');
+        try{obj=JSON.parse(text);}catch{throw Error('Choose a ADS manifest JSON backup.');}
+        if(obj?.format!=='serenity-001'||!Array.isArray(obj.data?.trips)||obj.data.trips.length>100)throw Error('Choose a ADS manifest JSON backup.');
         draft=M.deduplicate(obj.data.trips.map(t=>({riderName:String(t.riderName||t.who||''),who:String(t.who||''),scheduled:t.scheduled,
           riderReference:validRiderReference(t.riderReference)?t.riderReference:'',
           manifestPhone:messagePhone(t.manifestPhone||t.phone),notes:typeof t.notes==='string'?t.notes.slice(0,2000):'',
@@ -139,7 +139,7 @@
           obj.data.completedRunHistory.slice(0,20).flatMap(M.completedRoutes):[];
         sourceDate=obj.data.serviceDate||'';
         if(obj.localContactSheet!==undefined){
-          if(!contactRoster)throw Error('The contact roster could not load. Refresh Serenity and try again.');
+          if(!contactRoster)throw Error('The contact roster could not load. Refresh ADS and try again.');
           contactRoster.loadSheet(obj.localContactSheet,true);
           const historySaved=saveHistory(historyRecords());
           if(mode==='new'&&matchesSavedDay(sourceDate)){

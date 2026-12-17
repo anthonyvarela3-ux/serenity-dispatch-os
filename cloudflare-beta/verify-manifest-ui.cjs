@@ -166,7 +166,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.equal(run('state.shift.start'),null);
  assert.deepEqual(JSON.parse(saved[payrollKey]),entries,'Starting a new manifest preserves the payroll audit');
  ids.exportPayrollHours.onclick();
- assert.match(exported.name,/^Serenity_Payroll_Hours_/);
+ assert.match(exported.name,/^ADS_Payroll_Hours_/);
  assert.deepEqual(exported.content,{format:'serenity-payroll-1',events:entries});
  assert.ok(entries.every(event=>Object.keys(event).sort().join(',')==='action,at,date,end,id,start'));
  console.log('Payroll audit preserves clock events and Undo across manifest imports and exports shift fields only.');

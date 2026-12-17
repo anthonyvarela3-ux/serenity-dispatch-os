@@ -103,10 +103,10 @@
       BILLING_DISABLED:'Google says billing is disabled for this project. Link an active billing account to the project.',
       SERVICE_DISABLED:'Google says Routes API is disabled for the project that owns this key. Enable Routes API in that project.',
       API_KEY_SERVICE_BLOCKED:'This key’s API restrictions block Routes API. Allow Routes API in Google Credentials.',
-      API_KEY_HTTP_REFERRER_BLOCKED:'This key requires a website referrer. Serenity sends route requests from its Cloudflare server, so that restriction is blocking Google.',
+      API_KEY_HTTP_REFERRER_BLOCKED:'This key requires a website referrer. ADS sends route requests from its Cloudflare server, so that restriction is blocking Google.',
       API_KEY_IP_ADDRESS_BLOCKED:'This key’s IP restrictions block the Cloudflare server’s route request.',
-      API_KEY_ANDROID_APP_BLOCKED:'This key is restricted to an Android app. Serenity sends requests from its Cloudflare server.',
-      API_KEY_IOS_APP_BLOCKED:'This key is restricted to an iOS app. Serenity sends requests from its Cloudflare server.',
+      API_KEY_ANDROID_APP_BLOCKED:'This key is restricted to an Android app. ADS sends requests from its Cloudflare server.',
+      API_KEY_IOS_APP_BLOCKED:'This key is restricted to an iOS app. ADS sends requests from its Cloudflare server.',
       PROJECT_DELETED:'Google says the key’s project has been deleted.',
       CONSUMER_INVALID:'Google could not validate the project associated with this key.',
       RATE_LIMIT_EXCEEDED:'Google’s request rate limit was reached. Rough estimates remain available.',
@@ -305,7 +305,7 @@
       '<p>Enter the Google Routes key saved in Cloudflare to authorize this browser.</p>'+
       '<label for="routingUnlockKey">Private Routes API key</label><input id="routingUnlockKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">'+
       '<label class="guidance-check" style="margin-top:12px"><input id="routingRemember" type="checkbox" checked> Remember this browser for 30 days</label>'+
-      '<p class="micro muted">Serenity saves the connection in a secure cookie. The key stays out of browser storage and exported manifests. Leave the box unchecked on a shared device for an 18-hour connection.</p><p id="routingUnlockError" role="alert"></p>',
+      '<p class="micro muted">ADS saves the connection in a secure cookie. The key stays out of browser storage and exported manifests. Leave the box unchecked on a shared device for an 18-hour connection.</p><p id="routingUnlockError" role="alert"></p>',
       '<button class="btn primary" id="routingUnlockSubmit">Unlock and Test Connection</button><button class="btn" id="closeModal">Cancel</button>');
     $('routingUnlockSubmit').onclick=async()=>{
       const input=$('routingUnlockKey'),key=input.value.trim();
