@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 (async()=>{
  const html=fs.readFileSync('assets/index.html','utf8'),ids={},saved={},calls=[];
- let geoCallback,deny=false,diagnostic=null,serverUnlocked=false,holdRoute=null,missingRoute=false;
+ let geoCallback,deny=false,diagnostic=null,serverUnlocked=false,holdRoute=null,missingRoute=false,rateLimited=false;
  const fixedNow=Date.parse('2026-11-20T12:00:00Z');
  class TestDate extends Date {constructor(...args){super(...(args.length?args:[fixedNow]));}static now(){return fixedNow;}}
  const timers=[];
@@ -22,7 +22,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
    fetch:async(url,options={})=>{
      if(!url.startsWith('/api/'))return new Response('{}',{status:503});
      const body=options.body?JSON.parse(options.body):null;calls.push({url,body});
-     if(url==='/api/routing/status')return new Response(JSON.stringify({configured:true,unlocked:serverUnlocked}));
+     if(url==='/api/routing/status')return new Response(JSON.stringify({configured:true,unlocked:serverUnlocked,usage:{used:30,limit:150,remaining:120,minuteUsed:2,minuteLimit:20,minuteResetAt:fixedNow+60000}}));
      if(url==='/api/routing/unlock'){assert.deepEqual(body,{key:'private-test-key',rememberBrowser:true});serverUnlocked=true;return new Response('{"unlocked":true}');}
      if(url==='/api/routing/lock'){serverUnlocked=false;return new Response('{"unlocked":false}');}
      if(url==='/api/routes'&&holdRoute){
@@ -31,6 +31,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
      }
      if(url==='/api/routes'&&missingRoute&&body.destination.includes('drop one'))
        return new Response('{"error":"GOOGLE_NO_ROUTE"}',{status:502});
+     if(rateLimited)return new Response(JSON.stringify({error:'GOOGLE_QUOTA_EXCEEDED',upstreamStatus:429,diagnostic:{reason:'RATE_LIMIT_EXCEEDED'},usage:{used:31,limit:150,remaining:119,minuteUsed:3,minuteLimit:20,minuteResetAt:fixedNow+60000}}),{status:502});
      if(deny)return new Response(JSON.stringify({error:'GOOGLE_ACCESS_DENIED',...(diagnostic?{upstreamStatus:400,diagnostic}:{})}),{status:502});
      const minutes=url.endsWith('probe')?15:typeof body.origin==='object'?8:
        body.destination.includes('drop one')?70:body.destination.includes('drop two')?30:
@@ -238,10 +239,41 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  run('testMs+=7*60000;testMinute+=7;render();');
  assert.equal(run('project()[selected().id].pickup'),null,'An expired GPS ETA does not turn into the current time');
  assert.match(ids.customerMain.innerHTML,/Pickup ETA unavailable/);
+ // A seven-run tomorrow manifest generates scheduled forecasts automatically.
+ resetForPreview();
+ function resetForPreview(){run(`state=seed();state.trips=state.trips.slice(0,7);state.clockMode='device';
+ state.serviceDate=new Date(Date.parse(localServiceDate()+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+ state.settings.garageAddress='Public garage station, NY';state.trips.forEach((t,i)=>{t.status=0;t.outcome=null;t.actual={};t.scheduled=495+i*60;t.scheduledDrop=t.scheduled+35;t.pickupArea='Public pickup forecast '+i+', NY';t.dropArea='Public drop forecast '+i+', NY';t.combinedApproach=null;});
+ state.selected=state.trips[0].id;render();`);}
+ start=paid();
+ await run('routingProvider.manifestChanged(true)');await flush();
+ assert.equal(paid()-start,14,'Seven trips with distinct stops and a garage use fourteen route requests in a verified session');
+ assert.ok(calls.slice(-14).every(c=>c.body.departureTime.startsWith(run('state.serviceDate'))),'All route departures belong to tomorrow');
+ assert.match(ids.etaFreshness.textContent,/Forecast checked for/);
+ assert.match(ids.roster.innerHTML,/Google traffic/);
+ const forecastCount=paid();
+ await run('routingProvider.manifestChanged(true)');await flush();
+ assert.equal(paid(),forecastCount,'Unchanged manifest does not spend duplicate route requests');
+ start=paid();await ids.routingCheckUsage.onclick();await flush();
+ assert.equal(paid(),start,'Checking the balance does not request routes');
+ assert.equal(ids.routingDailyUsed.textContent,'30 / 150');assert.equal(ids.routingDailyLeft.textContent,120);
+ assert.match(ids.etaBudgetBrief.textContent,/30\/150 used · 120 left/);
+ rateLimited=true;run("state.trips[0].pickupArea='Public changed forecast pickup, NY';");
+ await run('routingProvider.manifestChanged(true)');await flush();
+ assert.equal(paid(),start+1,'Google 429 stops the forecast without attempting all seven trips');
+ assert.match(ids.etaFreshness.textContent,/HTTP 429/);
+ assert.match(ids.routingGoogleLimit.textContent,/Google rejected/);
+ assert.equal(ids.routingDailyLeft.textContent,119);
+ await run('routingProvider.manifestChanged(true)');await flush();
+ assert.equal(paid(),start+1,'A repeat import cannot retry during the cooldown');
+ rateLimited=false;run('testMs+=61000;');
+ await run('routingProvider.refresh()');await flush();
+ assert.ok(paid()>start+1,'After the cooldown a deliberate refresh can resume');
+ console.log('Evening seven-run auto forecast, manifest deduplication, free budget lookup, and Google 429 cooldown pass.');
  await ids.routingForget.onclick();
  assert.equal(serverUnlocked,false);assert.equal(ids.routingForget.hidden,true);
  assert.match(ids.routingStatus.textContent,/removed from this browser/);
  console.log('Arrival/finish checks pass all six stages across six runs, <=49 attempts, at most two routes per event, future ETA propagation, fresh-route reuse, latest-event coalescing, preserved timestamps, pause/preview/Undo guards and no error retry.');
- console.log('Browser routing integration passes explicit Google refresh, no polling on clock/import/GPS/reload, unchanged check timestamps, retained older quotes, private unlock, future departure conversion, chained next pickup, actual events, GPS remaining duration, provider failure and pause fallback checks.');
+ console.log('Browser routing integration passes explicit Google refresh, no polling on clock/GPS/reload, unchanged check timestamps, retained older quotes, private unlock, future departure conversion, chained next pickup, actual events, GPS remaining duration, provider failure and pause fallback checks.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
 

@@ -61,10 +61,13 @@ export class RoutingBudget {
       let counts = await tx.get('counts');
       if (counts?.date !== date) counts = { date, used: 0, minute, minuteUsed: 0 };
       if (counts.minute !== minute) { counts.minute = minute; counts.minuteUsed = 0; }
-      if (consume && counts.used >= limit) return { error: 'DAILY_ROUTE_LIMIT', used: counts.used, limit };
-      if (consume && counts.minuteUsed >= minuteLimit) return { error: 'ROUTE_RATE_LIMIT', used: counts.used, limit };
+      const usage = () => ({ date, used: counts.used, limit, remaining: limit - counts.used,
+        minuteUsed: counts.minuteUsed, minuteLimit, minuteRemaining: minuteLimit - counts.minuteUsed,
+        minuteResetAt: (minute + 1) * 60000 });
+      if (consume && counts.used >= limit) return { error: 'DAILY_ROUTE_LIMIT', ...usage() };
+      if (consume && counts.minuteUsed >= minuteLimit) return { error: 'ROUTE_RATE_LIMIT', ...usage() };
       if (consume) { counts.used++; counts.minuteUsed++; await tx.put('counts', counts); }
-      return { used: counts.used, limit, remaining: limit - counts.used };
+      return usage();
     });
     return json(result, result.error ? 429 : 200);
   }

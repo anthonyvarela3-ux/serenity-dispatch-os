@@ -427,7 +427,7 @@
       change((mode==='merge'?'Merge manifest changes':'Start manifest '+serviceDate)+' · '+summary,()=>{state=loadRouteScenario(result.day);state.clock=currentTime();state.forecastClock=state.clock;});
       closeModal();
       manifestDemoBridge?.(state,mode);
-      routingProvider?.manifestChanged?.();
+      routingProvider?.manifestChanged?.(true);
       toast((contactSummary||summary)+(historySaved?' · Undo restores the previous manifest':' · Completed-run history could not be saved'));
       if(mode==='new')contactRoster?.promptPhoneCheck(true);
     }catch(error){

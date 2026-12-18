@@ -4,7 +4,7 @@
   let sessionChecked=false,sessionCheck=null;
   let message='Checking Google routing connection…',usage=null;
   let gps=null,gpsWatch=null,errors=0,lastChecked='',lastCheckedAt=0,manifestVersion=0,needsRefresh=false,pendingStatus=null;
-  let latestTraffic=null;
+  let latestTraffic=null, pendingPreview=false, previewKey=null, lastPreviewKey=null, blockedUntil=0, limitReason=null, renderPending=false;
   const trafficClock=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
   function freshnessText(now){
     if(locating)return 'Getting device location for traffic…';
@@ -13,7 +13,7 @@
     if(!enabled||!latestTraffic||latestTraffic.serviceDate!==date())return 'Traffic last updated: — · '+detail;
     const minutes=Math.max(0,Math.floor((now-latestTraffic.at)/60000));
     const age=minutes===0?'just now':minutes<60?minutes+' min ago':Math.floor(minutes/60)+'h '+minutes%60+'m ago';
-    return 'Traffic last updated: '+trafficClock.format(latestTraffic.at)+' · '+age+
+    return (date()>localServiceDate()?'Forecast checked for '+date()+': ':'Traffic last updated: ')+trafficClock.format(latestTraffic.at)+' · '+age+
       (message?' · '+message:needsRefresh?' · Manifest changed':'');
   }
   const status = () => {
@@ -36,10 +36,33 @@
     if(update){update.disabled=busy||locating||forgetting;update.textContent=locating?'Getting location…':busy?'Updating ETAs…':'Update ETAs';}
     $('routingLocation').hidden=!unlocked;
     $('routingLocation').textContent=gpsWatch==null?'Use iPad Location':'Stop Location';
-    $('routingUsage').textContent=(usage?usage.used+' / '+usage.limit+' Google route requests today. ':'')+
-      'Arrived at Pickup, Arrived at Drop-Off and Finish Run check up to 2 relevant routes, then recalculate all later ETAs. An unverified session also needs 1 connection test. Refresh Traffic checks the full remaining schedule. Other status steps, timers, GPS, Back and Undo make no traffic requests.';
+    const currentUsage=usage&&(!usage.date||usage.date===localServiceDate());
+    const left=currentUsage?Math.max(0,usage.remaining??usage.limit-usage.used):null;
+    const minuteUsed=currentUsage&&Number.isFinite(usage.minuteUsed)?(Date.now()<usage.minuteResetAt?usage.minuteUsed:null):null;
+    const brief=$('etaBudgetBrief');
+    if(brief)brief.textContent=currentUsage?'ADS: '+usage.used+'/'+usage.limit+' used · '+left+' left today':'ADS requests: balance unavailable';
+    if($('routingDailyUsed'))$('routingDailyUsed').textContent=currentUsage?usage.used+' / '+usage.limit:'— / 150';
+    if($('routingDailyLeft'))$('routingDailyLeft').textContent=left??'—';
+    if($('routingMinuteUsage'))$('routingMinuteUsage').textContent='ADS per-minute limit: '+(minuteUsed==null?'20 attempts; check balance for current count.':minuteUsed+' / '+usage.minuteLimit+' used · '+(usage.minuteLimit-minuteUsed)+' left this minute.')+' Daily budget resets at midnight Eastern.';
+    if($('routingNextCost'))$('routingNextCost').textContent='Next full schedule check: up to '+estimatedRequests()+' route attempts'+(date()===localServiceDate()?' (Update ETAs may also check up to '+state.trips.filter(t=>!t.outcome&&t.status===0).length+' additional device-to-pickup routes).':'. Uses the manifest date and predicted departure times, not tonight’s traffic.');
+    if($('routingGoogleLimit'))$('routingGoogleLimit').textContent='Google project quota: '+(limitReason==='GOOGLE_QUOTA_EXCEEDED'?'Google rejected the last check (HTTP 429). ':'')+'Google’s separate limits and remaining requests are not available here; check the Google Cloud Console.';
+    $('routingUsage').textContent='ADS counts attempted Google routes, including rejected requests. Arrived at Pickup, Arrived at Drop-Off and Finish Run check up to 2 relevant routes, then recalculate all later ETAs. An unverified session also needs 1 connection test. Manifest import checks the remaining schedule automatically when routing is enabled. Refresh Traffic checks the full remaining schedule. Other status steps, timers, GPS, Back and Undo make no traffic requests. Checking the request balance does not use route requests.';
+
   };
   const date = () => state.serviceDate||localServiceDate();
+  function manifestKey(){
+    return JSON.stringify([date(),state.settings.garageAddress,routeOrder().map(t=>[t.id,t.scheduled,t.scheduledDrop,t.pickupArea,t.dropArea,t.status,t.outcome])]);
+  }
+  function estimatedRequests(){
+    const trips=routeOrder().filter(t=>!t.outcome&&t.status!==6),origins=approachOrigins();
+    let count=state.trips.filter(t=>filterStatus(t)==='Completed'&&tripRevenue(t).cents==null).length;
+    for(const t of trips){
+      const origin=origins.get(t.id);
+      if(t.status<2&&originFor(t,origin).from&&!connectionTo(t,origin).sameStop)count++;
+      if(t.status<5&&t.pickupArea&&t.dropArea)count++;
+    }
+    return count+(count&&!verified?1:0);
+  }
   function departureISO(minutes) {
     const [y,m,d]=date().split('-').map(Number), desired=Date.UTC(y,m-1,d)+Math.round(minutes)*60000;
     let utc=desired;
@@ -130,6 +153,7 @@
         headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
       const data=await response.json();
       if(data.usage)usage=data.usage;
+      else if(Number.isFinite(data.used)&&Number.isFinite(data.limit))usage=data;
       if(!response.ok){const error=new Error(failureMessage(data));error.code=data.error;throw error;}
       return data;
     }catch(error){
@@ -191,8 +215,12 @@
     }
     return selected;
   }
-  async function cycle(eventId=null, includeLeaveNow=false) {
+  async function cycle(eventId=null, includeLeaveNow=false, preview=false) {
     if(busy||forgetting||!enabled||!unlocked||document.visibilityState==='hidden')return;
+    if(blockedUntil>Date.now()){status();return;}
+    if(usage?.date===localServiceDate()&&usage.remaining===0){
+      limitReason='DAILY_ROUTE_LIMIT';message='ADS daily request limit reached. Rough estimates remain available until midnight Eastern.';status();return;
+    }
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date())||date()<localServiceDate()) {
       message='This manifest is for an earlier date. Google routing is paused.';status();return;
     }
@@ -228,13 +256,13 @@
         const leg=p.connection?.fromDevice?connectionTo(t,origin):p.connection;
         if((!selected||selected.has('connection:'+t.id))&&t.status<2&&(!leg?.sameStop||approach.remaining)&&approach.from){
           const departure=t.status===1?currentTime():Math.max(currentTime(),(p.pickup??t.scheduled)-leg.minutes);
-          await quoteLeg('connection:'+t.id,approach.from,t.pickupArea,departure,approach.remaining,eventId?'status':true);
+          await quoteLeg('connection:'+t.id,approach.from,t.pickupArea,departure,approach.remaining,eventId?'status':preview?false:true);
         }
         if(version!==manifestVersion)return;
         p=project()[t.id];
         if((!selected||selected.has('ride:'+t.id))&&t.status<5){
           const ride=rideFrom(t),departure=t.status>=3?currentTime():(p.pickup??t.scheduled)+boardingMinutes;
-          await quoteLeg('ride:'+t.id,ride.from,t.dropArea,departure,ride.remaining,eventId?'status':true);
+          await quoteLeg('ride:'+t.id,ride.from,t.dropArea,departure,ride.remaining,eventId?'status':preview?false:true);
         }
       }
       const leaveNowOrigin=includeLeaveNow&&date()===localServiceDate()&&
@@ -250,19 +278,39 @@
       lastChecked=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}).format(new Date(lastCheckedAt));
       needsRefresh=false;
       message=skipped?skipped+' '+(skipped===1?'route needs':'routes need')+' an address check. Saved estimates are in use for those legs.':'';
-      errors=skipped;
+      errors=skipped;limitReason=null;blockedUntil=0;
+      if(preview&&!skipped)lastPreviewKey=previewKey;
     }catch(error){
       if(version!==manifestVersion)return;
       errors++;message=error.message;
+      if(['GOOGLE_QUOTA_EXCEEDED','ROUTE_RATE_LIMIT','DAILY_ROUTE_LIMIT'].includes(error.code)){
+        limitReason=error.code;
+        if(error.code!=='DAILY_ROUTE_LIMIT'){blockedUntil=Date.now()+60000;message+=' Wait at least one minute before another attempt. No automatic retry.';}
+        pendingPreview=false;pendingStatus=null;
+      }
       if(error.code==='ROUTING_LOCKED'){unlocked=false;verified=false;enabled=false;}
     }finally{
       busy=false;status();
-      if(document.visibilityState!=='hidden'&&$('modalRoot').hidden&&!activePointers.size)render(true);
+      if(document.visibilityState!=='hidden'&&$('modalRoot').hidden&&!activePointers.size){renderPending=false;render(true);}
+      else renderPending=true;
       // A deliberate new step during an in-flight check replaces its remainder.
       // Drain only that latest step, never a timer retry or a queue of old taps.
       const next=pendingStatus;pendingStatus=null;
-      if(next)await cycle(next);
+      if(pendingPreview){pendingPreview=false;await autoPreview();}
+      else if(next)await cycle(next);
     }
+  }
+  async function autoPreview(){
+    if(!sessionChecked&&!await checkSession())return;
+    if(!enabled||!unlocked){message='Manifest saved. Enable Google Routing for forecast estimates.';status();return;}
+    if(document.visibilityState==='hidden'){message='Manifest saved. Tap Update ETAs when the page is visible.';status();return;}
+    if(forgetting||blockedUntil>Date.now())return;
+    previewKey=manifestKey();
+    if(lastPreviewKey===previewKey&&quotes.size){
+      needsRefresh=false;message='Manifest unchanged. Existing estimates retained.';status();return;
+    }
+    if(busy){pendingPreview=true;return;}
+    await cycle(null,false,true);
   }
   routingProvider={
     ride:t=>{const from=rideFrom(t);return quote('ride:'+t.id,from.from,t.dropArea,from.remaining);},
@@ -284,7 +332,8 @@
       return result&&Date.now()-result.fetchedAt<=10*60000?result:null;
     },
     tick(){status();},
-    invalidate(){manifestVersion++;pendingStatus=null;},
+    takePendingRender(){const pending=renderPending;renderPending=false;return pending;},
+    invalidate(){manifestVersion++;pendingStatus=null;pendingPreview=false;lastPreviewKey=null;},
     statusChanged(id){
       const trip=state.trips.find(t=>t.id===id);
       if(!trip||![2,5,6].includes(trip.status))return;
@@ -294,12 +343,16 @@
       return cycle(id);
     },
     refresh:(includeLeaveNow=false)=>{enabled=true;try{localStorage.setItem(FLAG,'true');}catch{}return cycle(null,includeLeaveNow);},
-    manifestChanged(){manifestVersion++;pendingStatus=null;needsRefresh=true;message='Manifest changed. Tap Update ETAs for current traffic.';status();},
+    manifestChanged(auto=false){
+      manifestVersion++;pendingStatus=null;pendingPreview=false;needsRefresh=true;
+      if(auto){message='Manifest saved. Preparing route forecast…';status();return autoPreview();}
+      lastPreviewKey=null;message='Manifest changed. Tap Update ETAs for current traffic.';status();
+    },
   };
   $('routingConnect').onclick=async()=>{
     if(!sessionChecked&&!await checkSession())return;
     if(forgetting)return;
-    if(enabled){manifestVersion++;enabled=false;verified=false;lastCheckedAt=0;latestTraffic=null;quotes.clear();try{localStorage.setItem(FLAG,'false');}catch{}message='Google routing paused. Saved travel assumptions are in use.';status();render(true);return;}
+    if(enabled){manifestVersion++;pendingPreview=false;lastPreviewKey=null;enabled=false;verified=false;lastCheckedAt=0;latestTraffic=null;quotes.clear();try{localStorage.setItem(FLAG,'false');}catch{}message='Google routing paused. Saved travel assumptions are in use.';status();render(true);return;}
     if(unlocked){enabled=true;try{localStorage.setItem(FLAG,'true');}catch{}message='';status();render(true);return;}
     modal('Connect Google Routing',
       '<p>Enter the Google Routes key saved in Cloudflare to authorize this browser.</p>'+
@@ -326,14 +379,20 @@
     forgetting=true;status();
     try{
       await api('/api/routing/lock',{});
-      manifestVersion++;pendingStatus=null;unlocked=false;enabled=false;verified=false;
-      lastCheckedAt=0;latestTraffic=null;quotes.clear();usage=null;errors=0;
+      manifestVersion++;pendingStatus=null;pendingPreview=false;lastPreviewKey=null;unlocked=false;enabled=false;verified=false;
+      lastCheckedAt=0;latestTraffic=null;quotes.clear();usage=null;errors=0;blockedUntil=0;limitReason=null;
       try{localStorage.setItem(FLAG,'false');}catch{}
       message='Routing connection removed from this browser.';render(true);
     }catch{message='Could not remove the routing connection. Try again.';}
     finally{forgetting=false;status();}
   };
   $('routingRefresh').onclick=()=>routingProvider.refresh();
+  if($('routingCheckUsage'))$('routingCheckUsage').onclick=async()=>{
+    if(busy||forgetting)return;
+    try{const data=await api('/api/routing/status');unlocked=data.unlocked;if(!unlocked){enabled=false;usage=null;message='Connect Google Routing to see the request balance.';}}
+    catch(error){message=error.message;}
+    status();
+  };
   const updateEtas=$('updateEtas');
   if(updateEtas)updateEtas.onclick=async()=>{
     if(!sessionChecked&&!await checkSession())return;

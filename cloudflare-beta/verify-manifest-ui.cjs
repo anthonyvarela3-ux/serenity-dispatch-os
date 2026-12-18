@@ -24,7 +24,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  readText=firstText+'\nJAMIE SAMPLE\nPU: 10:00 AM\nPublic Station, Beta, NY 11702\nDO: 10:30 AM\nPublic Library, Gamma, NY 11703';
  context.initialText=readText;
  run("state=seed();state.serviceDate=localServiceDate();state.clockMode='simulation';state.clock=600;state.forecastClock=600;state.trips=ManifestImport.parse(initialText).rows.map((r,i)=>ManifestImport.newTrip(r,'F-00'+(i+1)));state.tripSeq=2;state.selected='F-001';state.trips[0].status=3;state.trips[0].actual={'On Board':590};state.trips[0].notes='Keep entrance';state.trips[0].phone='+15555550123';state.shift.start=420;render();");
- context.markRefresh=()=>refreshes++;run('routingProvider={manifestChanged:markRefresh,ride:()=>null,connection:()=>null,tick(){}};');
+ context.markRefresh=auto=>{assert.equal(auto,true,'Accepted manifest triggers automatic ETA preview');refreshes++;};run('routingProvider={manifestChanged:markRefresh,ride:()=>null,connection:()=>null,tick(){}};');
  const original=run('JSON.stringify(state)');
  run(fs.readFileSync('assets/manifest-import.js','utf8'));
  ids.changeManifest.onclick();
