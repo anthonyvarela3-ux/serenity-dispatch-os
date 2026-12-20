@@ -200,3 +200,11 @@ Reuse original CV4 town centers. Prefer saved loaded mileage. Otherwise estimate
 - Auto suggestions use clear terms in the pickup facility/address text regardless of trip direction, or driver notes on a Return ride (or explicitly noted return ride). Do not infer a diagnosis from a rider name, a plain street address or the outbound destination. Label inferred facility types as suggestions to verify.
 - The reminder says to avoid early interruption and confirm readiness with the facility. Drivers may select a type or No reminder; manual suppression overrides Auto. No lookup, paid API call, patient message or push notification is triggered by the annotation.
 - Review/import preserves a matched pending trip's reminder when the source omits it; active/completed runs keep their saved details. Legacy manifests remain compatible. Raw screenshots are reviewed before application.
+
+## Dec 20 — overlapping scroll screenshots and contact preflight
+
+- Interpret header-only/clipped cards without borrowing a rider name; ignore short OCR footer noise after ZIP codes or in otherwise empty address fields.
+- Stitch a partial card to matching complete evidence in another screenshot, in either upload order. Keep different riders and different scheduled times separate; conflicting OCR details require review.
+- Review shows the number of reconciled repeated rows, unique run count, and verified/unverified/missing/ambiguous saved-number coverage. Checkpoint pending phone entries to the local roster before replacing the old manifest. Preserve verified numbers; a single saved entered or typed number may be offered unverified, never silently promoted to verified. Multiple numbers require choosing the primary.
+- Explicit Replace Unstarted Manifest is available only for a future service date with no shift or trip progress. Requires confirmation of the full reviewed manifest; preserve exact matched saved rows and existing settings, retains Undo and backup, and does not affect ordinary same-day merge semantics.
+- Actual Dec 20 screenshots tested locally only; fictional equivalent is used in committed regression tests.

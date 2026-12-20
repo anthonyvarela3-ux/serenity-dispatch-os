@@ -351,4 +351,29 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  ids.downloadMorningRoster.onclick();
  assert.match(rosterExport.csv,/Use the painted ramp/);
  console.log('End-of-day roster CSV imports through the next morning phone check and recalls verified numbers, notes and matched location reports.');
+ // Re-upload a complete future day after a previous bad upload, then repair
+ // using the explicit replacement button. Saved contact data is available in review.
+ run(`closeModal();state=seed();state.serviceDate='2099-12-21';state.shift={start:null,end:null};
+ state.trips=ManifestImport.parse(initialText.replace('ALEX EXAMPLE','AVA ORIGINAL').replace('JAMIE SAMPLE','BEN ORIGINAL')).rows.map((row,i)=>ManifestImport.newTrip(row,'F-00'+(i+1)));
+ state.trips.push({...state.trips[0],id:'F-003',riderName:'No Vehicle Assigned',who:'No'});
+ state.tripSeq=3;state.selected='F-001';
+ contactRoster.loadSheet('Full Name,Phone Number,Verified On\\nAva Original,631-555-0101,2026-12-07\\nBen Original,631-555-0102,2026-12-07');
+ render();`);
+ ids.changeManifest.onclick();readText=context.initialText.replace('ALEX EXAMPLE','AVA ORIGINAL').replace('JAMIE SAMPLE','BEN ORIGINAL');
+ await ids.manifestFiles.onchange({target:{files:[file],value:file.name}});
+ assert.match(ids.modalRoot.innerHTML,/Replace Unstarted Manifest/);
+ assert.match(ids.manifestContactCoverage.textContent,/2 verified/);
+ ids.replaceUnstartedManifest.onclick();
+ assert.equal(run('state.trips.length'),2);
+ assert.equal(run('contactRoster.resolve(state.trips[0]).verified'),true);
+ assert.equal(run('contactRoster.resolve(state.trips[1]).verified'),true);
+ run('closeModal();undo()');assert.equal(run('state.trips.length'),3);
+ run(`contactRoster.loadSheet('Full Name,Phone Number,Verified On,Cell Phone,Home Phone,Entered Phone\\nCora Original,,,631-555-0133,,\\nDara Original,,,,,631-555-0134\\nEvan Original,,,631-555-0135,631-555-0136,');`);
+ const savedCell=JSON.parse(run('JSON.stringify(contactRoster.resolve({riderName:"Cora Original"}))'));
+ const savedEntered=JSON.parse(run('JSON.stringify(contactRoster.resolve({riderName:"Dara Original"}))'));
+ assert.equal(savedCell.phone,'+16315550133');assert.equal(savedCell.verified,false);
+ assert.equal(savedEntered.phone,'+16315550134');assert.equal(savedEntered.verified,false);
+ assert.equal(run('contactRoster.resolve({riderName:"Evan Original"}).phone'),null);
+ console.log('Pre-save contact coverage, explicit future-day repair, saved verified numbers, unverified single-number fallback, and Undo pass.');
+
 })().catch(error=>{console.error(error);process.exitCode=1;});

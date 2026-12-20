@@ -88,3 +88,47 @@ assert.equal(M.completedRoutes({...pastDay,trips:[{...completedRide,outcome:'Can
 assert.equal(M.completedRoutes({...pastDay,trips:[{...completedRide,actual:{}}]}).length,0);
 assert.equal(M.completedRoutes({...pastDay,serviceDate:'2026-02-30'}).length,0);
 console.log('Missing destinations use an exact earlier completed match; conflicts, simulation, cancellations and source addresses stay protected.');
+
+// Fictional reproduction of two scrolling screenshots: seven source rows on
+// each, six overlaps, first row of second page clipped, first page ends at DO.
+const fictionalRuns=[
+ ['ADA SAMPLE','08:00 AM','101 North Road, Alpha, NY 11701','09:00 AM','202 South Road, Beta, NY 11702'],
+ ['BEA EXAMPLE','09:00 AM','303 East Road, Gamma, NY 11703','10:00 AM','404 West Road, Delta, NY 11704'],
+ ['ADA SAMPLE','11:00 AM','202 South Road, Beta, NY 11702','11:14 AM','101 North Road, Alpha, NY 11701'],
+ ['BEA EXAMPLE','11:30 AM','404 West Road, Delta, NY 11704','11:41 AM','303 East Road, Gamma, NY 11703'],
+ ['CAL TEST','12:45 PM','505 Pine Road Apt 12, Epsilon, NY 11705','01:45 PM','606 Oak Road, Zeta, NY 11706'],
+ ['DEE DEMO','01:45 PM','707 Elm Road, Eta, NY 11707','02:30 PM','808 Birch Road, Theta, NY 11708'],
+ ['CAL TEST','03:15 PM','606 Oak Road, Zeta, NY 11706','03:23 PM','505 Pine Road Apt 12, Epsilon, NY 11705'],
+ ['DEE DEMO','04:00 PM','808 Birch Road, Theta, NY 11708','04:12 PM','707 Elm Road, Eta, NY 11707'],
+];
+const header='ASSIGNED TOMORROW\nNo Vehicle Assigned\nSearch\n';
+const card=([name,pu,from,doTime,to],clipped=false,cropped=false)=>
+  [clipped?'':name+' Tomorrow','PU: '+pu,from,'DO: '+doTime,cropped?'':to].filter(Boolean).join('\n');
+const page1=header+fictionalRuns.slice(0,7).map((r,i)=>card(r,false,i===6)).join('\n')+'\nwy';
+const page2=header+fictionalRuns.slice(1).map((r,i)=>card(r,i===0)).join('\n')+'\nwy';
+for(const pages of [[page1,page2],[page2,page1]]){
+  const raw=pages.flatMap((text,i)=>M.parse(text).rows.map(r=>({...r,_screenshot:i})));
+  assert.equal(raw.length,14);
+  const merged=M.combineScreenshotRows(raw);
+  assert.equal(merged.length,8,'Six overlaps resolve to eight distinct runs in either upload order');
+  assert.ok(merged.every(row=>!M.validate(row).length&&!row._ocrConflicts));
+  assert.deepEqual(merged.map(r=>r.riderName),fictionalRuns.map(r=>r[0]));
+  assert.deepEqual(merged.map(r=>r.dropArea),fictionalRuns.map(r=>r[4]));
+  assert.equal(merged[6].kind,'Return');
+  const day={serviceDate:'2099-12-21',trips:raw.filter(r=>!M.validate(r).length).map((r,i)=>M.newTrip(r,'F-'+(i+1))),shift:{start:null,end:null},events:[],settings:{garageAddress:'Public garage'},tripSeq:30};
+  const good=day.trips.find(t=>t.riderName==='ADA SAMPLE'&&t.scheduled===480);good.phone='+15555550123';good.notes='Saved entry';
+  const repaired=M.replaceUnstarted(day,merged.map(row=>({row,target:'new'})),400,'2099-12-20');
+  assert.equal(repaired.day.trips.length,8);
+  assert.equal(repaired.day.trips.find(t=>t.id===good.id).phone,good.phone);
+  assert.equal(repaired.day.trips.find(t=>t.id===good.id).notes,good.notes);
+  assert.deepEqual(repaired.day.settings,day.settings);
+  assert.throws(()=>M.replaceUnstarted({...day,shift:{start:400,end:null}},merged.map(row=>({row,target:'new'})),400,'2099-12-20'),/no recorded progress/);
+  assert.throws(()=>M.replaceUnstarted(day,merged.map(row=>({row,target:'new'})),400,'2099-12-21'),/no recorded progress/);
+  assert.throws(()=>M.replaceUnstarted({...day,trips:[{...day.trips[0],status:1}]},merged.map(row=>({row,target:'new'})),400,'2099-12-20'),/no recorded progress/);
+}
+const separate=M.combineScreenshotRows([
+ {...M.parse(card(fictionalRuns[0])).rows[0],_screenshot:0},
+ {...M.parse(card(fictionalRuns[0])).rows[0],riderName:'OTHER SAMPLE',_screenshot:1}
+]);
+assert.equal(separate.length,2,'Different passengers at the same time and stops remain separate');
+console.log('Fictional seven-row scroll pages: 14 OCR rows, six overlaps, eight complete runs in either order. Future-day replacement preserves exact matched details and protects started trips.');

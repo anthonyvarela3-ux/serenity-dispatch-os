@@ -31,16 +31,24 @@
     const label=/\b(?:PU|PICK\s*UP)\s*[:;]?\s*(\d{1,2}\s*[:.]\s*\d{2}\s*[AP]\s*\.?M\.?)/i;
     const dropLabel=/\b(?:DO|D0|DROP\s*OFF)\s*[:;]?\s*(\d{1,2}\s*[:.]\s*\d{2}\s*[AP]\s*\.?M\.?)/i;
     function nameLine(line){return /[a-z]/i.test(line)&&!/[\d,:]/.test(line)&&!label.test(line)&&!dropLabel.test(line)&&
-      !/^(?:assigned|(?:[oq]\s+)?search|no trips|routingbox|anthony$|pending$|outbound$|return$|back\b|chrome\b)/i.test(line.replace(/^[^a-z]+/i,''));}
+      !/^(?:assigned|(?:[oq]\s+)?search|no (?:trips|vehicle(?: assigned)?)|routingbox|anthony$|pending$|outbound$|return$|back\b|chrome\b)/i.test(line.replace(/^[^a-z]+/i,''));}
     for(let i=0;i<lines.length;i++)if(label.test(lines[i])){
-      let name=i-1;while(name>=0&&!nameLine(lines[name])&&i-name<5)name--;
+      // A clipped card has no rider line. Do not borrow a header or a name from another card.
+      const name=i-1;
       pick.push({index:i,nameIndex:name>=0&&nameLine(lines[name])?name:i,name:name>=0&&nameLine(lines[name])?lines[name]:'',match:lines[i].match(label)});
     }
     const rows=[],warnings=[];
     for(let n=0;n<pick.length;n++){
       const p=pick[n],end=pick[n+1]?.nameIndex??lines.length;
       let di=-1;for(let k=p.index+1;k<end;k++)if(dropLabel.test(lines[k])){di=k;break;}
-      const address=a=>a.filter(l=>!/^(?:assigned|no trips|pending|search|back\b)/i.test(l)).join(' ').trim();
+      const address=a=>{
+        const useful=a.filter(l=>!/^(?:assigned|no (?:trips|vehicle)|pending|search|back\b)/i.test(l)&&/[a-z0-9]/i.test(l));
+        // Bottom-of-screen icons can OCR as one or two letters. Never treat those
+        // as a complete address, or append icon noise after a complete ZIP.
+        while(useful.length&&/^[^a-z0-9]*[a-z]{1,3}[^a-z0-9]*$/i.test(useful.at(-1))&&
+          (useful.length===1||/\b\d{5}(?:-\d{4})?$/.test(useful.at(-2))))useful.pop();
+        return useful.join(' ').trim();
+      };
       const stops=di<0?recoverStops(lines.slice(p.index+1,end)):{
         scheduledDrop:time(lines[di].match(dropLabel)[1]),
         pickupArea:address(lines.slice(p.index+1,di)),
@@ -119,24 +127,29 @@
     const found=new Set();
     return rows.filter(row=>{const key=[normalized(person(row)),row.scheduled,normalized(row.pickupArea),normalized(row.dropArea)].join('|');if(found.has(key))return false;found.add(key);return true;});
   }
+  const formatTime=minutes=>String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
   function combineScreenshotRows(rows){
     const combined=[];
     // RoutingBox's ordinal street names can produce "Sth" for "5th" in OCR.
     const addressKey=value=>normalized(String(value??'').replace(/\bsth\b/gi,'5th'));
-    for(const row of deduplicate(rows)){
+    for(const row of rows){
       const matches=combined.filter(saved=>{
-        if(saved._screenshot===row._screenshot||saved.scheduled!==row.scheduled||
-          !Number.isInteger(row.scheduledDrop)||saved.scheduledDrop!==row.scheduledDrop)return false;
+        if(saved.scheduled!==row.scheduled||!Number.isInteger(row.scheduled))return false;
+        const samePage=saved._screenshot===row._screenshot;
+        const bothDropTimes=Number.isInteger(row.scheduledDrop)&&Number.isInteger(saved.scheduledDrop);
+        const sameDropTime=bothDropTimes&&row.scheduledDrop===saved.scheduledDrop;
         const pickup=addressKey(row.pickupArea),drop=addressKey(row.dropArea),savedDrop=addressKey(saved.dropArea);
         const savedPickup=addressKey(saved.pickupArea);
         const samePickup=Boolean(pickup&&pickup===savedPickup);
         const sameDrop=Boolean(drop&&drop===savedDrop);
         const name=normalized(person(row)),savedName=normalized(person(saved));
         if(samePickup&&sameDrop){
-          return !name||!savedName||name===savedName||
+          if(name&&name===savedName)return true;
+          if(samePage||!sameDropTime)return false;
+          return !name||!savedName||
             (Math.min(name.length,savedName.length)>=5&&oneCharacterApart(name,savedName));
         }
-        if(!name||name!==savedName)return false;
+        if(samePage||!sameDropTime||!name||name!==savedName)return false;
         const near=(x,y)=>Math.min(x.length,y.length)>=10&&oneCharacterApart(x,y);
         return (samePickup&&(!drop||!savedDrop||near(drop,savedDrop)))||
           (sameDrop&&(!pickup||!savedPickup||near(pickup,savedPickup)));
@@ -144,6 +157,10 @@
       if(matches.length!==1){combined.push({...row});continue;}
       const saved=matches[0];
       if(!person(saved)&&person(row)){saved.riderName=row.riderName;saved.who=row.who;}
+      if(!Number.isInteger(saved.scheduledDrop)&&Number.isInteger(row.scheduledDrop))saved.scheduledDrop=row.scheduledDrop;
+      else if(Number.isInteger(saved.scheduledDrop)&&Number.isInteger(row.scheduledDrop)&&saved.scheduledDrop!==row.scheduledDrop)
+        (saved._ocrConflicts??={})['drop-off time']=formatTime(row.scheduledDrop);
+      if(!saved.kind&&row.kind)saved.kind=row.kind;
       for(const [key,label] of [['pickupArea','pickup address'],['dropArea','drop-off address']]){
         if(!saved[key])saved[key]=row[key];
         else if(row[key]&&addressKey(saved[key])!==addressKey(row[key])){
@@ -257,5 +274,36 @@
     out.manifestUpdatedAt=now;
     return {day:out,changes};
   }
-  return {parse,time,validate,match,deduplicate,combineScreenshotRows,possibleDuplicate,isReturn,suggestReturnRider,completedRoutes,historicalDrop,savedCustomerRoute,merge,newTrip,locked};
+  function canReplaceUnstarted(day,today){
+    return validHistoryDate(day?.serviceDate)&&validHistoryDate(today)&&day.serviceDate>today&&
+      day.shift?.start==null&&day.shift?.end==null&&Array.isArray(day.trips)&&day.trips.length>0&&
+      day.trips.every(t=>!locked(t));
+  }
+  function replaceUnstarted(day,entries,now,today){
+    if(!canReplaceUnstarted(day,today))throw Error('Only a future manifest with no recorded progress can be replaced.');
+    const included=entries.filter(e=>e.target!=='skip');
+    if(!included.length)throw Error('Include at least one run.');
+    const base=clone(day),keep=[],used=new Set();
+    const chosen=included.map(({row})=>{
+      const name=normalized(person(row));
+      const candidates=base.trips.filter(t=>!used.has(t.id)&&normalized(person(t))===name&&
+        t.scheduled===row.scheduled&&sameRoute(t,row)&&(!t.riderReference||!row.riderReference||t.riderReference===row.riderReference));
+      // Preserve unambiguous saved run-specific data. Identical duplicate rows
+      // with conflicting contact links must be reviewed against the roster.
+      const refs=new Set(candidates.map(t=>t.riderReference).filter(Boolean));
+      const phones=new Set(candidates.map(t=>t.phone).filter(Boolean));
+      const notes=new Set(candidates.map(t=>t.notes).filter(Boolean));
+      const best=refs.size<=1&&phones.size<=1&&notes.size<=1?candidates.sort((a,b)=>
+        Number(!!b.phone)+Number(!!b.notes)+Number(!!b.riderReference)-Number(!!a.phone)-Number(!!a.notes)-Number(!!a.riderReference))[0]:null;
+      if(best){used.add(best.id);keep.push(best);return {row,target:best.id};}
+      return {row,target:'new'};
+    });
+    base.trips=keep;
+    const result=merge(base,chosen,now);
+    result.day.trips.sort((a,b)=>a.scheduled-b.scheduled);
+    if(!result.day.trips.some(t=>t.id===result.day.selected))result.day.selected=result.day.trips[0]?.id??null;
+    result.removed=day.trips.length-keep.length;
+    return result;
+  }
+  return {parse,time,validate,match,deduplicate,combineScreenshotRows,possibleDuplicate,isReturn,suggestReturnRider,completedRoutes,historicalDrop,savedCustomerRoute,merge,newTrip,locked,canReplaceUnstarted,replaceUnstarted};
 });

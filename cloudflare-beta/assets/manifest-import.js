@@ -120,6 +120,7 @@
       const jsonFiles=files.filter(f=>/\.json$/i.test(f.name)||f.type==='application/json');
       if(jsonFiles.length&&files.length!==1)throw Error('Choose a JSON file by itself, or choose screenshots together.');
       if(!jsonFiles.length&&files.some(f=>!isScreenshot(f)))throw Error('Use PNG, JPEG, or WebP screenshots, or a ADS JSON file.');
+      if(contactRoster?.prepareForImport?.()===false)throw Error('The saved contacts could not be updated. Your current manifest is unchanged. Check the roster in Settings first.');
       modal(jsonFiles.length?'Reading manifest file':'Reading manifest screenshots',
         '<p id="manifestOCRProgress" role="status">'+(jsonFiles.length?'Reading saved manifest…':'Loading OCR… The first use may take a little longer.')+'</p><p class="small muted">ADS checks the schedule and fills in saved customer details.</p>',
         '<button class="btn" id="cancelManifestOCR">Cancel</button>');
@@ -188,9 +189,9 @@
     const pages=sourceText.split(/^--- Next screenshot ---$/m).map(M.parse);
     const rows=pages.flatMap((page,index)=>page.rows.map(row=>({...row,_screenshot:index})));
     draft=M.combineScreenshotRows(rows);
-    const warnings=pages.flatMap(page=>page.warnings);
+    const warnings=pages.filter(page=>!page.rows.length).flatMap(page=>page.warnings);
     const removed=rows.length-draft.length;
-    if(removed)warnings.unshift(removed+' repeated screenshot '+(removed===1?'row was':'rows were')+' removed.');
+    if(removed)warnings.unshift(removed+' repeated screenshot '+(removed===1?'row was':'rows were')+' combined. '+draft.length+' unique runs remain.');
     for(const [index,row] of draft.entries()){
       const suspected=draft.slice(0,index).some(previous=>M.possibleDuplicate(previous,row,{ocrOverlap:previous._screenshot!==row._screenshot}));
       if(suspected)row._overlap=true;
@@ -253,7 +254,8 @@
     modal(mode==='merge'?'Review Manifest Changes':'Review New Manifest',
       '<div class="actions"><button class="btn primary" type="button" id="acceptManifestTop">Accept Runs</button>'+
       (draft.some(row=>row._overlap)?'<button class="btn" type="button" id="skipManifestDuplicates">Delete All Duplicates</button>':'')+
-      '</div><p id="manifestRideCount" role="status"></p><p id="manifestDuplicateResult" role="status"></p><p id="manifestApplyError" role="alert"></p>'+
+      '</div><p id="manifestRideCount" role="status"></p><p id="manifestContactCoverage" role="status" class="notice"></p><p id="manifestDuplicateResult" role="status"></p><p id="manifestApplyError" role="alert"></p>'+
+      (mode==='merge'&&M.canReplaceUnstarted(state,localServiceDate())?'<div class="notice"><p>Already imported an incorrect future manifest? Review all rows, then replace that unstarted day. Only use this when every run is shown in the screenshots.</p><button class="btn" type="button" id="replaceUnstartedManifest">Replace Unstarted Manifest</button></div>':'')+
       '<p>'+(mode==='merge'?'Runs left out of the upload stay on the manifest. Saved phone numbers, notes and recorded progress stay with their runs.':'Confirm the service date. Uploads for the same date are reviewed as changes to the saved manifest.')+'</p>'+
       '<div class="field"><label for="manifestServiceDate">Service date</label><input id="manifestServiceDate" type="date" value="'+esc(reviewDate())+'" '+(mode==='merge'?'readonly':'')+'></div>'+
       (mode==='merge'&&sourceDate&&sourceDate!==(state.serviceDate||localServiceDate())?'<p class="notice">The source date differs from this saved day. Check that you chose the correct screenshot.</p>':'')+
@@ -263,11 +265,15 @@
       (sourceText?'<details><summary>Recognized text · edit if needed</summary><label class="sr-only" for="manifestRawText">Recognized text</label><textarea id="manifestRawText" rows="10">'+esc(sourceText)+'</textarea><button class="btn" id="manifestReparse">Re-read corrected text</button></details>':'')+
       '',
       '<button class="btn primary" id="applyManifest">'+(mode==='merge'?'Apply Manifest Changes':'Start New Day')+'</button><button class="btn" id="closeModal">Cancel</button>');
-    function showContact(row,index){
+    function contactRow(row,index){
       const name=$('mrName'+index).value.trim();
-      const riderReference=name===(row.riderName||row.who||'').trim()?row.riderReference:undefined;
+      const sameAs=value=>String(value||'').trim().replace(/\s+/g,' ').toLowerCase()===name.replace(/\s+/g,' ').toLowerCase();
+      const riderReference=sameAs(row.riderName||row.who)?row.riderReference:undefined;
       const existing=state.trips.find(t=>t.id===$('mrTarget'+index).value);
-      const hint=$('mrTarget'+index).value==='skip'?'':contactRoster?.hint(existing||{riderName:name,riderReference})??'';
+      return existing&&sameAs(existing.riderName||existing.who)?{...existing,riderName:name}:{riderName:name,riderReference};
+    }
+    function showContact(row,index){
+      const hint=$('mrTarget'+index).value==='skip'?'':contactRoster?.hint(contactRow(row,index))??'';
       const message=$('mrContact'+index);
       message.textContent=hint;
       message.hidden=!hint;
@@ -301,6 +307,13 @@
       $('manifestRideCount').textContent=(mode==='merge'?'Rides selected for update: ':'Total rides selected: ')+included+
         (pending?' · '+pending+' to review':'')+(skipped?' · '+skipped+' skipped':'')+
         (mode==='merge'?' · '+state.trips.length+' rides already saved':'');
+      if($('manifestContactCoverage')&&contactRoster?.coverageText){
+        const includedRows=draft.flatMap((row,index)=>{
+          if(targets[index]==='skip')return [];
+          return [contactRow(row,index)];
+        });
+        $('manifestContactCoverage').textContent='Contact check before saving: '+contactRoster.coverageText(includedRows);
+      }
     }
     draft.forEach((row,index)=>{
       const target=$('mrTarget'+index);
@@ -311,7 +324,7 @@
         updateRideCount();
       }
       target.onchange=updateRow;
-      $('mrName'+index).oninput=()=>showContact(row,index);
+      $('mrName'+index).oninput=()=>{showContact(row,index);updateRideCount();};
       const drop=$('mrTo'+index),notice=$('mrDropHistory'+index),issue=$('mrDropIssue'+index);
       if(notice||issue)drop.oninput=()=>{
         if(notice)notice.hidden=drop.value.trim()!==row._historicalDrop.dropArea;
@@ -329,6 +342,7 @@
     if($('manifestReparse'))$('manifestReparse').onclick=()=>{sourceText=$('manifestRawText').value;readScreenshotText();};
     $('applyManifest').onclick=()=>apply(warnings);
     $('acceptManifestTop').onclick=()=>apply(warnings);
+    if($('replaceUnstartedManifest'))$('replaceUnstartedManifest').onclick=()=>apply(warnings,true);
     const deleteDuplicates=$('skipManifestDuplicates');
     if(deleteDuplicates)deleteDuplicates.onclick=()=>{
       let skipped=0;
@@ -351,16 +365,18 @@
     const snapshot=deep(state);snapshot.events=snapshot.events.map(({restore,...event})=>event);
     localStorage.setItem(priorDayKey,JSON.stringify({format:'serenity-001',data:snapshot}));
   }
-  function apply(warnings){
+  function apply(warnings,replace=false){
     try{
       const serviceDate=$('manifestServiceDate').value;
       if(!/^\d{4}-\d{2}-\d{2}$/.test(serviceDate))throw Error('Choose a service date.');
       if(mode==='merge'&&serviceDate!==(state.serviceDate||localServiceDate()))throw Error('Changes must use the current saved service date.');
+      if(replace&&(mode!=='merge'||serviceDate!==state.serviceDate||!M.canReplaceUnstarted(state,localServiceDate())))throw Error('This manifest is no longer eligible for replacement.');
       const records=draft.some(row=>row._historicalDrop)?historyRecords():[];
       const entries=draft.map((saved,i)=>{
         const riderName=$('mrName'+i).value.trim();
         const contactUnchanged=riderName===(saved.riderName||saved.who||'').trim();
-        const target=$('mrTarget'+i).value;
+        let target=$('mrTarget'+i).value;
+        if(replace&&target!=='skip'&&!saved._overlap)target='new';
         const row={riderName,who:riderName.split(/\s+/)[0],
           riderReference:contactUnchanged?saved.riderReference:undefined,
           manifestPhone:contactUnchanged?saved.manifestPhone:undefined,notes:contactUnchanged?saved.notes:undefined,
@@ -412,7 +428,12 @@
       }
       const clock=currentTime();
       let result;
-      if(mode==='merge')result=M.merge(state,entries,clock);
+      if(replace){
+        const count=entries.filter(entry=>entry.target!=='skip').length;
+        if(!confirm('Replace the unstarted '+serviceDate+' manifest ('+state.trips.length+' saved runs) with these '+count+' reviewed runs? Existing daily progress must be empty. Undo restores the prior manifest.'))return;
+        result=M.replaceUnstarted(state,entries,clock,localServiceDate());
+      }
+      else if(mode==='merge')result=M.merge(state,entries,clock);
       else{
         const fresh={...seed(),serviceDate,settings:deep(state.settings),trips:[],events:[],seq:0,tripSeq:0,selected:null,shift:{start:null,end:null},checkpoints:{},clockMode:state.clockMode||'device',clock:420,forecastClock:420};
         result=M.merge(fresh,entries.map(e=>({...e,target:e.target==='skip'?'skip':'new'})),clock);
@@ -422,14 +443,15 @@
       backup();
       const historySaved=!previousHistory||saveHistory(previousHistory);
       const summary=result.changes.added.length+' added · '+result.changes.updated.length+' updated';
+      if(contactRoster?.prepareForImport?.()===false)throw Error('Contacts could not be saved. The manifest has not changed. Check Settings and try again.');
       const contactSummary=contactRoster?.fillRuns(result.day.trips,serviceDate);
       selectedTab='dispatch';rosterFilter='All';
-      change((mode==='merge'?'Merge manifest changes':'Start manifest '+serviceDate)+' · '+summary,()=>{state=loadRouteScenario(result.day);state.clock=currentTime();state.forecastClock=state.clock;});
+      change((replace?'Replace unstarted manifest '+serviceDate:mode==='merge'?'Merge manifest changes':'Start manifest '+serviceDate)+' · '+summary,()=>{state=loadRouteScenario(result.day);state.clock=currentTime();state.forecastClock=state.clock;});
       closeModal();
       manifestDemoBridge?.(state,mode);
       routingProvider?.manifestChanged?.(true);
       toast((contactSummary||summary)+(historySaved?' · Undo restores the previous manifest':' · Completed-run history could not be saved'));
-      if(mode==='new')contactRoster?.promptPhoneCheck(true);
+      if(mode==='new'||replace)contactRoster?.promptPhoneCheck(true);
     }catch(error){
       const message=$('manifestApplyError');
       if(!message){toast('Manifest saved. Traffic or display could not refresh.');return;}
