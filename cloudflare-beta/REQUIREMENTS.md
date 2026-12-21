@@ -208,3 +208,13 @@ Reuse original CV4 town centers. Prefer saved loaded mileage. Otherwise estimate
 - Review shows the number of reconciled repeated rows, unique run count, and verified/unverified/missing/ambiguous saved-number coverage. Checkpoint pending phone entries to the local roster before replacing the old manifest. Preserve verified numbers; a single saved entered or typed number may be offered unverified, never silently promoted to verified. Multiple numbers require choosing the primary.
 - Explicit Replace Unstarted Manifest is available only for a future service date with no shift or trip progress. Requires confirmation of the full reviewed manifest; preserve exact matched saved rows and existing settings, retains Undo and backup, and does not affect ordinary same-day merge semantics.
 - Actual Dec 20 screenshots tested locally only; fictional equivalent is used in committed regression tests.
+
+
+## Dec 20 — ADS landscape driver cockpit
+
+- Use a compact two-row navigation/status header in landscape and split view; place occasional actions (manifest import/repair, shift, Undo, traffic refresh, text size and theme) in Tools, without removing their functionality. Keep the run and request balance visible.
+- Enlarge rider names, towns, scheduled and estimated times, mileage and drive duration. Closed runs are charcoal; active runs remain distinct. Use amber within the 15-minute grace period, vivid red beyond grace, purple for late returns beyond grace, and neutral for unknown/unresolved timing. Color supplements text rather than replacing it.
+- Tap Cancel Run to review the context-appropriate outcome; long press or keyboard activation opens cancellation options. No Show requires arrival at pickup. Previous audit corrections and paired-return confirmation remain available, with Undo.
+- Straight-through ETA is an on-demand button for eligible runs. Opening it compares the planned itinerary with saved alternatives, including the device-origin option when available, without changing the schedule or spending route requests.
+- Display school/federal holiday and exceptional weather notices prominently at the top of Overview, preserving calendar scope, alert source and freshness labels.
+- Preserve existing production storage, manifest format, contacts, routing and payroll. Test fictional data first; visually verify the iPad landscape release before routine use.

@@ -206,7 +206,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
    state.trips[0].riderReference='TEST-002';state.trips[0].phone='+442079460957';
    state.selected=state.trips[0].id;render();
  `);
- assert.match(ids.customerMain.innerHTML,/F-001 · ALEX EXAMPLE/i);
+ assert.match(ids.customerMain.innerHTML,/F-001[\s\S]*ALEX EXAMPLE/i);
  assert.match(ids.customerMain.innerHTML,/Phone hidden because the saved contact does not match/);
  assert.doesNotMatch(ids.customerMain.innerHTML,/Jamie|442079460957/);
  assert.doesNotMatch(ids.dispatchVerifiedPhone.innerHTML,/442079460957/);
@@ -221,7 +221,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  ids.contactReference.value='TEST-001';
  ids.saveContactReference.onclick();
  assert.equal(run('state.trips[0].phone'),'');
- assert.match(ids.customerMain.innerHTML,/F-001 · ALEX EXAMPLE/i);
+ assert.match(ids.customerMain.innerHTML,/F-001[\s\S]*ALEX EXAMPLE/i);
  assert.match(ids.customerMain.innerHTML,/631-555-0101/);
  assert.equal(ids.copyRecipient.disabled,false);
  console.log('A crossed contact cannot replace the rider heading or expose a phone number, and relinking clears the old per-run number.');
@@ -377,3 +377,4 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  console.log('Pre-save contact coverage, explicit future-day repair, saved verified numbers, unverified single-number fallback, and Undo pass.');
 
 })().catch(error=>{console.error(error);process.exitCode=1;});
+

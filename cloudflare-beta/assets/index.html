@@ -357,10 +357,176 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .master-roster-table th,.master-roster-table td{vertical-align:top;text-align:left;padding:.45rem;white-space:pre-wrap;overflow-wrap:anywhere}
 #noteDraftActions{flex-wrap:wrap}
 #noteDraftActions .btn{min-height:44px}
-</style></head><body><div class="quickdock" role="group" aria-label="Display theme">
+/* Full-row status color bands and saturated chips make each state visually distinct. */
+:root {
+  --glance-red: #c01831;
+  --glance-red-edge: #e43249;
+  --glance-amber: #ffcf22;
+  --glance-amber-edge: #d59200;
+  --glance-purple: #7030b0;
+  --glance-purple-edge: #aa72eb;
+  --glance-green: #08784c;
+  --glance-green-edge: #27ab73;
+  --row-late: #451c28;
+  --row-grace: #493818;
+  --row-return: #382253;
+  --row-on-time: #173b31;
+  --row-active: #14385d;
+  --row-late-panel: #592436;
+  --row-grace-panel: #5c461e;
+  --row-return-panel: #482e69;
+  --row-on-time-panel: #204b3e;
+}
+:root[data-theme="day"], :root[data-theme="dusk"] {
+  --row-late: #ffd4db;
+  --row-grace: #fff0ab;
+  --row-return: #e7d3ff;
+  --row-on-time: #d1f3e3;
+  --row-active: #bbdcff;
+  --row-late-panel: #ffe9ec;
+  --row-grace-panel: #fff7d4;
+  --row-return-panel: #f4eaff;
+  --row-on-time-panel: #e7faf0;
+  --active-trip-bg: #bbdcff;
+  --active-trip-edge: #1158ad;
+}
+.trip:not(.done):not(.active-run)[data-pickup-variance="red"] { background: var(--row-late); border-color: var(--glance-red-edge); border-inline-start-width: 9px; }
+.trip:not(.done):not(.active-run)[data-pickup-variance="yellow"] { background: var(--row-grace); border-color: var(--glance-amber-edge); border-inline-start-width: 9px; }
+.trip:not(.done):not(.active-run)[data-pickup-variance="purple"] { background: var(--row-return); border-color: var(--glance-purple-edge); border-inline-start-width: 9px; }
+.trip:not(.done):not(.active-run)[data-pickup-variance="green"] { background: var(--row-on-time); border-color: var(--glance-green-edge); border-inline-start-width: 9px; }
+.trip:not(.done):not(.active-run)[data-pickup-variance="red"] .manifest-time { background: var(--row-late-panel); }
+.trip:not(.done):not(.active-run)[data-pickup-variance="yellow"] .manifest-time { background: var(--row-grace-panel); }
+.trip:not(.done):not(.active-run)[data-pickup-variance="purple"] .manifest-time { background: var(--row-return-panel); }
+.trip:not(.done):not(.active-run)[data-pickup-variance="green"] .manifest-time { background: var(--row-on-time-panel); }
+.trip.active-run { background: var(--row-active); border: 3px solid var(--active-trip-edge); border-inline-start-width: 10px; }
+.trip.active-run .active-run-label { padding: .32rem .62rem; font-size: max(14px,.9rem); }
+.trip:not(.done).selected:not(.active-run) { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: none; }
+.trip.done { --closed-run-bg: #293038; --closed-run-border: #53606b; --closed-run-edge: #828e98; --text: #f5f8fa; --muted: #d5dde4; --inset: #222930; --surface: #293038; background: var(--closed-run-bg); border-inline-start-width: 9px; }
+.trip.done .tag, .trip.done .manifest-variance .tag { background: #46525e; }
+.manifest-variance .tag { min-width: 0; text-align: center; }
+.pickup-outlook-list .pickup-outlook-status[data-timing="late"] { background: var(--row-late); border-color: var(--glance-red-edge); }
+.pickup-outlook-list .pickup-outlook-status[data-timing="return-late"] { background: var(--row-return); border-color: var(--glance-purple-edge); }
+.pickup-outlook-list .pickup-outlook-status[data-timing="grace"] { background: var(--row-grace); border-color: var(--glance-amber-edge); }
+.pickup-outlook-list .pickup-outlook-status[data-timing="on-time"] { background: var(--row-on-time); border-color: var(--glance-green-edge); }
+:is(.pickup-timing-badge,.pickup-outlook-status)[data-timing="late"][data-shade="2"] { --pickup-timing-bg: #ad122a; }
+:is(.pickup-timing-badge,.pickup-outlook-status)[data-timing="late"][data-shade="3"] { --pickup-timing-bg: #990c23; }
+/* Driver glance standard: prominent people, destination towns, and exceptional conditions. */
+.trip .dispatch-rider-name { font-size: clamp(27px,2.05rem,38px); font-weight: 900; line-height: 1.06; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.trip .cockpit-town, .manifest-time .cockpit-town { font-size: clamp(23px,1.72rem,33px); font-weight: 850; line-height: 1.1; letter-spacing: -.025em; overflow-wrap: anywhere; }
+#activePanel .cockpit-town { font-size: clamp(23px,1.65rem,32px); font-weight: 850; line-height: 1.1; }
+.rider-run-id { font-size: max(13px,.85rem); line-height: 1.15; color: var(--muted); font-weight: 700; }
+.customer-heading .rider-big-name, .overview-run-name { display: block; font-size: clamp(28px,2.05rem,39px); font-weight: 900; line-height: 1.12; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.customer-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .65rem; margin-bottom: .6rem; }
+.customer-heading .rider-run-id { flex: 0 0 100%; }
+.customer-time .customer-town { font-size: clamp(24px,1.8rem,34px); font-weight: 850; min-height: 0; line-height: 1.12; overflow-wrap: anywhere; }
+.pickup-outlook-rider > strong { font-size: clamp(23px,1.65rem,32px); font-weight: 900; letter-spacing: -.025em; line-height: 1.1; }
+/* Hold combines cancellation outcomes without removing the confirmation or Undo. */
+.cancel-run-control { min-height: 44px; font-size: max(15px,1rem); font-weight: 850; }
+.cancel-outcome-menu { display: grid; gap: .5rem; }
+.cancel-outcome-menu .cancel-choice { display: grid; gap: .18rem; min-height: 54px; padding: .6rem .7rem; text-align: left; white-space: normal; }
+.cancel-choice strong { font-size: max(17px,1.15rem); line-height: 1.2; }
+.cancel-choice small { font-size: max(13px,.85rem); line-height: 1.25; }
+.cancel-choice:disabled { opacity: 1; background: var(--inset); color: var(--muted); border-color: var(--border); }
+/* Exceptional notices sit above regular overview content, rather than hiding in the weather column. */
+.overview-important:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,320px),1fr)); gap: .6rem; margin: .4rem 0 .7rem; }
+.overview-notice-slot { min-width: 0; }
+.overview-notice-slot:not([hidden]) { border: 1px solid var(--border); border-radius: .55rem; padding: .55rem; background: var(--surface); }
+.overview-notice-heading { margin-bottom: .4rem; font-weight: 900; font-size: clamp(17px,1.2rem,24px); }
+.overview-important .weather-alerts { margin: 0; display: grid; gap: .4rem; }
+.weather-warning[data-alert-kind] { display: grid; gap: .2rem; margin: 0; padding: .6rem .7rem; border-radius: .45rem; border-inline-start: 7px solid; }
+.weather-warning[data-alert-kind="official"] { color: #fff; background: #ad152d; border-color: #f74b61; }
+.weather-warning[data-alert-kind="forecast"] { color: #352200; background: #ffdf76; border-color: #c88800; }
+.weather-warning[data-alert-kind] strong { font-size: clamp(23px,1.65rem,32px); font-weight: 900; line-height: 1.12; overflow-wrap: anywhere; }
+.weather-warning[data-alert-kind] span { font-size: max(16px,1.05rem); line-height: 1.32; font-weight: 700; overflow-wrap: anywhere; }
+#overviewDrivingSlot .driving-outlook { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+#overviewDrivingSlot #drivingOutlookTitle { font-size: clamp(18px,1.2rem,24px); margin: 0 0 .4rem; }
+.driving-outlook-glance[data-outlook="change"], .driving-outlook-glance[data-outlook="upcoming"] { background: #ffdf76; color: #352200; border-inline-start: 7px solid #c88800; }
+.driving-outlook-glance[data-outlook="lighter"] { background: #d1f3e3; color: #094a31; border-inline-start: 7px solid #08784c; }
+.driving-outlook-glance[data-important="true"] .driving-outlook-headline { font-size: clamp(23px,1.65rem,32px); line-height: 1.12; font-weight: 900; }
+.driving-impact-subtitle { font-size: max(16px,1rem); font-weight: 850; line-height: 1.2; margin-top: .35rem; }
+.driving-outlook-event { padding: .45rem 0; }
+.driving-outlook-event .driving-event-category { font-size: clamp(20px,1.45rem,27px); font-weight: 900; line-height: 1.15; }
+.driving-outlook-event .driving-event-label { font-size: max(17px,1.1rem); font-weight: 800; line-height: 1.18; margin-top: .12rem; }
+.driving-outlook-event small { font-size: max(14px,.92rem); font-weight: 750; line-height: 1.28; }
+.driving-outlook-event > span { font-size: max(15px,.96rem); line-height: 1.28; }
+.driving-outlook-next { font-size: max(15px,.98rem); line-height: 1.3; }
+.driving-outlook-next strong { font-size: max(16px,1.05rem); }
+/* Normal weather is readable too; exceptional states remain the strongest visual signal. */
+.weather-current strong { font-size: clamp(25px,1.75rem,35px); font-weight: 900; }
+.weather-current > span { font-size: max(16px,1.02rem); font-weight: 700; }
+.weather-periods > div { font-size: max(14px,.9rem); }
+.weather-periods > div strong { font-size: max(18px,1.2rem); font-weight: 850; }
 
-<button class="btn" id="themeToggle" type="button">☾ Night</button>
-</div><div class="shell"><header class="top"><div><div class="brand">ADS <span class="brand-name">ANTHONY’S DISPATCH SYSTEM</span></div><div class="sub">Cloudflare Demo 003 · Pickup-anchored planning · Public-landmark simulation · NO REAL PATIENT DATA</div>
+/* Compact live cockpit — no storage key, status-stage, or routing changes. */
+.ads-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.shell{padding:8px 10px 44px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:5px 9px;gap:6px;border-radius:9px}
+.brand{font-size:16px;line-height:1.12}.brand-name{font-size:12px;letter-spacing:0}
+.top .manifest-service-day{font-size:13px;margin-top:2px;gap:3px 6px}
+.top .manifest-service-day .small,.top .manifest-service-day .tag{font-size:12px}
+.top #useTodayServiceDate{font-size:12px;padding:3px 5px;min-height:32px}
+.header-info{width:auto;margin:0;flex:0 0 auto;text-align:right}
+.header-info .flex{gap:2px;flex-direction:column;align-items:flex-end}.header-info .pill{font-size:10px;padding:2px 4px}
+.header-info #clockTop{font-size:clamp(21px,2vw,30px);white-space:nowrap}.header-info .small{font-size:11px}
+.mainnav.compact-driver-header{position:sticky;top:0;display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin-top:2px;padding:3px 0;z-index:8}
+.compact-nav-row{display:flex;align-items:center;gap:4px;min-width:0;flex-wrap:nowrap}
+.workspace-tabs{display:flex;gap:3px;flex:1;min-width:0;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}
+.mainnav .compact-nav-row .btn{font-size:14px;min-width:0;min-height:44px;white-space:nowrap;flex:0 0 auto;padding:5px 9px}
+#driverToolsToggle{flex:none}
+.driver-tools-panel{position:absolute;right:0;top:48px;z-index:15;width:min(640px,96vw);max-height:calc(100dvh - 100px);overflow:auto;overscroll-behavior:contain;padding:9px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 28px #0006}
+.driver-tools-panel[hidden]{display:none!important}
+.driver-tools-panel .toolbar,.driver-tools-panel .eta-toolbar{margin:5px 0;gap:5px;max-width:100%}
+.mainnav .driver-tools-panel .btn{font-size:max(14px,.85rem);min-width:0;min-height:44px;padding:7px 10px}
+.mainnav .driver-tools-panel .eta-toolbar #etaFreshness{flex:1 0 100%;font-size:max(14px,.9rem);overflow-wrap:anywhere}
+.compact-status-row{display:flex;align-items:center;flex-wrap:nowrap;gap:4px;min-width:0;overflow-x:auto;padding:0 0 2px}
+.compact-status-row .dispatch-current-run{display:flex;align-items:center;flex-wrap:nowrap;gap:4px;min-width:0;flex:1 1 auto;overflow-x:auto}
+.compact-status-row .dispatch-current-run .btn{min-width:0;min-height:44px;white-space:nowrap;font-size:14px;padding:5px 7px;flex:none}
+.compact-status-row .dispatch-current-run .ride-status{font-size:14px}
+.compact-status-row .dispatch-current-run .run-number{font-size:13px}
+.compact-status-row .next-pickup-drive{min-width:110px;padding:4px 6px;font-size:12px;white-space:nowrap;overflow:hidden;flex:1}
+.compact-status-row .next-pickup-drive strong{font-size:16px;white-space:nowrap}
+.compact-eta,.compact-shift-status{display:flex;flex-direction:column;flex:none;font-size:12px;line-height:1.2;font-weight:850;white-space:nowrap;padding:4px 6px;border:1px solid var(--border);border-radius:5px;color:var(--text);background:var(--surface)}
+.compact-eta{min-height:44px;justify-content:center;min-width:0;max-width:40vw}
+#etaBudgetBrief{font-size:11px;overflow-wrap:anywhere;white-space:normal}
+#etaQuickLabel{font-size:14px;font-weight:850}
+#etaQuickLabel[data-limited="true"]{color:#fff;background:#c01831;padding:2px 3px;border-radius:3px}
+.dispatch-panel{padding:7px}
+.dispatch-utility-strip{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-bottom:4px}
+.dispatch-inline-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.dispatch-inline-actions .btn,.dispatch-filters summary{font-size:14px;min-height:44px;padding:5px 8px}
+.dispatch-filters summary{display:flex;align-items:center;font-weight:750;cursor:pointer}
+.dispatch-filters[open]{padding:4px;border:1px solid var(--border);border-radius:6px}
+#dispatchVerifiedPhone{flex:1 1 auto;min-width:0}
+#dispatchVerifiedPhone .verified-phone{margin:0;padding:5px 8px}
+.compact-conflict{padding:6px 10px;margin:4px 0}.compact-conflict summary{font-weight:800;min-height:38px;cursor:pointer}
+.trip .run-mileage{font-size:max(14px,.9rem);font-weight:800;padding:.4rem .5rem}
+.trip .run-mileage strong{font-size:max(23px,1.6rem);font-weight:900;line-height:1.13;white-space:normal}
+.run-drive-time{border-top:1px solid currentColor;margin-top:.35rem;padding-top:.35rem}
+.run-drive-time small{font-size:12px;font-weight:650}
+.run-actions{display:grid;gap:.35rem;min-width:0}.route-option-btn{min-height:44px;font-weight:800}
+.ride-timing td{font-size:clamp(24px,1.7rem,34px);line-height:1.15;font-weight:900;overflow-wrap:anywhere}
+.ride-timing th{font-size:max(13px,.82rem)}.timing-detail{font-size:max(13px,.82rem);font-weight:650}
+.ride-timing .timing-plan>th,.ride-timing .timing-plan>td{background:var(--surface);color:var(--text);border-color:var(--border)}
+.ride-timing .timing-plan>th{border-inline-start-color:var(--accent)}
+.ride-office-time{font-size:max(14px,.9rem);font-weight:750}
+.trip .t,.trip .dropoff-col strong,.trip .earliest-pickup{font-size:clamp(18px,1.2rem,26px);font-weight:850}
+.trip .ride-scheduled-pickup>strong{font-size:clamp(23px,1.65rem,32px);white-space:normal}
+.pickup-leave-by strong{font-size:max(18px,1.1rem)}
+.pickup-timing-badge,.tag{font-size:max(15px,.95rem);font-weight:900;line-height:1.2}
+.trip:not(.done) .tag.red{background:#c01831;color:#fff}
+.trip:not(.done) .tag.purple{background:#7030b0;color:#fff}
+.trip:not(.done) .tag.yellow{background:#ffcf22;color:#352300}
+.trip:not(.done) .tag.green{background:#08784c;color:#fff}
+.trip.done>*{opacity:1!important}.trip.done .ride-status,.trip.done .status-options .ride-status{color:#f5f8fa}
+.trip.done .btn{background:#414d59;color:#fff}.trip.done .tag{color:#fff}
+.trip.done .ride-timing .timing-plan>*{background:#222930;color:#f5f8fa}
+.pickup-outlook-list .pickup-outlook-status[data-timing="late"][data-direction="Return"]{background:var(--row-return);border-color:var(--glance-purple-edge)}
+.pickup-outlook-list .pickup-outlook-status[data-timing="late"][data-direction="Return"] .pickup-timing-badge{background:#7030b0;color:#fff}
+.metric .m-value,.checkpoint-time{font-size:clamp(24px,1.75rem,34px);font-weight:900}
+@media(max-width:1000px){.rosthead,.trip{grid-template-columns:40px minmax(150px,.9fr) minmax(140px,1fr) minmax(140px,1fr) minmax(70px,.5fr) minmax(140px,1fr);min-width:760px;gap:5px}.trip .dispatch-rider-name{font-size:clamp(27px,1.9rem,35px)}}
+@media(max-width:700px){.rosthead{display:none}.trip{grid-template-columns:minmax(34px,auto) repeat(3,minmax(0,1fr));grid-template-rows:auto auto auto;min-width:0;align-items:start;gap:6px}.trip>div{grid-row:auto}.trip>div:nth-child(1){grid-column:1;grid-row:1}.trip>div:nth-child(2){grid-column:2 / 5;grid-row:1;display:flex;flex-wrap:wrap;column-gap:10px;align-items:center}.trip>div:nth-child(2) .name{flex-basis:100%}.trip>div:nth-child(2) .ride-scheduled-pickup,.trip>div:nth-child(2) .run-mileage{flex:1 1 110px}.trip>.ride-timing{grid-column:1/5;grid-row:2}.trip>.pickup-col{grid-column:1/3;grid-row:2;display:flex;flex-direction:column}.trip>.dropoff-col{grid-column:3/5;grid-row:2;display:flex;flex-direction:column}.trip>div:nth-last-child(2){grid-row:3;grid-column:1/2}.trip>.run-actions{grid-column:2/5;grid-row:3}.trip>.ride-timing + div:empty{display:none}.trip .dropoff-col .dropoff-times{display:block}.compact-status-row .next-pickup-drive{min-width:0}.compact-status-row .next-pickup-drive .muted{display:none}.compact-shift-status{display:none}.brand-name{display:none}.header-info .pill{display:flex}.header-info .small{display:none}}
+
+</style></head><body><div class="shell"><header class="top"><div><div class="brand">ADS <span class="brand-name">ANTHONY’S DISPATCH SYSTEM</span></div><div class="sub">Cloudflare Demo 003 · Pickup-anchored planning · Public-landmark simulation · NO REAL PATIENT DATA</div>
 <div class="manifest-service-day" aria-live="polite">
   <span class="small muted" id="manifestDateLabel" hidden>Manifest date</span>
   <time id="dispatchServiceDate" hidden></time>
@@ -374,20 +540,13 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   </div>
   <div class="small muted" id="planningClockTop" hidden></div>
 </div></header>
-<nav class="mainnav"><a class="btn" id="serenityHome" href="https://serenity-fleet-dispatch.trustworthybiscuit.chatgpt.site/">← ADS Home</a><button class="btn" data-tab="overview">Overview</button><button class="btn active" data-tab="dispatch">Dispatch</button><button class="btn" data-tab="customer">Customer</button><button class="btn" data-tab="settings">Settings</button><button class="btn" id="openAskDispatch">Ask Dispatch</button><a id="findGas" class="btn" href="https://www.gasbuddy.com/" target="_blank" rel="noopener noreferrer" aria-label="Find Gas on GasBuddy (opens in a new tab)">Find Gas</a><div class="eta-toolbar" aria-label="Traffic estimates"><button class="btn primary" id="updateEtas" title="Use available device location and refresh all remaining routes">Update ETAs</button><span id="etaFreshness" role="status">Traffic last updated: —</span><span id="etaBudgetBrief" class="small" style="font-weight:750">ADS requests: —</span>
+<nav class="mainnav compact-driver-header"><div class="compact-nav-row"><div class="workspace-tabs"><a class="btn" id="serenityHome" href="https://serenity-fleet-dispatch.trustworthybiscuit.chatgpt.site/">← ADS Home</a><button class="btn" data-tab="overview">Overview</button><button class="btn active" data-tab="dispatch">Dispatch</button><button class="btn" data-tab="customer">Customer</button><button class="btn" data-tab="settings">Settings</button></div><button class="btn" id="driverToolsToggle" type="button" aria-expanded="false" aria-controls="driverToolsPanel">Tools ⋯</button></div><div id="driverToolsPanel" class="driver-tools-panel" hidden><button class="btn" id="themeToggle" type="button">☾ Night</button><button class="btn" id="openAskDispatch">Ask Dispatch</button><a id="findGas" class="btn" href="https://www.gasbuddy.com/" target="_blank" rel="noopener noreferrer" aria-label="Find Gas on GasBuddy (opens in a new tab)">Find Gas</a><div class="eta-toolbar" aria-label="Traffic estimates"><button class="btn primary" id="updateEtas" title="Use available device location and refresh all remaining routes">Update ETAs</button><span id="etaFreshness" role="status">Traffic last updated: —</span>
   <div class="text-size-controls" role="group" aria-label="Text size">
     <span id="textSizeValue" role="status">Text size 100%</span>
     <button class="btn" id="textSizeDown" type="button" aria-label="Decrease text size by 10 percentage points">↓</button>
     <button class="btn" id="textSizeUp" type="button" aria-label="Increase text size by 10 percentage points">↑</button>
   </div>
-</div><aside id="pickupReminder" class="pickup-reminder" style="flex-basis:100%;margin:0" hidden aria-label="Pickup message reminder"><div role="status" aria-live="polite"><strong id="pickupReminderTitle"></strong><div id="pickupReminderDetail" class="small"></div></div><div class="actions"><button class="btn primary" id="pickupReminderReview">Review Draft</button><button class="btn" id="pickupReminderDismiss">Skip</button></div></aside><aside id="latePickupReminder" class="pickup-reminder" hidden aria-label="Late pickup warning">
-  <div><strong id="latePickupTitle" role="status"></strong><div id="latePickupDetail" class="small"></div></div>
-  <div class="actions">
-    <button class="btn primary" id="latePickupReview" type="button">Review Late Text</button>
-    <button class="btn" id="latePickupDismiss" type="button">Ignore This Warning</button>
-    <button class="btn" id="latePickupMute" type="button" title="Mute late pickup warnings for this service day">Ignore All Warnings</button>
-  </div>
-</aside><div class="dispatch-current-run" id="dispatchCurrentRun" role="group" aria-label="Run status"></div></nav><div id="routingBrief" class="micro muted" role="status" style="margin:8px 0">Saved travel estimates · Google routing not active</div>
+</div><div id="routingBrief" class="micro muted" role="status" style="margin:8px 0">Saved travel estimates · Google routing not active</div>
 <div class="toolbar" id="workSessionActions">
   <button class="btn warn" id="shift" type="button" aria-describedby="workShiftStatus">Start Shift</button>
   <span class="small muted" id="workShiftStatus" role="status" hidden></span>
@@ -404,7 +563,14 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   <span class="small muted" id="workActivityRecovery" role="status" hidden></span>
 </div>
 <div class="toolbar workspace-actions"><button class="btn" id="refresh">Update Day</button><button class="btn" id="routingRefresh" hidden>Refresh Traffic</button><button class="btn" id="undo">Undo Last</button><button class="btn" id="uploadNewManifest">Upload New Manifest</button><button class="btn" type="button" id="connectManifestDemo" aria-describedby="manifestDemoStatus" hidden>Open Test Demo</button><button class="btn" id="changeManifest">Change Existing Manifest</button><button class="btn danger" id="clearManifest" type="button">Clear Manifest</button></div>
-
+</div><div class="compact-status-row"><div class="dispatch-current-run" id="dispatchCurrentRun" role="group" aria-label="Run status"></div><button class="compact-eta" id="etaQuickStatus" type="button" aria-label="Open routing budget and status"><span id="etaQuickLabel">Traffic · —</span><span id="etaBudgetBrief">ADS requests: —</span></button><span id="compactShiftStatus" class="compact-shift-status" role="status"></span></div><aside id="pickupReminder" class="pickup-reminder" style="flex-basis:100%;margin:0" hidden aria-label="Pickup message reminder"><div role="status" aria-live="polite"><strong id="pickupReminderTitle"></strong><div id="pickupReminderDetail" class="small"></div></div><div class="actions"><button class="btn primary" id="pickupReminderReview">Review Draft</button><button class="btn" id="pickupReminderDismiss">Skip</button></div></aside><aside id="latePickupReminder" class="pickup-reminder" hidden aria-label="Late pickup warning">
+  <div><strong id="latePickupTitle" role="status"></strong><div id="latePickupDetail" class="small"></div></div>
+  <div class="actions">
+    <button class="btn primary" id="latePickupReview" type="button">Review Late Text</button>
+    <button class="btn" id="latePickupDismiss" type="button">Ignore This Warning</button>
+    <button class="btn" id="latePickupMute" type="button" title="Mute late pickup warnings for this service day">Ignore All Warnings</button>
+  </div>
+</aside></nav>
 <dialog id="driverTaskDialog" class="panel" aria-labelledby="driverTaskTitle">
   <div class="section-heading">
     <h2 id="driverTaskTitle">What are you doing?</h2>
@@ -415,7 +581,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   <div id="driverTaskOptions"></div>
 </dialog>
 <p class="small muted" id="manifestDemoStatus" role="status" hidden></p>
-<main id="overview" class="page"><div class="section-heading"><div><h1>Day overview</h1><p class="small muted">Your daily totals, forecast and progress.</p></div><div class="actions"><button class="btn primary" id="endOfDayReport" type="button">End of Day Report</button><button class="btn" id="exportPayrollHours" type="button">Export Payroll Hours</button></div></div><p id="payrollExportStatus" class="small muted" role="status"></p>
+<main id="overview" class="page"><div class="section-heading"><div><h1>Day overview</h1><p class="small muted">Your daily totals, forecast and progress.</p></div><div class="actions"><button class="btn primary" id="endOfDayReport" type="button">End of Day Report</button><button class="btn" id="exportPayrollHours" type="button">Export Payroll Hours</button></div></div><p id="payrollExportStatus" class="small muted" role="status"></p><section id="overviewImportant" class="overview-important" aria-label="Important driving notices" hidden><div id="overviewWeatherSlot" class="overview-notice-slot" hidden><div class="overview-notice-heading" id="overviewWeatherHeading">Weather alerts</div></div><div id="overviewDrivingSlot" class="overview-notice-slot" hidden></div></section>
 <section class="panel pickup-outlook" aria-labelledby="pickupOutlookTitle">
   <div id="pickupOutlookSummary" class="pickup-outlook-summary pickup-outlook-status">
     <h2 id="pickupOutlookTitle">Upcoming pickup delays</h2>
@@ -424,7 +590,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   <div id="pickupOutlook"></div>
 </section>
 <div class="metrics"><div class="metric"><div class="m-title">Progress</div><div class="m-value" id="mProgress">0 / 8</div></div><div class="metric"><div class="m-title">Next pickup variance</div><div class="m-value" id="mVariance">—</div></div><div class="metric"><div class="m-title">Remaining trips</div><div class="m-value" id="mRemaining">8</div></div><div class="metric"><div class="m-title">Shift duration</div><div class="m-value" id="mShift">—</div></div><div class="metric"><div class="m-title">Projected home</div><div class="m-value" id="mHome">—</div></div></div><section class="panel"><div class="paneltitle">DAILY TIMING · ESTIMATED</div><div class="checkpoints" id="checkpoints"></div></section>
-<div class="grid overview-grid"><div><div class="panel" id="activePanel"></div><div class="panel" id="revenuePanel"><div class="revenuehead"><div><div class="paneltitle" style="margin-bottom:2px">REVENUE</div><div class="small muted">Driver income · Vehicle revenue</div></div><button type="button" class="btn" id="revenueToggle" aria-expanded="false" aria-controls="revenueBody">Show ▾</button></div><div class="revenue-at-a-glance" id="revenueSummary" aria-label="Revenue summary"></div><div id="revenueBody" hidden></div></div><div class="panel"><div class="paneltitle">COMPLETIONS</div><div id="dayCounts" class="actions"></div></div></div><div><section class="weather-card" aria-label="Bay Shore weather forecast"><div class="weather-head"><strong>Bay Shore weather</strong><button class="btn" id="weatherRefresh" type="button">Refresh</button></div><div id="weatherBody"><span class="small muted">Loading forecast…</span></div><div id="weatherAlerts" class="weather-alerts"></div><div id="weatherUpdated" class="weather-updated"></div></section><section class="panel driving-outlook" aria-labelledby="drivingOutlookTitle">
+<div class="grid overview-grid"><div><div class="panel" id="activePanel"></div><div class="panel" id="revenuePanel"><div class="revenuehead"><div><div class="paneltitle" style="margin-bottom:2px">REVENUE</div><div class="small muted">Driver income · Vehicle revenue</div></div><button type="button" class="btn" id="revenueToggle" aria-expanded="false" aria-controls="revenueBody">Show ▾</button></div><div class="revenue-at-a-glance" id="revenueSummary" aria-label="Revenue summary"></div><div id="revenueBody" hidden></div></div><div class="panel"><div class="paneltitle">COMPLETIONS</div><div id="dayCounts" class="actions"></div></div></div><div><section class="weather-card" aria-label="Bay Shore weather forecast"><div class="weather-head"><strong>Bay Shore weather</strong><button class="btn" id="weatherRefresh" type="button">Refresh</button></div><div id="weatherBody"><span class="small muted">Loading forecast…</span></div><div id="weatherAlertsHome"><div id="weatherAlerts" class="weather-alerts"></div></div><div id="weatherUpdated" class="weather-updated"></div></section><section class="panel driving-outlook" id="drivingOutlookCard" aria-labelledby="drivingOutlookTitle">
   <h3 id="drivingOutlookTitle">Driving outlook</h3>
   <div id="drivingOutlook" class="driving-outlook-glance"></div>
   <details class="driving-outlook-details">
@@ -432,8 +598,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
     <div id="drivingOutlookDetails"></div>
   </details>
   <div class="driving-outlook-links"><a href="https://511ny.org/" target="_blank" rel="noopener noreferrer">511NY live traffic &amp; closures</a></div>
-</section><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
-<main id="dispatch" class="page hidden"><section class="panel dispatch-panel"><div class="section-heading"><div><h1>Dispatch</h1><p class="small muted">Full-day schedule · Tap a run for Customer · Hold ◇ for corrections</p></div><button type="button" class="btn warn" id="dayPhoneCheck" hidden>Check phone numbers</button></div><div id="dispatchVerifiedPhone"></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><div class="notice" id="pickupConflicts" role="status" hidden></div><div class="rosthead"><span>Run</span><span>Trip details</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Leave-now ETAs</button></div><p id="leaveNowNote" class="small muted"></p><div id="roster"></div></div></section></main>
+</section><div id="drivingOutlookHome"></div><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
+<main id="dispatch" class="page hidden"><section class="panel dispatch-panel" aria-label="Dispatch"><h1 class="ads-sr-only">Dispatch</h1><div class="dispatch-utility-strip"><div class="dispatch-inline-actions"><button class="btn" id="toggleCompleted" type="button" aria-pressed="false">Hide Completed</button><button type="button" class="btn warn" id="dayPhoneCheck" hidden>Check phone numbers</button><details class="dispatch-filters"><summary>Filter runs</summary><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div></details><details class="dispatch-filters"><summary>ETA options</summary><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Route options</button></div><p id="leaveNowNote" class="small muted"></p></details></div><div id="dispatchVerifiedPhone"></div></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><details class="notice compact-conflict" id="pickupConflicts" hidden><summary id="pickupConflictSummary" role="status"></summary><div id="pickupConflictDetails"></div></details><div class="rosthead"><span>Run</span><span>Trip details</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div id="roster"></div></div></section></main>
 <main id="customer" class="page hidden"><div class="grid"><div class="panel"><div id="customerMain"></div><div class="actions" style="margin-top:14px"><button class="btn" id="reportAddress">Report Wrong Address ◇</button><button class="btn" id="pickupGuidanceButton">Pickup Guidance</button></div><p id="addressReportHint" class="small muted" role="status"></p><section id="savedAddressCorrections" hidden></section></div><div class="panel"><section aria-labelledby="customerNotepad"><h2 class="paneltitle" id="customerNotepad" tabindex="-1">Driver notepad</h2><p class="notes-review-status" id="notesReviewStatus" role="status" hidden></p><div id="savedCustomerNotes" hidden><strong>Saved customer notes</strong><p id="savedCustomerNotesText"></p></div><div class="field"><label for="notes" id="notesLabel">Run notes</label><textarea id="notes" maxlength="2000" placeholder="Door, pickup point, call preference…"></textarea></div><div class="actions" id="noteDraftActions"><button class="btn primary" id="saveNotes">Save Notes</button><button class="btn" id="saveFutureNotes" type="button">Save for Future Rides</button><button class="btn" id="cleanNoteDraft" type="button" aria-controls="notes">Clean Up Draft</button><button class="btn" id="restoreNoteDraft" type="button" hidden>Restore Original</button><button class="btn" id="markNotesReviewed" type="button" hidden>Mark notes reviewed</button></div><div class="small muted" id="noteCleanupStatus" role="status"></div></section><div class="field"><label for="phone">Verified phone</label><input id="phone" type="tel" autocomplete="off" placeholder="Phone number"></div><p id="contactStatus" class="small" role="status"></p><div class="actions"><button class="btn" id="savePhone">Save Verified Number</button><button class="btn" id="linkRider" type="button">Link Saved Customer</button></div><p id="copyPhoneFeedback" class="small muted" role="status"></p>
 <fieldset class="phone-type-settings"><legend>Phone types</legend><div class="phone-type-fields"><div class="field"><label for="phoneTypeHome">Home</label><input id="phoneTypeHome" type="tel" autocomplete="off" maxlength="32" disabled><button class="btn copy-phone" id="copyPhoneTypeHome" type="button" aria-label="Copy home phone number" disabled>Copy</button></div><div class="field"><label for="phoneTypeCell">Cell</label><input id="phoneTypeCell" type="tel" autocomplete="off" maxlength="32" disabled><button class="btn copy-phone" id="copyPhoneTypeCell" type="button" aria-label="Copy cell phone number" disabled>Copy</button></div><div class="field"><label for="phoneTypeFacility">Facility</label><input id="phoneTypeFacility" type="tel" autocomplete="off" maxlength="32" disabled><button class="btn copy-phone" id="copyPhoneTypeFacility" type="button" aria-label="Copy facility phone number" disabled>Copy</button></div></div><button class="btn" id="savePhoneTypes" type="button" disabled>Save Phone Types</button><p id="phoneTypeFeedback" class="small muted" role="status"></p></fieldset><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
 <div class="actions" aria-label="Message language"><button class="btn" id="messageEn" aria-pressed="true">English</button><button class="btn" id="messageEs" aria-pressed="false">Español</button></div>
@@ -534,7 +700,7 @@ function adjustTextSize(change){
 }
 let routingProvider=null,pickupReminderController=null,addressReportController=null,payrollHoursController=null,workActivityController=null;
 let manifestDemoBridge=null;
-let selectedTab='dispatch',revenueOpen=false,rosterFilter='All',lastRenderedTime=null,selectedMessageType='10',lastRenderedDate=null;const $=id=>document.getElementById(id);function persist(){try{localStorage.setItem(STORE,JSON.stringify(state))}catch(e){console.warn('Local save unavailable',e)}workActivityController?.capture()}
+let selectedTab='dispatch',revenueOpen=false,rosterFilter='All',hideCompleted=false,lastRenderedTime=null,selectedMessageType='10',lastRenderedDate=null;const $=id=>document.getElementById(id);function persist(){try{localStorage.setItem(STORE,JSON.stringify(state))}catch(e){console.warn('Local save unavailable',e)}workActivityController?.capture()}
 function change(label,fn){const previous=deep(state);previous.events=previous.events.map(({restore,...e})=>e);state.clock=currentTime();fn();state.seq=(state.seq||0)+1;state.events.push({seq:state.seq,time:state.clock,label,restore:previous});if(state.events.length>100)state.events=state.events.slice(-100);payrollHoursController?.record(previous,label);persist();render()}
 function clearCurrentManifest(){
   const count=state.trips.length;
@@ -880,7 +1046,7 @@ function runMileageBox(trip){
   const estimated=distance&&!['Saved loaded mileage','Google Routes · pickup to drop-off'].includes(distance.source);
   return '<div class="run-mileage" title="'+esc(distance?.source??'Use Update ETAs or enter pickup-to-drop-off mileage in trip corrections.')+'">'+
     (estimated?'Est. run mileage':'Run mileage')+'<strong>'+
-    (distance?distance.miles.toFixed(1)+' mi':'Unavailable')+'</strong></div>';
+    (distance?distance.miles.toFixed(1)+' mi':'Unavailable')+'</strong><div class="run-drive-time">'+(rideLeg(trip).remaining?'Est. remaining drive':'Est. drive time')+'<strong>'+esc(Number.isFinite(rideLeg(trip).minutes)?duration(rideLeg(trip).minutes):'Unavailable')+'</strong><small>'+(rideLeg(trip).google?'Google route':rideLeg(trip).rough?'Rough estimate':'Saved drive time')+'</small></div></div>';
 }
 function tripRevenue(trip){
   const saved=fareCents(trip.fare);
@@ -930,6 +1096,7 @@ function renderShiftControl(now){
   const linked=linkedWorkClock();
   $('shift').textContent=linked?(workClockRunning?'End Shift':'Start Shift'):
     state.shift.start===null?'Start Shift':state.shift.end===null?'End Shift · Hold to Correct':'Reopen Shift · Hold to Correct';
+  $('compactShiftStatus').textContent=linked?(workClockRunning?'Shift on':workClockFinished?'Shift ended':'Shift off'):(shift.open?'Shift on':shift.minutes!==null?'Shift ended':'Shift off');
   const status=$('workShiftStatus');
   status.hidden=!linked;
   status.textContent=workClockRunning?'Shift in progress · Recording in Payroll':
@@ -1444,6 +1611,18 @@ function continuousPickupBox(trip,forecast){
     'If driving straight through'+(time===null?'':'<strong>'+fmt(time)+day+'</strong>')+
     '<small>'+details.filter(Boolean).join(' · ')+'</small></div>';
 }
+function alternativeRouteButton(trip){
+  return showLeaveNow&&!trip.outcome&&trip.status<2?'<button type="button" class="btn route-option-btn" data-route-options="'+esc(trip.id)+'" aria-label="Straight-through ETA options for '+esc(trip.id)+'">Straight-through ETA</button>':'';
+}
+function openAlternativeRoute(trip){
+  if(!state.trips.includes(trip)||trip.outcome||trip.status>=2||!showLeaveNow)return;
+  const now=currentTime(),clock=forecastTime(now);
+  const straight=project(clock,now,{skipPickupWait:true})[trip.id],direct=project(clock,now)[trip.id];
+  modal('ETA options · '+trip.id,'<p>'+esc(dispatchFirstName(trip)||trip.kind)+'</p>'+continuousPickupBox(trip,straight)+
+    (Number.isFinite(straight?.drop)?'<p><strong>Est. drop-off '+fmt(straight.drop)+'</strong></p>':'')+
+    (!previewingServiceDay()?(trip.status===0?pendingTiming(trip,direct,true):leaveNowComparison(direct,trip)+leaveNowComparison(direct,trip,true)):'')+
+    '<p class="small muted">Planning comparison only. Does not change run order or request more Google routes.</p>');
+}
 function scheduledPickupBox(trip,forecast){
   const estimate=pickupDepartureEstimate(trip,forecast);
   let action='';
@@ -1483,7 +1662,7 @@ function renderPickupOutlook(trips,forecasts){
     const estimate=isLate?' · ETA '+fmt(eta)+(days>0?' (+'+days+'d)':''):'';
     const context=forecast?.pickupOverdueSince!=null?' · Pickup ETA expired':forecast?.waitingForEta?' · Waiting on earlier run':
       isLate&&orderPending?' · Order pending':isLate&&forecast.pickupRough?' · Rough ETA':'';
-    return '<li class="pickup-outlook-status" data-timing="'+timing.timing+'" data-shade="'+timing.shade+'">'+
+    return '<li class="pickup-outlook-status" data-direction="'+esc(trip.kind)+'" data-timing="'+timing.timing+'" data-shade="'+timing.shade+'">'+
       '<div class="pickup-outlook-rider"><strong>'+esc(trip.who)+'</strong>'+
       '<small>'+esc(trip.id)+' · '+esc(trip.kind)+'</small><small>'+details+estimate+context+'</small></div>'+
       pickupTimingMarkup(timing)+'</li>';
@@ -1715,7 +1894,7 @@ function requestTime(title,label,initial,apply){
     apply(time);
   };
 }
-function modal(title,body,buttons){$('modalRoot').hidden=false;$('modalRoot').innerHTML='<div class="modalshade"><div class="modal"><h3>'+esc(title)+'</h3>'+body+'<div class="toolbar" style="margin-top:14px">'+(buttons||'<button class="btn" id="closeModal">Close</button>')+'</div></div></div>';$('closeModal')?.addEventListener('click',closeModal);$('modalRoot').querySelector('.modalshade').addEventListener('click',e=>{
+function modal(title,body,buttons){$('modalRoot').hidden=false;$('modalRoot').innerHTML='<div class="modalshade"><div class="modal" role="dialog" aria-modal="true"><h3>'+esc(title)+'</h3>'+body+'<div class="toolbar" style="margin-top:14px">'+(buttons||'<button class="btn" id="closeModal">Close</button>')+'</div></div></div>';$('closeModal')?.addEventListener('click',closeModal);$('modalRoot').querySelector('.modalshade').addEventListener('click',e=>{
   const adjust=e.target.closest('[data-quick-id]');
   if(adjust){adjustQuickField($(adjust.dataset.quickId),adjust.dataset.step);return;}
   if(e.target.classList.contains('modalshade'))closeModal();
@@ -1733,9 +1912,48 @@ function matchingReturnRun(trip){
     ManifestImport.isReturn(trip,candidate));
   return matches.length===1?matches[0]:null;
 }
+const cancellationOutcomes=['Canceled in Advance','Canceled at Door','No Show'];
+function cancelOutcomeAllowed(trip,outcome,correction=false){
+  if(correction&&trip&&Number.isInteger(trip.status)){if(outcome==='Canceled in Advance')return true;if(outcome==='Canceled at Door')return trip.status>=2;}
+  if(!trip||trip.outcome||!Number.isInteger(trip.status))return false;
+  if(outcome==='Canceled in Advance')return trip.status>=0&&trip.status<2;
+  return (outcome==='Canceled at Door'||outcome==='No Show')&&trip.status===2;
+}
+function cancelControlMarkup(trip,id,correction=false){
+  if(!cancellationOutcomes.some(outcome=>cancelOutcomeAllowed(trip,outcome,correction)))return '';
+  return '<button type="button" class="btn danger cancel-run-control" id="'+esc(id)+'" aria-haspopup="dialog" aria-description="Tap to review cancellation; press and hold for cancellation types.">Cancel Run ◇</button>';
+}
+function openCancelChoices(trip,correction=false){
+  if(!state.trips.includes(trip)||!cancellationOutcomes.some(outcome=>cancelOutcomeAllowed(trip,outcome,correction)))return;
+  const atPickup=trip.status===2;
+  modal('Cancellation options · '+trip.id,
+    '<p>'+esc(trip.riderName||trip.who)+'</p><div class="cancel-outcome-menu">'+cancellationOutcomes.map(outcome=>{
+      const allowed=cancelOutcomeAllowed(trip,outcome,correction);
+      const explanation=outcome==='Canceled in Advance'?(correction?'Correct previously recorded outcome':atPickup?'Available before arrival':'Before arrival at pickup'):
+        outcome==='Canceled at Door'?'After arrival, before departing':'Rider did not appear at pickup';
+      return '<button type="button" class="btn cancel-choice'+(allowed?' danger':'')+'" data-cancel-outcome="'+esc(outcome)+'"'+(allowed?'':' disabled')+'><strong>'+esc(outcome)+'</strong><small>'+esc(explanation)+'</small></button>';
+    }).join('')+'</div><p class="small muted">'+(correction?'Corrections preserve audit history and can be undone.':atPickup?'You are at pickup. Choose at-door cancellation or no show.':'Arrival must be recorded before canceling at the door or recording a no-show.')+'</p>');
+  $('modalRoot').querySelectorAll('[data-cancel-outcome]').forEach(button=>{
+    button.onclick=()=>requestRunOutcome(trip,button.dataset.cancelOutcome,correction);
+  });
+}
+function wireCancelControl(button,trip,correction=false){
+  if(!button||!trip)return;
+  const showOptions=()=>openCancelChoices(trip,correction);
+  button.onclick=event=>{
+    event?.stopPropagation?.();
+    if(event?.detail===0){showOptions();return;}
+    if(correction&&trip.status>2){showOptions();return;}
+    requestRunOutcome(trip,trip.status===2?'Canceled at Door':'Canceled in Advance',correction);
+  };
+  installHold(button,showOptions);
+  button.title='Tap to review cancellation. Hold for cancellation options.';
+  button.setAttribute('aria-description','Tap to review cancellation. Press and hold, or activate with the keyboard, for all cancellation options.');
+  button.onkeydown=event=>{if((event.shiftKey&&event.key==='F10')||event.key==='ContextMenu'){event.preventDefault();showOptions();}};
+}
 function modifyOutcome(trip,outcome,returnTrip=null){
   if(!state.trips.includes(trip))return;
-  if(outcome==='No Show'&&(trip.outcome||trip.status!==2)){toast('No Show is available after Arrived at Pickup and before On Board');return;}
+  if(outcome==='No Show'&&(trip.outcome||trip.status!==2)){toast('Record arrival at pickup first.');return;}
   if(outcome==='Canceled at Door'&&trip.status<2){toast('Arrive at pickup first');return;}
   if(returnTrip&&matchingReturnRun(trip)!==returnTrip){toast('The return changed. Review the cancellation again.');return;}
   routingProvider?.invalidate?.();
@@ -1753,9 +1971,9 @@ function modifyOutcome(trip,outcome,returnTrip=null){
   });
   toast(returnTrip?'Outbound and return canceled · Undo available':outcome+' · Undo available');
 }
-function requestRunOutcome(trip,outcome){
-  if(!trip)return;
-  if(outcome==='Canceled at Door'&&trip.status<2){toast('Arrive at pickup first');return;}
+function requestRunOutcome(trip,outcome,correction=false){
+  if(!trip||!state.trips.includes(trip))return;
+  if(!cancelOutcomeAllowed(trip,outcome,correction)){toast('That cancellation type is unavailable at the current trip stage.');return;}
   const returnTrip=outcome.startsWith('Canceled')?matchingReturnRun(trip):null;
   modal(outcome==='No Show'?'Record a no-show?':'Cancel run '+trip.id+'?',
     '<p>'+esc(trip.id+' · '+(trip.riderName||trip.who)+' · '+outcome)+'</p>'+
@@ -1764,8 +1982,8 @@ function requestRunOutcome(trip,outcome){
     (outcome==='No Show'?'Record No Show':returnTrip?'Cancel Outbound Only':'Cancel Run')+'</button>'+
     (returnTrip?'<button type="button" class="btn danger" id="confirmCancelBoth">Cancel Outbound and Return</button>':'')+
     '<button type="button" class="btn" id="closeModal">Back</button>');
-  $('confirmCancelRun').onclick=()=>{closeModal();modifyOutcome(trip,outcome);};
-  if(returnTrip)$('confirmCancelBoth').onclick=()=>{closeModal();modifyOutcome(trip,outcome,returnTrip);};
+  $('confirmCancelRun').onclick=()=>{closeModal();if(cancelOutcomeAllowed(trip,outcome,correction))modifyOutcome(trip,outcome);};
+  if(returnTrip)$('confirmCancelBoth').onclick=()=>{closeModal();if(cancelOutcomeAllowed(trip,outcome,correction))modifyOutcome(trip,outcome,returnTrip);};
 }
 function connectionLabel(p){
   if(!p.connection?.sameStop)return '';
@@ -1968,8 +2186,8 @@ function drivingEventLine(event,summary=false){
     areas.slice(0,2).join(', ')+' +'+(areas.length-2):areas.join(', ');
   const scope=[district,displayedAreas].filter(Boolean).join(' · ')||'Regional';
   const date=outlookDate(start)+(start===finish?'':'–'+outlookDate(finish));
-  return '<li class="driving-outlook-event"><strong>'+esc(label)+'</strong>'+
-    '<small>'+esc([category,scope,summary?'':date,time].filter(Boolean).join(' · '))+'</small>'+
+  return '<li class="driving-outlook-event" data-impact="'+esc(impact)+'"><strong class="driving-event-category">'+esc(category)+'</strong><strong class="driving-event-label">'+esc(label)+'</strong>'+
+    '<small>'+esc([scope,summary?'':date,time].filter(Boolean).join(' · '))+'</small>'+
     '<span>'+esc(reason)+'</span>'+(summary?'':'<small>'+esc(drivingImpactLabel[impact])+' · '+drivingSource(source,'Source')+'</small>')+'</li>';
 }
 function renderDrivingOutlook(){
@@ -2002,9 +2220,12 @@ function renderDrivingOutlook(){
     (covered.length?covered.length+' of '+(covered.length+missing.length)+' district calendars checked':'No district calendars verified')+
     (unresolved.length?' · '+unresolved.length+' '+(unresolved.length===1?'stop town':'stop towns')+' to check':''):'';
   panel.dataset.outlook=impact==='lighter'?'lighter':impact?'change':next?'upcoming':'normal';
+  panel.dataset.important=String(current.length>0);
+  const categories=[...new Set(current.map(event=>event.category))];
   panel.innerHTML='<div class="driving-outlook-date">'+(day===today?'Today':'Service day')+' · '+esc(outlookDate(day))+'</div>'+
     (scope?'<div class="driving-outlook-scope">'+esc(scope)+'</div>':'')+
-    '<strong class="driving-outlook-headline">'+esc(headline)+'</strong>'+
+    '<strong class="driving-outlook-headline">'+esc(categories.length?categories.join(' · '):headline)+'</strong>'+
+    (categories.length?'<div class="driving-impact-subtitle">'+esc(headline)+'</div>':'')+
     (current.length?'<ul class="driving-outlook-events">'+current.slice(0,2).map(event=>drivingEventLine(event,true)).join('')+'</ul>':'')+
     (current.length>2?'<p class="driving-outlook-next">+'+(current.length-2)+' more in details</p>':'')+
     (next?'<p class="driving-outlook-next"><strong>Next · '+esc(outlookDate(next.start))+'</strong> · '+
@@ -2020,6 +2241,24 @@ function renderDrivingOutlook(){
     '<p>'+drivingSource(drivingFederalCalendar.source,'Federal holiday calendar')+'</p>';
   panel.dataset.scope=scopeKey;
 }
+function syncOverviewAlerts(){
+  const weather=$('weatherAlerts'),driving=$('drivingOutlookCard');
+  const weatherSlot=$('overviewWeatherSlot'),drivingSlot=$('overviewDrivingSlot');
+  const weatherImportant=weather?.dataset.important==='true';
+  const drivingImportant=$('drivingOutlook')?.dataset.important==='true';
+  if(!weather||!driving||!weatherSlot||!drivingSlot)return;
+  const weatherTarget=weatherImportant?weatherSlot:$('weatherAlertsHome');
+  const drivingTarget=drivingImportant?drivingSlot:$('drivingOutlookHome');
+  if(weather.parentElement!==weatherTarget)weatherTarget.append?.(weather);
+  if(driving.parentElement!==drivingTarget)drivingTarget.append?.(driving);
+  weatherSlot.hidden=!weatherImportant;drivingSlot.hidden=!drivingImportant;
+  $('overviewImportant').hidden=!(weatherImportant||drivingImportant);
+}
+function weatherNoticeMarkup(activeAlerts,warnings){
+  const official=(activeAlerts??[]).map(alert=>'<div class="weather-warning" data-alert-kind="official"><strong>'+esc(alert.event||'NWS weather alert')+'</strong>'+(alert.headline&&alert.headline!==alert.event?'<span>'+esc(alert.headline)+'</span>':'')+'</div>').join('');
+  const forecast=warnings.map(w=>{const [headline,...detail]=w.split(' · ');return '<div class="weather-warning" data-alert-kind="forecast"><strong>'+esc(headline)+'</strong>'+(detail.length?'<span>'+esc(detail.join(' · '))+'</span>':'')+'</div>';}).join('');
+  return official+forecast+(activeAlerts?.length?'':activeAlerts?'<div class="weather-alert-clear">No active NWS alerts for Bay Shore.</div>':'<div class="muted">Weather alert check unavailable.</div>');
+}
 function renderWeather(){
   renderDrivingOutlook();
   const body=$('weatherBody'),meta=$('weatherUpdated'),alerts=$('weatherAlerts');
@@ -2028,15 +2267,17 @@ function renderWeather(){
   $('weatherRefresh').textContent=weatherBusy?'Updating…':'Refresh';
   if(!weatherData){
     body.innerHTML='<div class="small muted">'+(weatherBusy?'Loading forecast…':'Forecast unavailable. Tap Refresh to try again.')+'</div>';
-    meta.textContent='Bay Shore, NY · National Weather Service';alerts.innerHTML='';return;
+    meta.textContent='Bay Shore, NY · National Weather Service';alerts.innerHTML='';alerts.dataset.important='false';syncOverviewAlerts();return;
   }
   const now=Date.now(),summary=weatherSummary(weatherData.periods,now),current=summary.current;
   const stale=now-weatherData.fetchedAt>45*60*1000||weatherParts(now).day!==weatherParts(weatherData.fetchedAt).day;
   body.innerHTML=(current?'<div class="weather-current"><strong>'+weatherF(current)+'°F</strong><span>'+esc(current.shortForecast)+'<span class="muted"> · Wind '+esc(current.windSpeed)+'</span></span></div>':'<div class="small muted">Hourly forecast expired.</div>')+
     '<div class="weather-periods">'+summary.blocks.map(b=>'<div><span class="weather-label">'+b.label+'</span><strong>'+esc(b.text)+'</strong><span>'+esc(b.condition)+(b.rain!=null?' · '+b.rain+'% precip.':'')+'</span></div>').join('')+'</div>';
   const activeAlerts=Array.isArray(weatherData.alerts)?weatherData.alerts.filter(a=>!a.expires||Date.parse(a.expires)>now):null;
-  alerts.innerHTML=(activeAlerts?.length?activeAlerts.map(a=>'<div class="weather-warning">'+esc(a.headline||a.event)+'</div>').join(''):activeAlerts?'<div class="weather-alert-clear">No active NWS alerts for Bay Shore.</div>':'<div class="muted">Weather alert check unavailable.</div>')+
-    summary.warnings.map(w=>'<div class="weather-warning">'+esc(w)+'</div>').join('');
+  alerts.innerHTML=weatherNoticeMarkup(activeAlerts,summary.warnings);
+  alerts.dataset.important=String(!!(activeAlerts?.length||summary.warnings.length));
+  $('overviewWeatherHeading').textContent='Weather alerts · '+(stale?'Saved forecast · Stale':weatherError?'Saved forecast · Refresh unavailable':'Today · NWS');
+  syncOverviewAlerts();
   const checked=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}).format(new Date(weatherData.fetchedAt));
   meta.textContent=(weatherError?'Refresh unavailable · Saved forecast · ':stale?'Saved forecast · Stale · ':'')+'Checked '+checked+' · NWS · Bay Shore';
 }
@@ -2079,12 +2320,12 @@ lastRenderedTime=now;lastRenderedDate=localServiceDate();
 renderDispatchDate(lastRenderedDate);
 const focus=refreshOnly?document.activeElement:null;
 const proj=project(clock,now),unfinished=state.trips.filter(t=>!t.outcome&&t.status<6),finished=state.trips.filter(t=>t.outcome||t.status===6),next=unfinished[0];
-const continuous=selectedTab==='dispatch'&&unfinished.some(t=>t.status===0)?project(clock,now,{skipPickupWait:true}):null;
 renderPickupOutlook(unfinished,proj);
 const dropTrip=lastFinishedRun();
 const home=arrivalHomeEstimate(unfinished,proj,clock);
 const gapOrigins=approachOrigins();
-const dispatchTrips=state.trips.filter(t=>rosterFilter==='All'||filterStatus(t)===rosterFilter);
+const dispatchTrips=state.trips.filter(t=>(rosterFilter==='All'&&(!hideCompleted||!t.outcome&&t.status!==6))||filterStatus(t)===rosterFilter);
+$('toggleCompleted').textContent=hideCompleted?'Show Completed':'Hide Completed';$('toggleCompleted').setAttribute('aria-pressed',String(hideCompleted));
 const nextGap=next?availableGap(next,proj,clock,gapOrigins):null;
 if(nextGap&&!nextGap.projected){
   const panel=$('betweenRuns');
@@ -2114,15 +2355,16 @@ renderEasternClock();renderWeather();$('mProgress').textContent=finished.length+
 $('leaveNowToggle').setAttribute('aria-pressed',String(showLeaveNow));
 $('leaveNowNote').hidden=!showLeaveNow;
 $('leaveNowNote').textContent=previewingServiceDay()?'Leave-now estimates are available on the service day.':
-  'Leave now treats each ride as the next pickup. Straight-through estimates follow the remaining runs in order.';
-document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===rosterFilter);const count=state.trips.filter(t=>filterStatus(t)===b.dataset.filter).length;b.textContent=b.dataset.filter+(b.dataset.filter==='All'?'':(' · '+count))});$('roster').innerHTML=dispatchTrips.map(t=>{const firstName=dispatchFirstName(t),p=proj[t.id],pending=!t.outcome&&t.status===0,active=filterStatus(t)==='Active',b=badge(t,p),compare=showLeaveNow&&!previewingServiceDay()&&!t.outcome&&t.status<2,variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-t.scheduled>0?'+':'')+(p.pickup-t.scheduled)+' min';return gapBar(t===next?nextGap:availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(active?'active-run':'')+(t.outcome||t.status===6?'done':'')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div><div class="name dispatch-rider-name">'+esc(firstName||t.kind)+(active?' <span class="active-run-label">Active</span>':'')+'</div>'+(firstName?'<div class="info">'+esc(t.kind)+'</div>':'')+pickupGuidance(t)+(pending?continuousPickupBox(t,continuous?.[t.id])+scheduledPickupBox(t,p):'')+(!t.outcome&&t.status<6?runMileageBox(t):'')+'</div>'+(pending?pendingTiming(t,p,compare):'<div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div><div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+(compare?leaveNowComparison(p,t):'')+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+(compare?leaveNowComparison(p,t,true):'')+pickupWaitForecast(t,p,now)+'</div>')+'<div>'+(pending?'':'<span class="tag '+b[1]+'">'+esc(variance)+'</span>')+'</div><div>'+dispatchStatus(t)+notesReviewButton(t)+'</div></div>'}).join('');
-const sel=selected(),sp=sel&&proj[sel.id],handoff=sel&&state.handoff===sel.id;$('activePanel').innerHTML=sel?'<div class="paneltitle">'+(handoff?'NEXT RUN':'ACTIVE TRIP')+' <span class="muted small">· ◇ Hold for options</span></div><div class="statusline"><div><div style="font-weight:900">'+esc(sel.id)+' · '+esc(sel.who)+'</div><div class="small muted">'+esc(sel.kind)+' · '+rideStatus(sel)+'</div></div><span class="tag '+badge(sel,sp)[1]+'">'+badge(sel,sp)[0]+'</span></div><div class="two cockpit-time-summary"><div class="summary-pickup"><div class="muted micro">PICKUP</div>'+cockpitTownLabel(sel,'pickup')+'<strong>'+fmt(sel.scheduled)+'</strong><div class="micro muted">'+pickupText(sel,sp)+'</div>'+chainedPickupText(sel,sp)+connectionLabel(sp)+'</div><div class="summary-dropoff"><div class="muted micro">SCHEDULED DROP-OFF</div>'+cockpitTownLabel(sel,'drop')+dropoffTimes(sel,sp)+'<div class="micro muted">Drive '+(rideLeg(sel).google?rideLeg(sel).minutes+'m · Google traffic':sel.drive!=null?sel.drive+'m planned':sel.driveMiles!=null?legMinutes(null,sel.driveMiles)+'m rough at 30 mph':defaultRideMinutes+'m assumed')+'</div></div></div><div class="actions" style="margin-top:13px"><button class="btn primary big" id="openActiveTrip">Open Active Trip →</button>' +notesReviewButton(sel)+'</div>':'<div class="paneltitle">'+(unfinished.length?'Select a trip after confirming order':'No runs remaining')+'</div>';
+  'Each run has an optional ETA comparison button. It uses saved estimates without changing the schedule.';
+document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===rosterFilter);const count=state.trips.filter(t=>filterStatus(t)===b.dataset.filter).length;b.textContent=b.dataset.filter+(b.dataset.filter==='All'?'':(' · '+count))});$('roster').innerHTML=dispatchTrips.map(t=>{const firstName=dispatchFirstName(t),p=proj[t.id],pending=!t.outcome&&t.status===0,active=filterStatus(t)==='Active',b=badge(t,p),compare=false,variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-t.scheduled>0?'+':'')+(p.pickup-t.scheduled)+' min';return gapBar(t===next?nextGap:availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(active?'active-run':'')+(t.outcome||t.status===6?'done':'')+'" data-pickup-variance="'+esc(p.conflict||p.pickup==null?'unknown':p.pickup-t.scheduled>pickupGraceMinutes?(t.kind==='Return'?'purple':'red'):p.pickup>t.scheduled?'yellow':'green')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div><div class="name dispatch-rider-name">'+esc(firstName||t.kind)+(active?' <span class="active-run-label">Active</span>':'')+'</div>'+(firstName?'<div class="info">'+esc(t.kind)+'</div>':'')+pickupGuidance(t)+(pending?scheduledPickupBox(t,p):'')+(!t.outcome&&t.status<6?runMileageBox(t):'')+'</div>'+(pending?pendingTiming(t,p,compare):'<div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div><div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+(compare?leaveNowComparison(p,t):'')+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+(compare?leaveNowComparison(p,t,true):'')+pickupWaitForecast(t,p,now)+'</div>')+'<div>'+(pending?'':'<span class="tag '+b[1]+'">'+esc(variance)+'</span>')+'</div><div class="run-actions">'+dispatchStatus(t)+alternativeRouteButton(t)+notesReviewButton(t)+'</div></div>'}).join('');
+const sel=selected(),sp=sel&&proj[sel.id],handoff=sel&&state.handoff===sel.id;$('activePanel').innerHTML=sel?'<div class="paneltitle">'+(handoff?'NEXT RUN':'ACTIVE TRIP')+' <span class="muted small">· ◇ Hold for options</span></div><div class="statusline"><div><div class="rider-run-id">'+esc(sel.id)+'</div><div class="overview-run-name">'+esc(sel.who)+'</div><div class="small muted">'+esc(sel.kind)+' · '+rideStatus(sel)+'</div></div><span class="tag '+badge(sel,sp)[1]+'">'+badge(sel,sp)[0]+'</span></div><div class="two cockpit-time-summary"><div class="summary-pickup"><div class="muted micro">PICKUP</div>'+cockpitTownLabel(sel,'pickup')+'<strong>'+fmt(sel.scheduled)+'</strong><div class="micro muted">'+pickupText(sel,sp)+'</div>'+chainedPickupText(sel,sp)+connectionLabel(sp)+'</div><div class="summary-dropoff"><div class="muted micro">SCHEDULED DROP-OFF</div>'+cockpitTownLabel(sel,'drop')+dropoffTimes(sel,sp)+'<div class="micro muted">Drive '+(rideLeg(sel).google?rideLeg(sel).minutes+'m · Google traffic':sel.drive!=null?sel.drive+'m planned':sel.driveMiles!=null?legMinutes(null,sel.driveMiles)+'m rough at 30 mph':defaultRideMinutes+'m assumed')+'</div></div></div><div class="actions" style="margin-top:13px"><button class="btn primary big" id="openActiveTrip">Open Active Trip →</button>' +notesReviewButton(sel)+'</div>':'<div class="paneltitle">'+(unfinished.length?'Select a trip after confirming order':'No runs remaining')+'</div>';
 $('openActiveTrip')?.addEventListener('click',()=>openCustomerTab());
 const warnings=[];
 const conflicts=[...unresolvedPickups()].map(([time,trips])=>
   'Schedule conflict · '+fmt(time)+' · '+trips.map(t=>t.id).join(', ')+' · Estimates if each goes first. Confirm order with dispatch');
 $('pickupConflicts').hidden=!conflicts.length;
-$('pickupConflicts').innerHTML=conflicts.map(line=>'<div>'+esc(line)+'</div>').join('');
+$('pickupConflictSummary').textContent=conflicts.length+' schedule conflict'+(conflicts.length===1?'':'s')+' · Review';
+$('pickupConflictDetails').innerHTML=conflicts.map(line=>'<div>'+esc(line)+'</div>').join('');
 for(const t of unfinished){
   const p=proj[t.id],v=p.pickup-t.scheduled;
   if(t.combinedApproach!=null&&!p.connection?.sameStop)warnings.push(t.id+' · '+t.combinedApproach+' min combined drive from the previous pickup via its drop-off');
@@ -2151,23 +2393,19 @@ const customerPhone=customerContact.conflict
   ?'<p class="notice">'+esc(customerContact.label)+'</p>'
   :verifiedPhoneDisplay(customerContact);
 $('customerMain').innerHTML=handoff?
-  '<div class="paneltitle" role="status">NEXT RUN · '+esc(sel.id)+' · '+esc(sel.riderName||sel.who)+'</div>'+
+  '<div class="customer-heading" role="status"><span class="rider-run-id">Next run · '+esc(sel.id)+'</span><strong class="rider-big-name">'+esc(sel.riderName||sel.who)+'</strong></div>'+
   customerRideStatus(sel,'<strong>Scheduled '+fmt(sel.scheduled)+'</strong>')+
   reviewCustomerNote+customerPhone+'<p>'+esc(sel.pickupArea)+'</p>'+pickupGuidance(sel,true)+chainedPickupText(sel,sp)+connectionLabel(sp)+
   '<button class="btn primary big" id="openNextRun">Open Next Run</button>'
-  :sel?'<div class="customer-heading">'+esc(sel.id)+' · '+esc(sel.riderName||sel.who)+'</div>'+customerRideStatus(sel,'<span class="small muted">'+esc(sel.kind)+'</span>')+reviewCustomerNote+customerPhone+pickupGuidance(sel,true)+customerTimes(sel,sp,now)+pickupWaitForecast(sel,sp,now)+tripWaits(sel)+'<div class="actions"><button class="btn primary big" id="customerAdvance" '+(sel.outcome||sel.status===6?'disabled':'')+'>'+esc(sel.status===0&&!sel.outcome?'Start Pickup':stepLabels[sel.status]||'Done')+'</button><button class="btn" id="customerBack" '+(sel.status===0?'disabled':'')+'>↶ Back</button>'+(sel.status===2&&!sel.outcome?'<button class="btn warn" id="customerNoShow">No Show</button>':'')+(sel.status<3&&!sel.outcome?'<button type="button" class="btn danger" id="customerCancelRun">Cancel Run</button>':'')+'</div>':'<div class="paneltitle" role="status">'+(unfinished.length?'Confirm order with dispatch, then select the trip in Dispatch':'No runs remaining')+'</div>';
+  :sel?'<div class="customer-heading"><span class="rider-run-id">'+esc(sel.id)+'</span><strong class="rider-big-name">'+esc(sel.riderName||sel.who)+'</strong></div>'+customerRideStatus(sel,'<span class="small muted">'+esc(sel.kind)+'</span>')+reviewCustomerNote+customerPhone+pickupGuidance(sel,true)+customerTimes(sel,sp,now)+pickupWaitForecast(sel,sp,now)+tripWaits(sel)+'<div class="actions"><button class="btn primary big" id="customerAdvance" '+(sel.outcome||sel.status===6?'disabled':'')+'>'+esc(sel.status===0&&!sel.outcome?'Start Pickup':stepLabels[sel.status]||'Done')+'</button><button class="btn" id="customerBack" '+(sel.status===0?'disabled':'')+'>↶ Back</button>'+cancelControlMarkup(sel,'customerCancelRun')+'</div>':'<div class="paneltitle" role="status">'+(unfinished.length?'Confirm order with dispatch, then select the trip in Dispatch':'No runs remaining')+'</div>';
 $('openNextRun')?.addEventListener('click',()=>{
   state.handoff = null;
   persist();
   render();
   $('customerAdvance')?.focus();
 });
-$('customerNoShow')?.addEventListener('click',()=>requestRunOutcome(selected(),'No Show'));
-$('customerCancelRun')?.addEventListener('click',()=>{
-  const trip=selected();
-  if(trip)requestRunOutcome(trip,trip.status===2?'Canceled at Door':'Canceled in Advance');
-});
-$('customerAdvance')?.addEventListener('click',()=>logStep(selected()));$('customerBack')?.addEventListener('click',()=>backTrip(selected()));if($('customerAdvance')&&!$('customerAdvance').disabled)installHold($('customerAdvance'),()=>stepMenu(selected()));
+wireCancelControl($('customerCancelRun'),sel);
+$('customerAdvance')?.addEventListener('click',()=>logStep(selected()));$('customerBack')?.addEventListener('click',()=>backTrip(selected()));if($('customerAdvance')&&!$('customerAdvance').disabled){const b=$('customerAdvance');installHold(b,()=>stepMenu(selected()));b.title='Tap to advance. Hold for corrections.';b.setAttribute('aria-description','Tap to advance. Hold or press Shift+F10 for corrections.');b.onkeydown=e=>{if((e.shiftKey&&e.key==='F10')||e.key==='ContextMenu'){e.preventDefault();stepMenu(selected());}};}
 if(!refreshOnly){
 contactRoster?.updateContactControls();
 $('pickupGuidanceButton').disabled=!sel;
@@ -2452,7 +2690,7 @@ if($('messageMode'))$('messageMode').onclick=()=>{
       'Simulation only: this pickup would qualify for one automatic ten-minute notice.';
   };
 };
-function stepMenu(t){if(!t)return;modal('Trip options · '+t.id,'<div class="small muted">Actions use the selected clock and can be undone. Corrections preserve event history unless you use Undo.</div><div class="actions" id="stepOptions" style="margin-top:12px">'+stages.map((x,i)=>'<button class="btn" data-stage="'+i+'">'+esc(i===0?'Set Pending':x)+'</button>').join('')+'<button class="btn warn" id="lateCancel">Canceled at Door</button><button class="btn danger" id="cancelAdvance">Canceled in Advance</button></div><p class="small muted">Use a stage button to correct a timestamp/status. Use the main button in Customer to advance one step.</p>');$('stepOptions').querySelectorAll('[data-stage]').forEach(b=>b.addEventListener('click',()=>{closeModal();overrideStatus(t,+b.dataset.stage)}));$('lateCancel').onclick=()=>{requestRunOutcome(t,'Canceled at Door')};$('cancelAdvance').onclick=()=>{requestRunOutcome(t,'Canceled in Advance')}}
+function stepMenu(t){if(!t)return;modal('Trip options · '+t.id,'<div class="small muted">Actions use the selected clock and can be undone. Corrections preserve event history unless you use Undo.</div><div class="actions" id="stepOptions" style="margin-top:12px">'+stages.map((x,i)=>'<button class="btn" data-stage="'+i+'">'+esc(i===0?'Set Pending':x)+'</button>').join('') +cancelControlMarkup(t,'correctionCancelRun',true)+'</div><p class="small muted">Use a stage button to correct a timestamp/status. Use the main button in Customer to advance one step.</p>');$('stepOptions').querySelectorAll('[data-stage]').forEach(b=>b.addEventListener('click',()=>{closeModal();overrideStatus(t,+b.dataset.stage)}));wireCancelControl($('correctionCancelRun'),t,true)}
 function editTrip(t){modal('Edit fictional assignment · '+t.id,'<div class="two trip-entry"><div class="field"><label for="eWho">Fictional rider label</label><input id="eWho" value="'+esc(t.who)+'"></div>'+
   quickField('eTime','Scheduled pickup','time',minutes24(t.scheduled),{expanded:true})+
   quickField('eDropTime','Scheduled drop-off','time',t.scheduledDrop==null?'':minutes24(t.scheduledDrop),{optional:true})+
@@ -2465,6 +2703,7 @@ function editTrip(t){modal('Edit fictional assignment · '+t.id,'<div class="two
   quickField('eEarly','Early-arrival exception (minutes, optional)','minutes',t.earlyArrivalOverride,{min:0,optional:true})+
   quickField('eFare','Fictional trip fare ($)','dollars',t.fare??'',{optional:true})+'</div>','<button class="btn primary" id="saveTrip">Save Correction</button><button class="btn" id="closeModal">Cancel</button>');$('eKind').value=t.kind;$('closeModal').onclick=closeModal;$('saveTrip').onclick=()=>{const a=$('eWho').value.trim(),tm=parse24($('eTime').value),scheduledDrop=readOptionalTime('eDropTime'),d=readMinutes('eDrive',1),r=readMinutes('eReposition',0),combinedApproach=readMinutes('eCombined',1),driveMiles=readMiles('eDriveMiles',0.1),repositionMiles=readMiles('eApproachMiles',0),earlyArrivalOverride=readMinutes('eEarly',0),fareInput=$('eFare').value.trim(),fare=fareInput===''?null:Number(fareInput);if(!a||tm==null||Number.isNaN(scheduledDrop)||Number.isNaN(d)||Number.isNaN(r)||Number.isNaN(combinedApproach)||Number.isNaN(driveMiles)||Number.isNaN(repositionMiles)||Number.isNaN(earlyArrivalOverride)||(earlyArrivalOverride!==null&&earlyArrivalOverride>180)||(fare!==null&&(!Number.isFinite(fare)||fare<0||fare>10000))){alert('Check all fields, fare and HH:MM time');return}change('Edit '+t.id,()=>reviseSchedule(()=>Object.assign(t,{who:a,scheduled:tm,scheduledDrop,kind:$('eKind').value,drive:d,reposition:r,driveMiles,driveMilesEstimated:driveMiles===t.driveMiles&&!!t.driveMilesEstimated,repositionMiles,combinedApproach,fare,earlyArrivalOverride}),t.id));closeModal()}}
 function wireDynamic(){
+  document.querySelectorAll('[data-route-options]').forEach(b=>{b.onpointerdown=e=>e.stopPropagation();b.onclick=e=>{e.stopPropagation();openAlternativeRoute(state.trips.find(t=>t.id===b.dataset.routeOptions));};});
   document.querySelectorAll('[data-review-run-notes]').forEach(button=>{
     button.onpointerdown=event=>event.stopPropagation();
     button.onclick=event=>{
@@ -2609,6 +2848,16 @@ function refreshLiveClock(){
   else pickupReminderController?.offerDraft();
 }
 $('leaveNowToggle').onclick=()=>{showLeaveNow=!showLeaveNow;render();};
+$('toggleCompleted').onclick=()=>{hideCompleted=!hideCompleted;rosterFilter='All';render();};
+function setDriverToolsOpen(open,restoreFocus=false){
+  $('driverToolsPanel').hidden=!open;$('driverToolsToggle').setAttribute('aria-expanded',String(open));if(restoreFocus)$('driverToolsToggle').focus();
+}
+$('driverToolsToggle').onclick=()=>setDriverToolsOpen($('driverToolsPanel').hidden);
+$('etaQuickStatus').onclick=()=>setDriverToolsOpen($('driverToolsPanel').hidden);
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('driverToolsPanel').hidden)setDriverToolsOpen(false,true);});
+document.addEventListener('click',event=>{if(!$('driverToolsPanel').hidden&&!event.target?.closest?.('#driverToolsPanel,#driverToolsToggle,#etaQuickStatus'))setDriverToolsOpen(false);});
+$('driverToolsPanel').addEventListener('click',event=>{if(event.target?.closest?.('button')&&!event.target.closest('#textSizeDown,#textSizeUp,#leaveNowToggle'))setDriverToolsOpen(false);});
+
 $('clockMode').onclick=()=>{
   const device=!usesDeviceTime();
   change(device?'Use device time':'Use simulation time',()=>{
@@ -2912,3 +3161,4 @@ setInterval(refreshLiveClock,15000);
   });
 })();
 </script></body></html>
+

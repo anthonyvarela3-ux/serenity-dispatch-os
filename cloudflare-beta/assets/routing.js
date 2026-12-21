@@ -19,6 +19,8 @@
   const status = () => {
     const freshness=$('etaFreshness');
     if(freshness)freshness.textContent=freshnessText(Date.now());
+    const compact=$('etaQuickLabel');
+    if(compact){const limited=limitReason==='GOOGLE_QUOTA_EXCEEDED'||limitReason==='RATE_LIMIT_EXCEEDED'||limitReason==='DAILY_ROUTE_LIMIT'||limitReason==='ROUTE_RATE_LIMIT';compact.textContent=busy?'Updating':limited?'Traffic limited':errors?'Traffic check failed':enabled&&verified?(latestTraffic?.serviceDate===date()?(date()>localServiceDate()?'Forecast ':'Traffic ')+trafficClock.format(latestTraffic.at):'Traffic ready'):'Saved estimates';compact.dataset.limited=String(limited);}
     const snapshot=enabled&&verified&&lastCheckedAt>0;
     const older=snapshot&&[...quotes.values()].some(q=>Date.now()-q.fetchedAt>(q.remaining?10:30)*60000);
     const location=locationNow()?'Device location ready.':gpsWatch==null?'Location off; active rides use logged departure times.':'Waiting for a usable device location.';
@@ -442,4 +444,5 @@
   };
   void checkSession();
 })();
+
 

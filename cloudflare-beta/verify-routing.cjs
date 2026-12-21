@@ -209,7 +209,12 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  geoCallback({coords:{latitude:40.75,longitude:-73.2,accuracy:10}});
  start=paid();await ids.updateEtas.onclick();await flush();
  assert.equal(paid()-start,4,'Two loaded legs and two current-location alternatives, with no quotes for the same-address connections');
- assert.match(ids.roster.innerHTML,/Leave now[\s\S]*2:33 PM[\s\S]*iPad location/);
+ assert.match(ids.roster.innerHTML,/data-route-options="F-002"/);
+ const beforeOptions=paid();
+ run('openAlternativeRoute(state.trips[1])');
+ assert.match(ids.modalRoot.innerHTML,/Leave now[\s\S]*2:33 PM[\s\S]*iPad location/);
+ run('closeModal()');
+ assert.equal(paid(),beforeOptions,'Opening ETA options does not consume routing requests');
  assert.match(ids.roster.innerHTML,/Drive to next pickup: 8 min[\s\S]*Leave by 4:42 PM[\s\S]*From iPad location/);
  assert.match(ids.roster.innerHTML,/Scheduled pickup <strong>5:00 PM<\/strong>[^]*?class="pickup-leave-by"[^]*?4:42 PM[^]*?From iPad location/);
  assert.equal(ids.betweenRuns.hidden,true,'The qualifying gap is shown once, inside Dispatch');
@@ -276,4 +281,5 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  console.log('Arrival/finish checks pass all six stages across six runs, <=49 attempts, at most two routes per event, future ETA propagation, fresh-route reuse, latest-event coalescing, preserved timestamps, pause/preview/Undo guards and no error retry.');
  console.log('Browser routing integration passes explicit Google refresh, no polling on clock/GPS/reload, unchanged check timestamps, retained older quotes, private unlock, future departure conversion, chained next pickup, actual events, GPS remaining duration, provider failure and pause fallback checks.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
 
