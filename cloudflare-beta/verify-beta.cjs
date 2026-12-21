@@ -5,6 +5,25 @@ const html = fs.readFileSync('assets/index.html','utf8');
 assert.match(html, /<a id="findGas"[^>]+href="https:\/\/www\.gasbuddy\.com\/" target="_blank" rel="noopener noreferrer"[^>]*>Find Gas<\/a>/);
 assert.doesNotMatch(html, /id="gasDialog"|src="\/find-gas\.js/);
 const [markup, script] = html.split('<script>');
+// Completed records remain legible at a glance in day, dusk and night themes.
+const closedBase=markup.match(/\.trip\.done \{([^{}]*--closed-run-bg[^{}]*)\}/)?.[1];
+const closedLight=markup.match(/:root\[data-theme="day"\] \.trip\.done, :root\[data-theme="dusk"\] \.trip\.done \{([^{}]*)\}/)?.[1];
+assert.ok(closedBase && closedLight);
+assert.match(closedBase,/color:\s*var\(--text\)/);
+assert.match(markup,/\.trip\.done>\*\{opacity:1!important\}/);
+assert.doesNotMatch(markup,/\.trip\.done[^{}]*\{[^{}]*opacity:\.48/);
+const luminance=hex=>{
+  const channels=hex.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+  return channels[0]*.2126+channels[1]*.7152+channels[2]*.0722;
+};
+for(const palette of [closedBase,closedLight]){
+  const col=key=>palette.match(new RegExp('--'+key+':\\s*#([0-9a-f]{6})','i'))[1];
+  for(const bg of ['closed-run-bg','surface','inset'])for(const fg of ['text','muted']){
+    const values=[luminance(col(bg)),luminance(col(fg))].sort((a,b)=>b-a);
+    assert.ok((values[0]+.05)/(values[1]+.05)>=4.5,'Completed run contrast: '+bg+' / '+fg);
+  }
+}
+
 // Payroll entry is a one-tap cockpit control, not hidden inside Tools.
 assert.equal((markup.match(/id="shift"/g)||[]).length,1);
 const toolsStart=markup.indexOf('id="driverToolsPanel"');

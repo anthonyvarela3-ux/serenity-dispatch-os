@@ -237,3 +237,5 @@ Reuse original CV4 town centers. Prefer saved loaded mileage. Otherwise estimate
 - Keep the existing local roster, reports and verification intact. Central multi-driver contact sync is a separate authenticated, authorized-storage milestone. Never commit live rider data: fictional cases only in regression tests.
 
 - Keep the Start Shift / End Shift payroll action visible in the compact cockpit on all driver tabs and narrow screens, even when Tools is collapsed. Preserve the existing shift workflow and correction behavior.
+
+- Closed runs use a distinct readable gray surface in every theme. Keep the rider name, towns, scheduled and recorded arrival times, and result readable at normal contrast; do not dim the contents.
