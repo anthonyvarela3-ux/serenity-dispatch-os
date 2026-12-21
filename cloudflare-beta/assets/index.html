@@ -526,6 +526,131 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 @media(max-width:1000px){.rosthead,.trip{grid-template-columns:40px minmax(150px,.9fr) minmax(140px,1fr) minmax(140px,1fr) minmax(70px,.5fr) minmax(140px,1fr);min-width:760px;gap:5px}.trip .dispatch-rider-name{font-size:clamp(27px,1.9rem,35px)}}
 @media(max-width:700px){.rosthead{display:none}.trip{grid-template-columns:minmax(34px,auto) repeat(3,minmax(0,1fr));grid-template-rows:auto auto auto;min-width:0;align-items:start;gap:6px}.trip>div{grid-row:auto}.trip>div:nth-child(1){grid-column:1;grid-row:1}.trip>div:nth-child(2){grid-column:2 / 5;grid-row:1;display:flex;flex-wrap:wrap;column-gap:10px;align-items:center}.trip>div:nth-child(2) .name{flex-basis:100%}.trip>div:nth-child(2) .ride-scheduled-pickup,.trip>div:nth-child(2) .run-mileage{flex:1 1 110px}.trip>.ride-timing{grid-column:1/5;grid-row:2}.trip>.pickup-col{grid-column:1/3;grid-row:2;display:flex;flex-direction:column}.trip>.dropoff-col{grid-column:3/5;grid-row:2;display:flex;flex-direction:column}.trip>div:nth-last-child(2){grid-row:3;grid-column:1/2}.trip>.run-actions{grid-column:2/5;grid-row:3}.trip>.ride-timing + div:empty{display:none}.trip .dropoff-col .dropoff-times{display:block}.compact-status-row .next-pickup-drive{min-width:0}.compact-status-row .next-pickup-drive .muted{display:none}.compact-shift-status{display:none}.brand-name{display:none}.header-info .pill{display:flex}.header-info .small{display:none}}
 
+
+/* Aligned ADS run cards — fixed hierarchy, consistent facts panel, no empty variance column. */
+#dispatch .dispatch-panel{padding:6px}
+#dispatch .dispatch-scroll{overflow-x:visible}
+#dispatch .rosthead,#dispatch .trip{
+  display:grid;grid-template-columns:36px minmax(158px,1.05fr) minmax(0,1fr) minmax(0,1fr) minmax(124px,.77fr);
+  grid-template-rows:auto;column-gap:8px;row-gap:6px;min-width:0;width:100%;align-items:start;
+}
+#dispatch .rosthead{padding:4px 9px;font-size:11px;letter-spacing:.035em}
+#dispatch .trip{padding:10px 9px;margin:5px 0;border-radius:10px;align-items:start}
+#dispatch .trip > div{grid-row:1;min-width:0}
+#dispatch .trip > .run-index{grid-column:1;align-self:start;text-align:center;padding-top:5px}
+#dispatch .trip > .run-index .info{font-size:10px;white-space:nowrap}
+#dispatch .trip > .run-identity{grid-column:2;display:block}
+#dispatch .run-identity .dispatch-rider-name{font-size:clamp(24px,3.1vw,32px);line-height:1.12;letter-spacing:-.02em;overflow-wrap:normal;word-break:normal;margin:0 0 3px}
+#dispatch .run-identity .name::after{width:.32em;height:.32em;margin-left:.38em}
+#dispatch .run-identity > .info{font-size:13px;margin:0 0 5px;line-height:1.2}
+#dispatch .run-facts{background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:5px 7px;display:grid;gap:0;min-width:0}
+#dispatch .run-facts .ride-scheduled-pickup,#dispatch .run-facts .run-mileage{
+  margin:0;padding:0;width:100%;max-width:none;background:transparent;color:inherit;border:0;border-radius:0;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 5px;font-size:12px;font-weight:750;line-height:1.2
+}
+#dispatch .run-facts .ride-scheduled-pickup > strong,#dispatch .run-facts .run-mileage > strong,#dispatch .run-facts .run-drive-time > strong,
+#dispatch .run-facts .pickup-leave-by > strong{font-size:clamp(17px,2.15vw,23px);line-height:1.15;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums;display:block;margin:0;text-align:right}
+#dispatch .run-facts .pickup-timing-badge{grid-column:1/-1;width:100%;margin:1px 0 0;padding:4px 6px;font-size:13px;line-height:1.2}
+#dispatch .run-facts .pickup-timing-badge small{display:inline;font-size:11px;margin-left:4px}
+#dispatch .trip[data-pickup-variance="purple"] .run-facts .pickup-timing-badge[data-timing="late"]{color:#fff;background:#7030b0}
+#dispatch .run-facts .pickup-leave-by{
+  grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 4px;align-items:baseline;
+  padding:5px 0;margin:0;border:0;border-top:1px solid var(--border);background:transparent;color:inherit;border-radius:0;font-size:12px
+}
+#dispatch .run-facts .pickup-leave-by[data-target="missed"]{color:#8b390e;background:transparent}
+#dispatch .run-facts .pickup-leave-by > small,#dispatch .run-facts .run-drive-time > small{grid-column:1/-1;font-size:10px;font-weight:650;line-height:1.2;color:var(--muted);margin:0}
+#dispatch .run-facts .run-mileage{border-top:1px solid var(--border);padding:5px 0 0}
+#dispatch .run-facts .run-drive-time{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 4px;align-items:baseline;margin:0;border:0;padding:4px 0 0;line-height:1.2}
+#dispatch .trip > .ride-timing{grid-column:3/5;grid-row:1;align-self:start}
+#dispatch .trip .ride-timing table,#dispatch .trip .ride-timing :is(thead,tbody){display:block;width:100%;border-spacing:0}
+#dispatch .trip .ride-timing tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}
+#dispatch .trip .ride-timing thead th:first-child{display:none}
+#dispatch .trip .ride-timing thead th{font-size:12px;padding:0 5px 4px;min-width:0;display:block}
+#dispatch .trip .ride-timing .cockpit-town,#dispatch .trip > .pickup-col .cockpit-town,#dispatch .trip > .dropoff-col .cockpit-town{
+  font-size:clamp(18px,2.45vw,26px);font-weight:850;line-height:1.15;letter-spacing:-.025em;
+  word-break:normal;overflow-wrap:break-word;hyphens:none;white-space:normal;min-width:0;min-height:2.3em
+}
+#dispatch .trip .ride-timing tbody .timing-plan > th{grid-column:1/-1;grid-row:2;padding:3px 5px;border:0;border-radius:0;background:none;color:var(--muted);font-size:11px}
+#dispatch .trip .ride-timing tbody .timing-plan > th .timing-detail{display:inline;font-size:11px;margin-left:5px}
+#dispatch .trip .ride-timing tbody td{
+  grid-row:1;min-width:0;border:1px solid var(--border);border-radius:7px;padding:6px 5px;background:var(--surface);color:var(--text);
+  font-size:clamp(19px,2.75vw,29px);line-height:1.18;white-space:nowrap;font-variant-numeric:tabular-nums
+}
+#dispatch .trip .ride-timing tbody td .timing-detail{font-size:11px;white-space:normal;line-height:1.25;display:block}
+#dispatch .trip .ride-timing .ride-office-time,#dispatch .trip .ride-timing .connection-detail{font-size:12px;color:var(--muted);margin:3px 5px;line-height:1.25}
+#dispatch .trip > .pickup-col,#dispatch .trip > .dropoff-col{display:flex;flex-direction:column;gap:4px;align-items:flex-start;line-height:1.25}
+#dispatch .trip > .pickup-col{grid-column:3}
+#dispatch .trip > .dropoff-col{grid-column:4}
+#dispatch .trip > .dropoff-col .dropoff-times{display:block}
+#dispatch .trip > .run-actions{grid-column:5;grid-row:1;align-self:start;display:grid;min-width:0;gap:5px}
+#dispatch .run-actions .run-variance{font-size:12px;text-align:center;white-space:normal}
+#dispatch .run-actions .status-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#dispatch .run-actions .status-options{grid-column:1/-1;grid-row:1;min-width:0;min-height:44px;font-size:13px;padding:5px}
+#dispatch .run-actions .status-options .ride-status{font-size:12px;white-space:normal}
+#dispatch .run-actions .status-step{grid-row:2;min-width:44px;width:100%;min-height:44px;padding:4px}
+#dispatch .run-actions .route-option-btn{min-height:44px;width:100%;font-size:12px;padding:5px;white-space:normal;line-height:1.15}
+#dispatch .compact-conflict{min-height:0;padding:4px 7px;margin:3px 0}
+#dispatch .compact-conflict summary{min-height:0;padding:5px 0;font-size:13px}
+#dispatch .trip.done .run-actions .status-options .ride-status{color:#f5f8fa}
+@media(min-width:1060px){
+  #dispatch .rosthead,#dispatch .trip{grid-template-columns:44px minmax(200px,1fr) minmax(0,1fr) minmax(0,1fr) minmax(210px,.87fr);column-gap:12px}
+  #dispatch .run-actions .status-controls{grid-template-columns:44px minmax(0,1fr) 44px}
+  #dispatch .run-actions .status-options{grid-row:1;grid-column:2}
+  #dispatch .run-actions .status-step{grid-row:1}
+  #dispatch .run-actions .status-step:first-child{grid-column:1}
+  #dispatch .run-actions .status-step:last-child{grid-column:3}
+}
+@media(max-width:719px){
+  #dispatch .rosthead{display:none}
+  #dispatch .trip{grid-template-columns:30px minmax(136px,.95fr) repeat(2,minmax(0,1fr));column-gap:6px}
+  #dispatch .trip > .run-actions{grid-column:2/5;grid-row:2;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);align-items:center}
+  #dispatch .run-actions .status-controls{grid-template-columns:44px minmax(0,1fr) 44px}
+  #dispatch .run-actions .status-options{grid-row:1;grid-column:2}
+  #dispatch .run-actions .status-step{grid-row:1}
+  #dispatch .run-actions .status-step:first-child{grid-column:1}
+  #dispatch .run-actions .status-step:last-child{grid-column:3}
+}
+@media(max-width:480px){
+  #dispatch .trip{grid-template-columns:30px repeat(2,minmax(0,1fr));gap:6px}
+  #dispatch .trip > .run-identity{grid-column:2/4;grid-row:1}
+  #dispatch .trip > .run-identity .run-facts{max-width:100%}
+  #dispatch .trip > .ride-timing{grid-column:2/4;grid-row:2}
+  #dispatch .trip > .pickup-col{grid-column:2;grid-row:2}
+  #dispatch .trip > .dropoff-col{grid-column:3;grid-row:2}
+  #dispatch .trip > .run-actions{grid-column:2/4;grid-row:3;grid-template-columns:1fr}
+}
+/* One concise driving alert strip; calendars, next events and sources are still expandable. */
+#overview .overview-important:not([hidden]){margin:4px 0 8px;gap:6px;grid-template-columns:1fr}
+#overview #overviewDrivingSlot:not([hidden]){padding:5px}
+#overview #drivingOutlookCard{padding:5px 7px;margin:0 0 6px!important}
+#overview #drivingOutlookTitle{font-size:13px;margin:0 0 3px}
+#overview .driving-outlook-glance{padding:6px 8px;border-radius:6px}
+#overview .driving-scope-line,#overview .driving-primary-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;line-height:1.15}
+#overview .driving-scope-line > *{margin:0;font-size:11px;font-weight:700}
+#overview .driving-primary-line{margin:3px 0 2px}
+#overview .driving-primary-line .driving-outlook-headline{font-size:clamp(20px,2.6vw,26px);margin:0;line-height:1.12}
+#overview .driving-primary-line .driving-impact-subtitle{font-size:14px;margin:0;font-weight:800}
+#overview .driving-compact-event{font-size:13px;font-weight:650;line-height:1.25;margin-top:3px}
+#overview .driving-outlook-coverage{font-size:11px;padding-top:3px;margin-top:3px}
+#overview .driving-outlook-details{display:block;margin:0}
+#overview .driving-outlook-details summary{min-height:44px;padding:8px 0;font-size:13px}
+#overview .driving-outlook-links{display:inline-flex;margin:0;font-size:13px}
+#overview .driving-outlook-links a{min-height:32px;font-size:13px}
+#overview #drivingOutlookCard:has(.driving-outlook-details:not([open])){display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px}
+#overview #drivingOutlookCard:has(.driving-outlook-details:not([open])) > :is(h3,.driving-outlook-glance){grid-column:1/-1}
+
+#dispatch .run-facts .run-mileage[data-distance-known="false"] > strong{font-size:13px;white-space:normal}
+#dispatch .run-facts .pickup-leave-by[data-target="missed"] > strong{color:var(--text)}
+#overview .pickup-outlook{padding:8px}
+#overview .pickup-outlook-summary{padding:7px 9px;gap:3px 10px}
+#overview .pickup-outlook-summary h2{font-size:16px}
+#overview .pickup-outlook-summary strong{font-size:13px}
+#overview .pickup-outlook-list{gap:5px;margin:5px 0 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+#overview .pickup-outlook-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;padding:6px 8px;gap:3px 7px}
+#overview .pickup-outlook-rider > strong{font-size:clamp(20px,2.6vw,26px);line-height:1.1}
+#overview .pickup-outlook-rider small{font-size:12px;line-height:1.22;margin-top:2px}
+#overview .pickup-outlook-list .pickup-timing-badge{font-size:13px;max-width:112px;white-space:normal;text-align:center;margin:0}
+@media(max-width:500px){#overview .pickup-outlook-list{grid-template-columns:1fr}}
 </style></head><body><div class="shell"><header class="top"><div><div class="brand">ADS <span class="brand-name">ANTHONY’S DISPATCH SYSTEM</span></div><div class="sub">Cloudflare Demo 003 · Pickup-anchored planning · Public-landmark simulation · NO REAL PATIENT DATA</div>
 <div class="manifest-service-day" aria-live="polite">
   <span class="small muted" id="manifestDateLabel" hidden>Manifest date</span>
@@ -594,12 +719,12 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   <h3 id="drivingOutlookTitle">Driving outlook</h3>
   <div id="drivingOutlook" class="driving-outlook-glance"></div>
   <details class="driving-outlook-details">
-    <summary>Show details</summary>
+    <summary>Calendar details &amp; sources</summary>
     <div id="drivingOutlookDetails"></div>
   </details>
-  <div class="driving-outlook-links"><a href="https://511ny.org/" target="_blank" rel="noopener noreferrer">511NY live traffic &amp; closures</a></div>
+  <div class="driving-outlook-links"><a href="https://511ny.org/" target="_blank" rel="noopener noreferrer">511NY traffic &amp; closures</a></div>
 </section><div id="drivingOutlookHome"></div><section class="panel"><div class="paneltitle">SCHEDULE NOTES</div><div class="warninglist" id="warnings"></div></section><details class="panel"><summary>Beta timing information</summary><p class="small muted">Fictional test data and public landmarks only. Estimates use your clock, trip status and saved driving assumptions; live traffic is not connected yet.</p></details></div></div></main>
-<main id="dispatch" class="page hidden"><section class="panel dispatch-panel" aria-label="Dispatch"><h1 class="ads-sr-only">Dispatch</h1><div class="dispatch-utility-strip"><div class="dispatch-inline-actions"><button class="btn" id="toggleCompleted" type="button" aria-pressed="false">Hide Completed</button><button type="button" class="btn warn" id="dayPhoneCheck" hidden>Check phone numbers</button><details class="dispatch-filters"><summary>Filter runs</summary><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div></details><details class="dispatch-filters"><summary>ETA options</summary><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Route options</button></div><p id="leaveNowNote" class="small muted"></p></details></div><div id="dispatchVerifiedPhone"></div></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><details class="notice compact-conflict" id="pickupConflicts" hidden><summary id="pickupConflictSummary" role="status"></summary><div id="pickupConflictDetails"></div></details><div class="rosthead"><span>Run</span><span>Trip details</span><span>Scheduled / ETA</span><span>Drop-off / ETA</span><span>Variance</span><span>Status</span></div><div id="roster"></div></div></section></main>
+<main id="dispatch" class="page hidden"><section class="panel dispatch-panel" aria-label="Dispatch"><h1 class="ads-sr-only">Dispatch</h1><div class="dispatch-utility-strip"><div class="dispatch-inline-actions"><button class="btn" id="toggleCompleted" type="button" aria-pressed="false">Hide Completed</button><button type="button" class="btn warn" id="reviewClippedDuplicate" hidden>Review possible duplicate</button><button type="button" class="btn warn" id="dayPhoneCheck" hidden>Check phone numbers</button><details class="dispatch-filters"><summary>Filter runs</summary><div class="filterbar" id="statusFilters" aria-label="Manifest status filters"><button type="button" class="btn active" data-filter="All">All</button><button type="button" class="btn" data-filter="Pending">Pending</button><button type="button" class="btn" data-filter="Active">Active</button><button type="button" class="btn" data-filter="Completed">Completed</button><button type="button" class="btn" data-filter="Canceled">Canceled</button></div></details><details class="dispatch-filters"><summary>ETA options</summary><div class="actions" style="margin:.65rem 0"><button class="btn" type="button" id="leaveNowToggle" aria-controls="roster" aria-pressed="true">Route options</button></div><p id="leaveNowNote" class="small muted"></p></details></div><div id="dispatchVerifiedPhone"></div></div><div class="panel" id="betweenRuns" hidden></div><div class="dispatch-scroll"><details class="notice compact-conflict" id="pickupConflicts" hidden><summary id="pickupConflictSummary" role="status"></summary><div id="pickupConflictDetails"></div></details><div class="rosthead"><span>Run</span><span>Trip details</span><span>Pickup / ETA</span><span>Drop-off / ETA</span><span>Status</span></div><div id="roster"></div></div></section></main>
 <main id="customer" class="page hidden"><div class="grid"><div class="panel"><div id="customerMain"></div><div class="actions" style="margin-top:14px"><button class="btn" id="reportAddress">Report Wrong Address ◇</button><button class="btn" id="pickupGuidanceButton">Pickup Guidance</button></div><p id="addressReportHint" class="small muted" role="status"></p><section id="savedAddressCorrections" hidden></section></div><div class="panel"><section aria-labelledby="customerNotepad"><h2 class="paneltitle" id="customerNotepad" tabindex="-1">Driver notepad</h2><p class="notes-review-status" id="notesReviewStatus" role="status" hidden></p><div id="savedCustomerNotes" hidden><strong>Saved customer notes</strong><p id="savedCustomerNotesText"></p></div><div class="field"><label for="notes" id="notesLabel">Run notes</label><textarea id="notes" maxlength="2000" placeholder="Door, pickup point, call preference…"></textarea></div><div class="actions" id="noteDraftActions"><button class="btn primary" id="saveNotes">Save Notes</button><button class="btn" id="saveFutureNotes" type="button">Save for Future Rides</button><button class="btn" id="cleanNoteDraft" type="button" aria-controls="notes">Clean Up Draft</button><button class="btn" id="restoreNoteDraft" type="button" hidden>Restore Original</button><button class="btn" id="markNotesReviewed" type="button" hidden>Mark notes reviewed</button></div><div class="small muted" id="noteCleanupStatus" role="status"></div></section><div class="field"><label for="phone">Verified phone</label><input id="phone" type="tel" autocomplete="off" placeholder="Phone number"></div><p id="contactStatus" class="small" role="status"></p><div class="actions"><button class="btn" id="savePhone">Save Verified Number</button><button class="btn" id="linkRider" type="button">Link Saved Customer</button></div><p id="copyPhoneFeedback" class="small muted" role="status"></p>
 <fieldset class="phone-type-settings"><legend>Phone types</legend><div class="phone-type-fields"><div class="field"><label for="phoneTypeHome">Home</label><input id="phoneTypeHome" type="tel" autocomplete="off" maxlength="32" disabled><button class="btn copy-phone" id="copyPhoneTypeHome" type="button" aria-label="Copy home phone number" disabled>Copy</button></div><div class="field"><label for="phoneTypeCell">Cell</label><input id="phoneTypeCell" type="tel" autocomplete="off" maxlength="32" disabled><button class="btn copy-phone" id="copyPhoneTypeCell" type="button" aria-label="Copy cell phone number" disabled>Copy</button></div><div class="field"><label for="phoneTypeFacility">Facility</label><input id="phoneTypeFacility" type="tel" autocomplete="off" maxlength="32" disabled><button class="btn copy-phone" id="copyPhoneTypeFacility" type="button" aria-label="Copy facility phone number" disabled>Copy</button></div></div><button class="btn" id="savePhoneTypes" type="button" disabled>Save Phone Types</button><p id="phoneTypeFeedback" class="small muted" role="status"></p></fieldset><div class="paneltitle" style="margin-top:18px">CUSTOMER MESSAGES</div>
 <div class="actions" aria-label="Message language"><button class="btn" id="messageEn" aria-pressed="true">English</button><button class="btn" id="messageEs" aria-pressed="false">Español</button></div>
@@ -1042,11 +1167,11 @@ function revenueMiles(trip){
   return null;
 }
 function runMileageBox(trip){
-  const distance=revenueMiles(trip);
+  const distance=revenueMiles(trip), leg=rideLeg(trip);
   const estimated=distance&&!['Saved loaded mileage','Google Routes · pickup to drop-off'].includes(distance.source);
-  return '<div class="run-mileage" title="'+esc(distance?.source??'Use Update ETAs or enter pickup-to-drop-off mileage in trip corrections.')+'">'+
+  return '<div class="run-mileage" data-distance-known="'+Boolean(distance)+'" title="'+esc(distance?.source??'Use Update ETAs or enter pickup-to-drop-off mileage in trip corrections.')+'">'+
     (estimated?'Est. run mileage':'Run mileage')+'<strong>'+
-    (distance?distance.miles.toFixed(1)+' mi':'Unavailable')+'</strong><div class="run-drive-time">'+(rideLeg(trip).remaining?'Est. remaining drive':'Est. drive time')+'<strong>'+esc(Number.isFinite(rideLeg(trip).minutes)?duration(rideLeg(trip).minutes):'Unavailable')+'</strong><small>'+(rideLeg(trip).google?'Google route':rideLeg(trip).rough?'Rough estimate':'Saved drive time')+'</small></div></div>';
+    (distance?distance.miles.toFixed(1)+' mi':'Unavailable')+'</strong><div class="run-drive-time">'+(leg.remaining?'Est. remaining drive':'Est. drive time')+'<strong>'+esc(Number.isFinite(leg.minutes)?duration(leg.minutes):'Unavailable')+'</strong><small>'+(leg.google?'Google route':leg.rough?'Rough estimate':'Saved drive time')+'</small></div></div>';
 }
 function tripRevenue(trip){
   const saved=fareCents(trip.fare);
@@ -2222,17 +2347,20 @@ function renderDrivingOutlook(){
   panel.dataset.outlook=impact==='lighter'?'lighter':impact?'change':next?'upcoming':'normal';
   panel.dataset.important=String(current.length>0);
   const categories=[...new Set(current.map(event=>event.category))];
-  panel.innerHTML='<div class="driving-outlook-date">'+(day===today?'Today':'Service day')+' · '+esc(outlookDate(day))+'</div>'+
-    (scope?'<div class="driving-outlook-scope">'+esc(scope)+'</div>':'')+
-    '<strong class="driving-outlook-headline">'+esc(categories.length?categories.join(' · '):headline)+'</strong>'+
-    (categories.length?'<div class="driving-impact-subtitle">'+esc(headline)+'</div>':'')+
-    (current.length?'<ul class="driving-outlook-events">'+current.slice(0,2).map(event=>drivingEventLine(event,true)).join('')+'</ul>':'')+
-    (current.length>2?'<p class="driving-outlook-next">+'+(current.length-2)+' more in details</p>':'')+
-    (next?'<p class="driving-outlook-next"><strong>Next · '+esc(outlookDate(next.start))+'</strong> · '+
-      esc([next.label,next.district??next.town].filter(Boolean).join(' · '))+'</p>':'')+
-    (coverage?'<div class="driving-outlook-coverage">'+esc(coverage)+'</div>':'');
+  panel.innerHTML='<div class="driving-scope-line"><span class="driving-outlook-date">'+(day===today?'Today':'Service day')+' · '+esc(outlookDate(day))+'</span>'+
+    (scope?'<span class="driving-outlook-scope">'+esc(scope)+'</span>':'')+'</div>'+
+    '<div class="driving-primary-line"><strong class="driving-outlook-headline">'+esc(categories.length?categories.join(' · '):headline)+'</strong>'+
+    (categories.length?'<span class="driving-impact-subtitle">'+esc(headline)+'</span>':'')+'</div>'+
+    (current.length?'<div class="driving-compact-event">'+
+      esc(current[0].label)+' · '+esc(current[0].district??current[0].town??'Regional')+
+      (current[0].time?' · '+esc(current[0].time):'')+
+      ' — '+esc(current[0].reason??'See calendar details for expected traffic impacts.')+
+      (current.length>1?' · '+(current.length-1)+' more in details':'')+'</div>':'')+
+    (!current.length&&next?'<div class="driving-compact-event">Next · '+esc(outlookDate(next.start))+' · '+esc(next.label)+'</div>':'')+
+    (incomplete&&coverage?'<div class="driving-outlook-coverage">'+esc(coverage)+'</div>':'');
   details.innerHTML=(stops.length?'<p><strong>Manifest stops</strong> · '+esc(stops.map(stop=>stop.town).join(', '))+'</p>':'')+
     '<p>Districts are matched by stop town. A town can span several districts. Check 511NY for live conditions and closures between stops.</p>'+
+    (coverage?'<p><strong>Coverage</strong> · '+esc(coverage)+'</p>':'')+
     (current.length?'<p><strong>For this day</strong></p><ul class="driving-outlook-events">'+current.map(event=>drivingEventLine(event)).join('')+'</ul>':'')+
     (upcoming.length?'<p><strong>Next six days near these stops</strong></p><ul class="driving-outlook-events">'+upcoming.map(event=>drivingEventLine(event)).join('')+'</ul>':'')+
     (missing.length?'<p><strong>Calendars not verified</strong> · '+esc(missing.join(', '))+'</p>':'')+
@@ -2356,10 +2484,13 @@ $('leaveNowToggle').setAttribute('aria-pressed',String(showLeaveNow));
 $('leaveNowNote').hidden=!showLeaveNow;
 $('leaveNowNote').textContent=previewingServiceDay()?'Leave-now estimates are available on the service day.':
   'Each run has an optional ETA comparison button. It uses saved estimates without changing the schedule.';
-document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===rosterFilter);const count=state.trips.filter(t=>filterStatus(t)===b.dataset.filter).length;b.textContent=b.dataset.filter+(b.dataset.filter==='All'?'':(' · '+count))});$('roster').innerHTML=dispatchTrips.map(t=>{const firstName=dispatchFirstName(t),p=proj[t.id],pending=!t.outcome&&t.status===0,active=filterStatus(t)==='Active',b=badge(t,p),compare=false,variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-t.scheduled>0?'+':'')+(p.pickup-t.scheduled)+' min';return gapBar(t===next?nextGap:availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(active?'active-run':'')+(t.outcome||t.status===6?'done':'')+'" data-pickup-variance="'+esc(p.conflict||p.pickup==null?'unknown':p.pickup-t.scheduled>pickupGraceMinutes?(t.kind==='Return'?'purple':'red'):p.pickup>t.scheduled?'yellow':'green')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div><div class="name dispatch-rider-name">'+esc(firstName||t.kind)+(active?' <span class="active-run-label">Active</span>':'')+'</div>'+(firstName?'<div class="info">'+esc(t.kind)+'</div>':'')+pickupGuidance(t)+(pending?scheduledPickupBox(t,p):'')+(!t.outcome&&t.status<6?runMileageBox(t):'')+'</div>'+(pending?pendingTiming(t,p,compare):'<div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div><div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+(compare?leaveNowComparison(p,t):'')+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+(compare?leaveNowComparison(p,t,true):'')+pickupWaitForecast(t,p,now)+'</div>')+'<div>'+(pending?'':'<span class="tag '+b[1]+'">'+esc(variance)+'</span>')+'</div><div class="run-actions">'+dispatchStatus(t)+alternativeRouteButton(t)+notesReviewButton(t)+'</div></div>'}).join('');
+document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===rosterFilter);const count=state.trips.filter(t=>filterStatus(t)===b.dataset.filter).length;b.textContent=b.dataset.filter+(b.dataset.filter==='All'?'':(' · '+count))});$('roster').innerHTML=dispatchTrips.map(t=>{const firstName=dispatchFirstName(t),p=proj[t.id],pending=!t.outcome&&t.status===0,active=filterStatus(t)==='Active',b=badge(t,p),compare=false,variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-t.scheduled>0?'+':'')+(p.pickup-t.scheduled)+' min';return gapBar(t===next?nextGap:availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(active?'active-run':'')+(t.outcome||t.status===6?'done':'')+'" data-pickup-variance="'+esc(p.conflict||p.pickup==null?'unknown':p.pickup-t.scheduled>pickupGraceMinutes?(t.kind==='Return'?'purple':'red'):p.pickup>t.scheduled?'yellow':'green')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div class="run-index"><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div class="run-identity"><div class="name dispatch-rider-name">'+esc(firstName||t.kind)+(active?' <span class="active-run-label">Active</span>':'')+'</div>'+(firstName?'<div class="info">'+esc(t.kind)+'</div>':'')+pickupGuidance(t)+(!t.outcome&&t.status<6?'<div class="run-facts">'+(pending?scheduledPickupBox(t,p):'')+runMileageBox(t)+'</div>':'')+'</div>'+(pending?pendingTiming(t,p,compare):'<div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div><div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+(compare?leaveNowComparison(p,t):'')+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+(compare?leaveNowComparison(p,t,true):'')+pickupWaitForecast(t,p,now)+'</div>')+'<div class="run-actions">'+(pending?'':'<span class="tag run-variance '+b[1]+'">'+esc(variance)+'</span>')+dispatchStatus(t)+alternativeRouteButton(t)+notesReviewButton(t)+'</div></div>'}).join('');
 const sel=selected(),sp=sel&&proj[sel.id],handoff=sel&&state.handoff===sel.id;$('activePanel').innerHTML=sel?'<div class="paneltitle">'+(handoff?'NEXT RUN':'ACTIVE TRIP')+' <span class="muted small">· ◇ Hold for options</span></div><div class="statusline"><div><div class="rider-run-id">'+esc(sel.id)+'</div><div class="overview-run-name">'+esc(sel.who)+'</div><div class="small muted">'+esc(sel.kind)+' · '+rideStatus(sel)+'</div></div><span class="tag '+badge(sel,sp)[1]+'">'+badge(sel,sp)[0]+'</span></div><div class="two cockpit-time-summary"><div class="summary-pickup"><div class="muted micro">PICKUP</div>'+cockpitTownLabel(sel,'pickup')+'<strong>'+fmt(sel.scheduled)+'</strong><div class="micro muted">'+pickupText(sel,sp)+'</div>'+chainedPickupText(sel,sp)+connectionLabel(sp)+'</div><div class="summary-dropoff"><div class="muted micro">SCHEDULED DROP-OFF</div>'+cockpitTownLabel(sel,'drop')+dropoffTimes(sel,sp)+'<div class="micro muted">Drive '+(rideLeg(sel).google?rideLeg(sel).minutes+'m · Google traffic':sel.drive!=null?sel.drive+'m planned':sel.driveMiles!=null?legMinutes(null,sel.driveMiles)+'m rough at 30 mph':defaultRideMinutes+'m assumed')+'</div></div></div><div class="actions" style="margin-top:13px"><button class="btn primary big" id="openActiveTrip">Open Active Trip →</button>' +notesReviewButton(sel)+'</div>':'<div class="paneltitle">'+(unfinished.length?'Select a trip after confirming order':'No runs remaining')+'</div>';
 $('openActiveTrip')?.addEventListener('click',()=>openCustomerTab());
 const warnings=[];
+const possibleHeaderDuplicates=typeof ManifestImport!=='undefined'?ManifestImport.clippedHeaderDuplicates?.(state,localServiceDate())??[]:[];
+$('reviewClippedDuplicate').hidden=!possibleHeaderDuplicates.length;
+$('reviewClippedDuplicate').textContent='Review possible duplicate'+(possibleHeaderDuplicates.length>1?' · '+possibleHeaderDuplicates.length:'');
 const conflicts=[...unresolvedPickups()].map(([time,trips])=>
   'Schedule conflict · '+fmt(time)+' · '+trips.map(t=>t.id).join(', ')+' · Estimates if each goes first. Confirm order with dispatch');
 $('pickupConflicts').hidden=!conflicts.length;
@@ -2522,6 +2653,7 @@ function openCustomerTab(trip){
     persist();
   }
   render();
+  globalThis.scrollTo?.(0,0);
   const note=runNoteState(selected());
   if(note.key&&!note.reviewed)focusNotepad();
 }
@@ -2848,6 +2980,33 @@ function refreshLiveClock(){
   else pickupReminderController?.offerDraft();
 }
 $('leaveNowToggle').onclick=()=>{showLeaveNow=!showLeaveNow;render();};
+function reviewClippedDuplicate(){
+  const find=()=>typeof ManifestImport!=='undefined'?ManifestImport.clippedHeaderDuplicates?.(state,localServiceDate())??[]:[];
+  const pair=find()[0];
+  if(!pair){toast('No exact unstarted screenshot duplicate found.');return;}
+  const trip=state.trips.find(t=>t.id===pair.id),keep=state.trips.find(t=>t.id===pair.matchId);
+  if(!trip||!keep)return;
+  modal('Review possible duplicate',
+    '<p>These two unstarted entries have identical scheduled pickup and drop-off times and addresses. The rider label “No” may be a clipped screenshot header.</p>'+
+    '<p><strong>Possible duplicate:</strong> '+esc(trip.id+' · '+trip.who+' · '+fmt(trip.scheduled))+'</p>'+
+    '<p><strong>Keep:</strong> '+esc(keep.id+' · '+(keep.riderName||keep.who)+' · '+fmt(keep.scheduled))+'</p>'+
+    '<p>'+esc(keep.pickupArea)+' → '+esc(keep.dropArea)+'</p>'+
+    '<p>Only remove the duplicate if you recognize it. The named run and its contact details stay intact. Undo Last can restore the prior manifest.</p>',
+    '<button type="button" class="btn danger" id="confirmClippedDuplicate">Remove only this duplicate</button><button type="button" class="btn" id="closeModal">Keep both</button>');
+  $('confirmClippedDuplicate').onclick=()=>{
+    if(!find().some(x=>x.id===pair.id&&x.matchId===pair.matchId)){closeModal();toast('The manifest changed. Review it again.');return;}
+    routingProvider?.invalidate?.();closeModal();
+    change('Remove reviewed screenshot duplicate '+pair.id,()=>{
+      reviseSchedule(()=>{state.trips=state.trips.filter(t=>t.id!==pair.id);});
+      if(state.selected===pair.id)state.selected=pair.matchId;
+      if(state.handoff===pair.id)state.handoff=null;
+      state.manifestUpdatedAt=Date.now();
+    });
+    routingProvider?.manifestChanged?.();
+    toast('Duplicate removed · '+state.trips.length+' runs · Undo available');
+  };
+}
+$('reviewClippedDuplicate').onclick=reviewClippedDuplicate;
 $('toggleCompleted').onclick=()=>{hideCompleted=!hideCompleted;rosterFilter='All';render();};
 function setDriverToolsOpen(open,restoreFocus=false){
   $('driverToolsPanel').hidden=!open;$('driverToolsToggle').setAttribute('aria-expanded',String(open));if(restoreFocus)$('driverToolsToggle').focus();
@@ -2976,7 +3135,7 @@ $('markNotesReviewed').onclick=()=>{
   render();
   focusNotepad();
 };
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='customer'){openCustomerTab();return;}selectedTab=b.dataset.tab;render()});document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{rosterFilter=b.dataset.filter;render()});$('saveNotes').onclick=()=>{const t=selected();if(!t)return;const val=$('notes').value;if(contactRoster?.saveNote(t,val))return;change('Update run note for '+t.id,()=>{
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='customer'){openCustomerTab();return;}selectedTab=b.dataset.tab;render();globalThis.scrollTo?.(0,0)});document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{rosterFilter=b.dataset.filter;render()});$('saveNotes').onclick=()=>{const t=selected();if(!t)return;const val=$('notes').value;if(contactRoster?.saveNote(t,val))return;change('Update run note for '+t.id,()=>{
   t.notes=val;
   if(val.trim()&&contactRoster)t.noteAwaitingCustomer=true;
   else delete t.noteAwaitingCustomer;
@@ -3013,7 +3172,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=traffic-feedback-1"></script><script src="/manifest-core.js?v=customer-route-history-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=same-day-review-1"></script><script src="/contact-roster.js?v=phone-types-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js?v=quick-issue-1"></script><script src="/payroll-hours.js?v=1"></script><script type="module" src="/work-activity.js?v=ride-status-1"></script><script src="/work-activity-recovery.js?v=1"></script>
+</script><script src="/routing.js?v=traffic-feedback-1"></script><script src="/manifest-core.js?v=clipped-header-repair-2"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=same-day-review-1"></script><script src="/contact-roster.js?v=phone-types-1"></script><script src="/pickup-reminder.js?v=dispatch-privacy-1"></script><script src="/address-reports.js?v=quick-issue-1"></script><script src="/payroll-hours.js?v=1"></script><script type="module" src="/work-activity.js?v=ride-status-1"></script><script src="/work-activity-recovery.js?v=1"></script>
 <dialog id="askDispatch" class="panel" aria-labelledby="askDispatchTitle" style="width:min(92vw,38rem);max-height:85vh;color:inherit">
 <form id="askDispatchForm">
 <h2 id="askDispatchTitle">Ask Dispatch</h2>

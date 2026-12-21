@@ -30,12 +30,17 @@
     const lines=String(text).replace(/\r/g,'').split('\n').map(clean).filter(Boolean), pick=[];
     const label=/\b(?:PU|PICK\s*UP)\s*[:;]?\s*(\d{1,2}\s*[:.]\s*\d{2}\s*[AP]\s*\.?M\.?)/i;
     const dropLabel=/\b(?:DO|D0|DROP\s*OFF)\s*[:;]?\s*(\d{1,2}\s*[:.]\s*\d{2}\s*[AP]\s*\.?M\.?)/i;
-    function nameLine(line){return /[a-z]/i.test(line)&&!/[\d,:]/.test(line)&&!label.test(line)&&!dropLabel.test(line)&&
+    function nameLine(line,firstCard=false){
+      // The clipped first card can be preceded by an OCR fragment of the app's
+      // vehicle banner (e.g. just “No”). Treat it as a missing rider, not a name.
+      // A lone unmatched row still requires explicit name review before saving.
+      if(firstCard&&/^no[.\s]*$/i.test(line.replace(/^[^a-z]+/i,'')))return false;
+      return /[a-z]/i.test(line)&&!/[\d,:]/.test(line)&&!label.test(line)&&!dropLabel.test(line)&&
       !/^(?:assigned|(?:[oq]\s+)?search|no (?:trips|vehicle(?: assigned)?)|routingbox|anthony$|pending$|outbound$|return$|back\b|chrome\b)/i.test(line.replace(/^[^a-z]+/i,''));}
     for(let i=0;i<lines.length;i++)if(label.test(lines[i])){
       // A clipped card has no rider line. Do not borrow a header or a name from another card.
       const name=i-1;
-      pick.push({index:i,nameIndex:name>=0&&nameLine(lines[name])?name:i,name:name>=0&&nameLine(lines[name])?lines[name]:'',match:lines[i].match(label)});
+      pick.push({index:i,nameIndex:name>=0&&nameLine(lines[name],pick.length===0)?name:i,name:name>=0&&nameLine(lines[name],pick.length===0)?lines[name]:'',match:lines[i].match(label)});
     }
     const rows=[],warnings=[];
     for(let n=0;n<pick.length;n++){
@@ -279,6 +284,19 @@
       day.shift?.start==null&&day.shift?.end==null&&Array.isArray(day.trips)&&day.trips.length>0&&
       day.trips.every(t=>!locked(t));
   }
+  // A previously imported clipped header may exist in a future-day manifest.
+  // Only propose an exact, unambiguous pair, never alter saved trips automatically.
+  function clippedHeaderDuplicates(day,today){
+    if(!canReplaceUnstarted(day,today))return [];
+    return day.trips.flatMap(trip=>{
+      if(normalized(person(trip))!=='no'||trip.riderReference||trip.phone||trip.manifestPhone||
+        String(trip.notes||'').trim()||trip.fare!=null||trip.pickupNotice&&trip.pickupNotice!=='auto'||
+        !Number.isInteger(trip.scheduledDrop)||validate(trip).some(error=>error!=='rider name'))return [];
+      const matches=day.trips.filter(candidate=>candidate!==trip&&fullHistoryName(candidate)&&
+        candidate.scheduled===trip.scheduled&&candidate.scheduledDrop===trip.scheduledDrop&&sameRoute(candidate,trip));
+      return matches.length===1?[{id:trip.id,matchId:matches[0].id}]:[];
+    });
+  }
   function replaceUnstarted(day,entries,now,today){
     if(!canReplaceUnstarted(day,today))throw Error('Only a future manifest with no recorded progress can be replaced.');
     const included=entries.filter(e=>e.target!=='skip');
@@ -305,5 +323,6 @@
     result.removed=day.trips.length-keep.length;
     return result;
   }
-  return {parse,time,validate,match,deduplicate,combineScreenshotRows,possibleDuplicate,isReturn,suggestReturnRider,completedRoutes,historicalDrop,savedCustomerRoute,merge,newTrip,locked,canReplaceUnstarted,replaceUnstarted};
+  return {parse,time,validate,match,deduplicate,combineScreenshotRows,possibleDuplicate,isReturn,suggestReturnRider,completedRoutes,historicalDrop,savedCustomerRoute,merge,newTrip,locked,canReplaceUnstarted,clippedHeaderDuplicates,replaceUnstarted};
 });
+

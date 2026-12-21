@@ -218,3 +218,12 @@ Reuse original CV4 town centers. Prefer saved loaded mileage. Otherwise estimate
 - Straight-through ETA is an on-demand button for eligible runs. Opening it compares the planned itinerary with saved alternatives, including the device-origin option when available, without changing the schedule or spending route requests.
 - Display school/federal holiday and exceptional weather notices prominently at the top of Overview, preserving calendar scope, alert source and freshness labels.
 - Preserve existing production storage, manifest format, contacts, routing and payroll. Test fictional data first; visually verify the iPad landscape release before routine use.
+
+## Dec 20 — aligned run facts and cropped-header recognition
+
+- On iPad dispatch, use a single aligned facts panel beneath each rider name. Scheduled pickup, leave-by, mileage and travel duration use consistent surfaces and numeric alignment; pickup/drop-off forecasts have two aligned columns, without the empty variance column. Keep labels, estimate quality, status and long-press/straight-through actions.
+- Compact driving outlook into a headline and short event summary. Full affected towns, upcoming events, coverage and sources remain expandable; 511NY remains accessible. Compact the pickup delay cards without hiding their timing or uncertainty.
+- A lone “No” fragment immediately before the first pickup on a screenshot is not accepted as a rider name; it is treated as clipped header evidence. Reconcile across overlapping screenshots only when the existing matching rules support it. If no unambiguous named counterpart exists, require rider-name review. Do not automatically erase any saved run.
+- Regression fixture includes the cropped header in both screenshot orders, confirms eight unique runs, and confirms distinct named passengers sharing the same route/time remain separate.
+
+- For an existing unstarted future manifest, a review button may propose a saved standalone “No” run for removal only when exactly one named trip matches both scheduled times and both addresses, with no recorded progress or saved phone/notes on the suspect. Explicit confirmation removes just that run; Undo restores it. No automatic deletion.

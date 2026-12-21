@@ -106,7 +106,12 @@ const card=([name,pu,from,doTime,to],clipped=false,cropped=false)=>
   [clipped?'':name+' Tomorrow','PU: '+pu,from,'DO: '+doTime,cropped?'':to].filter(Boolean).join('\n');
 const page1=header+fictionalRuns.slice(0,7).map((r,i)=>card(r,false,i===6)).join('\n')+'\nwy';
 const page2=header+fictionalRuns.slice(1).map((r,i)=>card(r,i===0)).join('\n')+'\nwy';
-for(const pages of [[page1,page2],[page2,page1]]){
+// OCR sometimes leaves the word "No" from the no-vehicle heading above a
+// clipped card. Both orders and both header readings must produce eight rows.
+const partialHeaderPage=header+'No\n'+fictionalRuns.slice(1).map((r,i)=>card(r,i===0)).join('\n')+'\nwy';
+assert.equal(M.parse(partialHeaderPage).rows[0].riderName,'');
+assert.ok(M.validate(M.parse(partialHeaderPage).rows[0]).includes('rider name'),'Unmatched clipped riders require review');
+for(const pages of [[page1,page2],[page2,page1],[page1,partialHeaderPage],[partialHeaderPage,page1]]){
   const raw=pages.flatMap((text,i)=>M.parse(text).rows.map(r=>({...r,_screenshot:i})));
   assert.equal(raw.length,14);
   const merged=M.combineScreenshotRows(raw);
@@ -115,6 +120,7 @@ for(const pages of [[page1,page2],[page2,page1]]){
   assert.deepEqual(merged.map(r=>r.riderName),fictionalRuns.map(r=>r[0]));
   assert.deepEqual(merged.map(r=>r.dropArea),fictionalRuns.map(r=>r[4]));
   assert.equal(merged[6].kind,'Return');
+  assert.equal(merged[7].kind,'Return');
   const day={serviceDate:'2099-12-21',trips:raw.filter(r=>!M.validate(r).length).map((r,i)=>M.newTrip(r,'F-'+(i+1))),shift:{start:null,end:null},events:[],settings:{garageAddress:'Public garage'},tripSeq:30};
   const good=day.trips.find(t=>t.riderName==='ADA SAMPLE'&&t.scheduled===480);good.phone='+15555550123';good.notes='Saved entry';
   const repaired=M.replaceUnstarted(day,merged.map(row=>({row,target:'new'})),400,'2099-12-20');
@@ -132,3 +138,16 @@ const separate=M.combineScreenshotRows([
 ]);
 assert.equal(separate.length,2,'Different passengers at the same time and stops remain separate');
 console.log('Fictional seven-row scroll pages: 14 OCR rows, six overlaps, eight complete runs in either order. Future-day replacement preserves exact matched details and protects started trips.');
+
+
+// Existing saved phantom header: exact route/time + named counterpart, future unstarted only.
+const savedHeader=M.newTrip({...M.parse(card(fictionalRuns[1])).rows[0],riderName:'No',who:'No'},'F-099');
+const savedNamed=M.newTrip(M.parse(card(fictionalRuns[1])).rows[0],'F-002');
+const phantomDay={serviceDate:'2099-12-21',shift:{start:null,end:null},trips:[savedHeader,savedNamed]};
+assert.deepEqual(M.clippedHeaderDuplicates(phantomDay,'2099-12-20'),[{id:'F-099',matchId:'F-002'}]);
+assert.equal(M.clippedHeaderDuplicates(phantomDay,'2099-12-21').length,0);
+assert.equal(M.clippedHeaderDuplicates({...phantomDay,trips:[{...savedHeader,notes:'Keep note'},savedNamed]},'2099-12-20').length,0);
+assert.equal(M.clippedHeaderDuplicates({...phantomDay,trips:[savedHeader,{...savedNamed,status:1}]},'2099-12-20').length,0);
+assert.equal(M.clippedHeaderDuplicates({...phantomDay,trips:[savedHeader,savedNamed,{...savedNamed,id:'F-003',riderName:'OTHER SAMPLE'}]},'2099-12-20').length,0);
+assert.equal(M.clippedHeaderDuplicates({...phantomDay,trips:[savedHeader,{...savedNamed,dropArea:'Different street'}]},'2099-12-20').length,0);
+console.log('Saved clipped-header duplicate review is exact, future-day only, guarded against ambiguity, progress or saved notes.');

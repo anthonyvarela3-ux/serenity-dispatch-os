@@ -52,19 +52,20 @@ run(`state={serviceDate:'2026-12-05',trips:[
 ]};renderDrivingOutlook()`);
 assert.match(ids.drivingOutlook.innerHTML,/Islip · Hicksville[\s\S]*Heavier traffic possible/);
 assert.match(ids.drivingOutlook.innerHTML,/Santa parade[\s\S]*parade at 5 PM[\s\S]*Main Street/);
+assert.match(ids.drivingOutlookDetails.innerHTML,/Santa parade[\s\S]*Main Street/);
 assert.doesNotMatch(ids.drivingOutlookDetails.innerHTML,/Bay Shore|Brentwood/);
 run(`state.trips.push({pickupTown:'Wyandanch',dropTown:'Bay Shore'});renderDrivingOutlook()`);
 assert.match(ids.drivingOutlookDetails.innerHTML,/Calendars not verified[\s\S]*Wyandanch/);
 assert.match(ids.drivingOutlookDetails.innerHTML,/Holiday Spectacular/);
 run(`state={serviceDate:'2026-12-21',trips:[{pickupTown:'Central Islip',dropTown:'Brentwood'}]};renderDrivingOutlook()`);
-assert.match(ids.drivingOutlook.innerHTML,/Lighter traffic possible[\s\S]*School holiday[\s\S]*Fewer school buses/);
+assert.match(ids.drivingOutlook.innerHTML,/School holiday[\s\S]*Lighter traffic possible[\s\S]*Fewer school buses/);
 assert.match(ids.drivingOutlookDetails.innerHTML,/Central Islip[\s\S]*Dec 21–Jan 1/);
 assert.match(ids.drivingOutlookDetails.innerHTML,/Brentwood[\s\S]*Dec 24–Jan 1/);
 run(`state.serviceDate='2026-12-25';renderDrivingOutlook()`);
 assert.match(ids.drivingOutlook.innerHTML,/Traffic may vary/);
 assert.match(ids.drivingOutlookDetails.innerHTML,/Federal holiday[\s\S]*Christmas Day[\s\S]*major roads busier/);
 run(`state={serviceDate:'2026-12-09',trips:[{pickupTown:'Brentwood',dropTown:'Bay Shore'}]};renderDrivingOutlook()`);
-assert.match(ids.drivingOutlook.innerHTML,/Heavier traffic possible[\s\S]*early dismissal[\s\S]*early release/i);
+assert.match(ids.drivingOutlook.innerHTML,/early dismissal[\s\S]*Heavier traffic possible[\s\S]*early release/i);
 run(`state={serviceDate:'2026-12-03',trips:[{pickupTown:'Brentwood',dropTown:'Islip'}]};renderDrivingOutlook()`);
 assert.match(ids.drivingOutlook.innerHTML,/No scheduled traffic interruptions/);
 run(`state.trips=[{pickupTown:'<unverified>',dropTown:'Wyandanch'}];renderDrivingOutlook()`);
@@ -1136,6 +1137,32 @@ checkHome(run("fmt(905+townPlanningLeg(state.trips[0].dropArea,'Bay Shore').minu
 console.log('Arrival home recalculates in both Overview displays after final advance cancellations, at-door cancellations and no-shows, follows the last reached stop, and survives clock ticks, reload and Undo.');
 
 context.ManifestImport=require('./assets/manifest-core.js');
+{
+  const prior=run('deep(state)');
+  context.savedBeforeClippedUI=prior;
+  run(`state=simulationDay();state.serviceDate='2099-12-21';state.shift={start:null,end:null};selectedTab='dispatch';
+    const sample={riderName:'MORGAN SAMPLE',who:'Morgan',scheduled:540,scheduledDrop:600,pickupArea:'101 Public Road, Alpha, NY 11701',dropArea:'202 Test Road, Beta, NY 11702',kind:'Outbound'};
+    state.trips=[ManifestImport.newTrip({...sample,riderName:'No',who:'No'},'F-001'),ManifestImport.newTrip(sample,'F-002')];
+    state.trips[1].phone='+15555550123';state.trips[1].notes='Keep this note';state.selected='F-001';render()`);
+  assert.equal(ids.reviewClippedDuplicate.hidden,false);
+  assert.match(ids.roster.innerHTML,/class="run-facts"[\s\S]*Scheduled pickup[\s\S]*Run mileage[\s\S]*Est. drive time/i);
+  const beforeReview=run('JSON.stringify(state)');
+  tap('reviewClippedDuplicate');
+  assert.match(ids.modalRoot.innerHTML,/Possible duplicate:[\s\S]*F-001[\s\S]*Keep:[\s\S]*F-002/);
+  check('JSON.stringify(state)',beforeReview);
+  tap('confirmClippedDuplicate');
+  check('state.trips.length',1);
+  check('state.trips[0].id','F-002');
+  check('state.trips[0].phone','+15555550123');
+  check('state.trips[0].notes','Keep this note');
+  check('state.selected','F-002');
+  assert.equal(ids.reviewClippedDuplicate.hidden,true);
+  tap('undo');
+  check('state.trips.length',2);
+  run('state=loadRouteScenario(savedBeforeClippedUI);render()');
+  console.log('Reviewed clipped-header removal leaves the named run, contact information and notes intact; Undo restores the original manifest.');
+}
+
 run(`
   state=simulationDay();state.serviceDate=localServiceDate();state.clockMode='device';selectedTab='customer';
   deviceTime=()=>'14:00';state.trips=state.trips.slice(0,3);state.selected='F-002';
