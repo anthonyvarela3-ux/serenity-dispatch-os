@@ -235,3 +235,5 @@ Reuse original CV4 town centers. Prefer saved loaded mileage. Otherwise estimate
 - Show contact review for missing numbers, ambiguous matches and distinct numbers without a Home/Cell/Facility type, including where an already-verified primary number remains usable. Review is available from the existing dispatch phone check.
 - Per-issue “Don't remind me” persists on the device across manifests. Changed number/identity/typing evidence creates a new review; manual review can resume reminders. Mutes never relax matching or verification rules. Suppress automatic contact review during an active shift or trip.
 - Keep the existing local roster, reports and verification intact. Central multi-driver contact sync is a separate authenticated, authorized-storage milestone. Never commit live rider data: fictional cases only in regression tests.
+
+- Keep the Start Shift / End Shift payroll action visible in the compact cockpit on all driver tabs and narrow screens, even when Tools is collapsed. Preserve the existing shift workflow and correction behavior.

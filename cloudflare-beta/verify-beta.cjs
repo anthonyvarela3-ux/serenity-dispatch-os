@@ -5,6 +5,15 @@ const html = fs.readFileSync('assets/index.html','utf8');
 assert.match(html, /<a id="findGas"[^>]+href="https:\/\/www\.gasbuddy\.com\/" target="_blank" rel="noopener noreferrer"[^>]*>Find Gas<\/a>/);
 assert.doesNotMatch(html, /id="gasDialog"|src="\/find-gas\.js/);
 const [markup, script] = html.split('<script>');
+// Payroll entry is a one-tap cockpit control, not hidden inside Tools.
+assert.equal((markup.match(/id="shift"/g)||[]).length,1);
+const toolsStart=markup.indexOf('id="driverToolsPanel"');
+const cockpitStart=markup.indexOf('<div class="compact-status-row">',toolsStart);
+const shiftAction=markup.indexOf('id="shift"');
+assert.ok(shiftAction>cockpitStart && shiftAction<markup.indexOf('</nav>',cockpitStart));
+assert.doesNotMatch(markup.slice(toolsStart,cockpitStart),/id="shift"/);
+assert.match(markup, /<button[^>]+id="shift"[^>]*>Start Shift<\/button>/);
+
 const ids = {};
 class Element {
   constructor(id){this.id=id; this.value=''; this.dataset={}; this.style={}; this.attributes={}; this.classList={toggle(){}};}
@@ -79,6 +88,25 @@ run('state=originalOutlookState;render()');
 console.log('Driving Outlook matches stop towns across Nassau and Suffolk, scopes local events, separates school and federal holidays, and refreshes coverage after changes to the manifest.');
 
 const tap=id=>{const e=ids[id]; (e.click??e.onclick)();};
+// Starting, ending, and reopening by the visible control use existing shift logic.
+{
+  run("state=simulationDay();state.shift={start:null,end:null};state.clock=420;render()");
+  assert.equal(ids.shift.textContent,'Start Shift');
+  assert.equal(ids.compactShiftStatus.textContent,'Shift off');
+  ids.shift.onclick();
+  check('state.shift.start',420);
+  assert.match(ids.shift.textContent,/^End Shift/);
+  assert.equal(ids.compactShiftStatus.textContent,'Shift on');
+  run("state.clock=480;render()");
+  ids.shift.onclick();
+  check('state.shift.end',480);
+  assert.match(ids.shift.textContent,/^Reopen Shift/);
+  ids.shift.onclick();
+  check('state.shift.end',null);
+  assert.match(ids.shift.textContent,/^End Shift/);
+  run("state=simulationDay();render()");
+}
+
 {
   let checkpoints=0;
   context.checkpointTest=()=>checkpoints++;
