@@ -1695,6 +1695,7 @@ console.log('Dispatch shows the straight-through pickup time and minutes early o
   require('node:child_process').execFileSync(process.execPath, ['verify-routing.cjs'], { stdio: 'inherit' });
   require('node:child_process').execFileSync(process.execPath, ['verify-manifest.cjs'], { stdio: 'inherit' });
   require('node:child_process').execFileSync(process.execPath, ['verify-manifest-ui.cjs'], { stdio: 'inherit' });
+  require('node:child_process').execFileSync(process.execPath, ['--test','verify-contact-roster.cjs'], { stdio: 'inherit' });
   require('node:child_process').execFileSync(process.execPath, ['verify-pickup-reminder.cjs'], { stdio: 'inherit' });
   require('node:child_process').execFileSync(process.execPath, ['verify-address-reports.cjs'], { stdio: 'inherit' });
   require('node:child_process').execFileSync(process.execPath, ['verify-pickup-guidance.cjs'], { stdio: 'inherit' });

@@ -227,3 +227,11 @@ Reuse original CV4 town centers. Prefer saved loaded mileage. Otherwise estimate
 - Regression fixture includes the cropped header in both screenshot orders, confirms eight unique runs, and confirms distinct named passengers sharing the same route/time remain separate.
 
 - For an existing unstarted future manifest, a review button may propose a saved standalone “No” run for removal only when exactly one named trip matches both scheduled times and both addresses, with no recorded progress or saved phone/notes on the suspect. Explicit confirmation removes just that run; Undo restores it. No automatic deletion.
+
+## Dec 20 — contact agreement and review reminders
+
+- A full-name match with multiple saved references may display the number only if every exact-name record agrees on the verified primary phone and no record has a conflicting entered number. Do not choose a reference, merge records, attach notes/history, or expose numbers based on a first name or unrelated imported alias. Different or unverified numbers require explicit review.
+- Normalize the specific clipped OCR name suffixes and generational suffix punctuation without overwriting saved identity/reference history. This exposes conflicting records instead of silently trusting one variant.
+- Show contact review for missing numbers, ambiguous matches and distinct numbers without a Home/Cell/Facility type, including where an already-verified primary number remains usable. Review is available from the existing dispatch phone check.
+- Per-issue “Don't remind me” persists on the device across manifests. Changed number/identity/typing evidence creates a new review; manual review can resume reminders. Mutes never relax matching or verification rules. Suppress automatic contact review during an active shift or trip.
+- Keep the existing local roster, reports and verification intact. Central multi-driver contact sync is a separate authenticated, authorized-storage milestone. Never commit live rider data: fictional cases only in regression tests.

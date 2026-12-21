@@ -375,6 +375,34 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.equal(savedEntered.phone,'+16315550134');assert.equal(savedEntered.verified,false);
  assert.equal(run('contactRoster.resolve({riderName:"Evan Original"}).phone'),null);
  console.log('Pre-save contact coverage, explicit future-day repair, saved verified numbers, unverified single-number fallback, and Undo pass.');
+ // Data-quality review can be paused by issue, not globally. Fictional numbers only.
+ run(`closeModal();state=seed();state.serviceDate='2099-12-22';state.shift={start:null,end:null};
+ state.trips=ManifestImport.parse(initialText.replace('ALEX EXAMPLE','TAYLOR TEST').replace('JAMIE SAMPLE','CASEY EXAMPLE')).rows.map((row,i)=>ManifestImport.newTrip(row,'F-00'+(i+1)));
+ state.trips=state.trips.slice(0,1);state.selected='F-001';
+ contactRoster.loadSheet('Rider Reference,Full Name,First Name,Last Initial,Phone Number,Verified On,Entered Phone\\nTEST-REVIEW,Taylor Test,Taylor,T,631-555-0151,2026-12-07,631-555-0152');
+ render();contactRoster.promptPhoneCheck(true);`);
+ assert.match(ids.modalRoot.innerHTML,/Review phone types/);
+ assert.match(ids.modalRoot.innerHTML,/Don’t remind me about this issue/);
+ assert.equal(run('contactRoster.resolve(state.trips[0]).phone'),'+16315550151','Verified primary remains available while phone types need review');
+ ids.dayPhoneMute0.onclick();
+ assert.ok(ids.modalRoot.hidden,'Muting the only automatic reminder closes the review');
+ run("state.serviceDate='2099-12-23';contactRoster.promptPhoneCheck(true)");
+ assert.ok(ids.modalRoot.hidden,'The exact same issue stays muted across days');
+ ids.dayPhoneCheck.onclick();
+ assert.match(ids.modalRoot.innerHTML,/Resume reminders for this issue/);
+ assert.match(ids.modalRoot.innerHTML,/Review phone types/);
+ ids.dayPhoneMute0.onclick();
+ assert.match(ids.modalRoot.innerHTML,/Don’t remind me about this issue/);
+ ids.dayPhoneMute0.onclick();
+ run("closeModal();state.shift.start=400;state.serviceDate='2099-12-24';");
+ run(`contactRoster.loadSheet('Rider Reference,Full Name,First Name,Last Initial,Phone Number,Verified On,Entered Phone\\nTEST-REVIEW,Taylor Test,Taylor,T,631-555-0151,2026-12-07,631-555-0153');render();contactRoster.promptPhoneCheck(true)`);
+ assert.ok(ids.modalRoot.hidden,'Never interrupt an active shift with an automatic review');
+ run('state.shift.start=null;contactRoster.promptPhoneCheck(true)');
+ assert.match(ids.modalRoot.innerHTML,/Review phone types/,'A changed number creates a new review issue');
+ assert.doesNotMatch(ids.modalRoot.innerHTML,/Resume reminders for this issue/);
+ assert.equal(run('contactRoster.resolve(state.trips[0]).phone'),'+16315550151');
+ console.log('Contact review prompts honor per-issue dismissal, manual resume, changed numbers, verified-primary protection and active-shift suppression.');
+
 
 })().catch(error=>{console.error(error);process.exitCode=1;});
 

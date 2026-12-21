@@ -7,6 +7,7 @@ contactRoster=(()=>{
   const exportButton=$('exportContactRoster');
   const viewButton=$('viewMasterRoster');
   const draftKey=key+'_phone_drafts';
+  const muteKey=key+'_review_mutes_v1';
   const phoneTypes=Object.entries({home:'Home',cell:'Cell',facility:'Facility'});
   const maxRosterSize=4*1024*1024;
   const label=contact=>contact.fullName||contact.firstName+(contact.lastInitial?' '+contact.lastInitial+'.':'');
@@ -14,12 +15,12 @@ contactRoster=(()=>{
   function rosterName(value){
     const name=String(value??'').trim();
     // RoutingBox OCR can append its mixed-case status badge to an uppercase name.
-    return name.replace(/^([A-Z][A-Z'’-]+(?:\s+[A-Z][A-Z'’-]+)+)\s+(?:Pending|Tomorrow|Today)$/u,'$1');
+    return name.replace(/^([A-Z][A-Z'’-]+(?:\s+[A-Z][A-Z'’-]+)+)\s+(?:Pending|Tomorrow|Tomorro|Today|Arrived at PU|Arrived at Pickup)$/u,'$1');
   }
   function contactNameKey(value){
     const [name,afterComma]=nameKey(rosterName(value)).split(',',2).map(part=>part.trim());
-    if(!afterComma)return name;
-    return /^(?:jr\.?|sr\.?|ii|iii|iv|v)$/.test(afterComma)?name+' '+afterComma:afterComma+' '+name;
+    const ordered=!afterComma?name:/^(?:jr\.?|sr\.?|ii|iii|iv|v)$/.test(afterComma)?name+' '+afterComma:afterComma+' '+name;
+    return ordered.replace(/\b(jr|sr)\.$/,'$1');
   }
   function fullNameKey(value){
     const name=contactNameKey(value),parts=name.split(' ');
@@ -195,9 +196,11 @@ contactRoster=(()=>{
   }
 
   function recordedName(entry,name){
-    return fullNameKey(entry.fullName)===name||
+    const own=fullNameKey(entry.fullName);
+    const sharesNamePart=own&&(own.split(' ')[0]===name.split(' ')[0]||own.split(' ').at(-1)===name.split(' ').at(-1));
+    return own===name||
       entry.confirmedNames?.some(alias=>fullNameKey(alias)===name)||
-      entry.importedNames?.some(alias=>fullNameKey(alias)===name);
+      sharesNamePart&&entry.importedNames?.some(alias=>fullNameKey(alias)===name);
   }
 
   function contradictsRider(entry,rawName,roster=contacts){
@@ -237,10 +240,25 @@ contactRoster=(()=>{
     const exact=[...roster.values()].filter(entry=>fullNameKey(entry.fullName)===name);
     const matches=exact.length?exact:[...roster.values()].filter(entry=>recordedName(entry,name));
     if(matches.length)return {entry:matches.length===1?matches[0]:null,candidates:matches};
+    const unrelatedAliases=[...roster.values()].filter(entry=>entry.importedNames?.some(alias=>fullNameKey(alias)===name));
+    if(unrelatedAliases.length)return {entry:null,candidates:unrelatedAliases};
     const parts=name.split(' ');
     const candidates=[...roster.values()].filter(entry=>!entry.fullName&&!entry.confirmedNames?.length&&
       nameKey(entry.firstName)===parts[0]&&nameKey(entry.lastInitial)===[...parts.at(-1)][0]);
     return {entry:null,candidates};
+  }
+
+  // Duplicate identifiers are not interchangeable. When every exact full-name
+  // record independently agrees on the verified primary phone, we can display
+  // that number without choosing a customer record or merging notes/history.
+  function agreedVerifiedPhone(trip,candidates){
+    if(trip?.skipRosterMatch||trip?.riderReference||candidates.length<2)return null;
+    const name=fullNameKey(trip.riderName||trip.who);
+    if(!name||candidates.some(entry=>fullNameKey(entry.fullName)!==name))return null;
+    const phone=messagePhone(candidates[0].phone);
+    if(!phone||candidates.some(entry=>!entry.verifiedOn||messagePhone(entry.phone)!==phone||
+      (messagePhone(entry.enteredPhone)&&messagePhone(entry.enteredPhone)!==phone)))return null;
+    return phone;
   }
 
   function hint(trip){
@@ -251,6 +269,8 @@ contactRoster=(()=>{
       return number.phone?(number.source==='primary'&&entry.verifiedOn?'Saved verified number · ends in ':'Saved number needs verification · ends in ')+number.phone.slice(-4):
         number.source==='multiple'?'Multiple saved numbers; choose the primary number in Customer.':'Saved customer found. A phone number is still needed.';
     }
+    const agreed=agreedVerifiedPhone(trip,candidates);
+    if(agreed)return 'Duplicate records agree on verified number · ends in '+agreed.slice(-4)+' · Review customer link before editing.';
     if(candidates.length)return 'Confirm the roster contact in Customer before using saved details.';
     return '';
   }
@@ -289,17 +309,19 @@ contactRoster=(()=>{
       return {name:'',phone:null,verified:false,notes:'',linked:false,conflict:true,
         label:'Phone hidden because the saved contact does not match this rider. Review the link in Customer.'};
     const data=entry??attached;
+    const agreed=!data?agreedVerifiedPhone(trip,candidates):null;
     const saved=messagePhone(trip?.phone);
     const manifest=messagePhone(trip?.manifestPhone);
     const name=entry?label(entry):attached?.name??'';
-    const number=rosterNumber(data),rosterPhone=number.phone;
-    const rosterVerified=!!(data?.verifiedOn&&number.source==='primary'&&rosterPhone);
+    const number=rosterNumber(data),rosterPhone=agreed??number.phone;
+    const rosterVerified=!!(agreed||data?.verifiedOn&&number.source==='primary'&&rosterPhone);
     const verified=!!(rosterVerified||saved);
     const phone=(rosterVerified?rosterPhone:saved)??saved??rosterPhone??manifest;
     const mismatch=!!(verified&&manifest&&manifest!==phone);
     const details=[];
     if(name)details.push(name);
-    if(rosterVerified)details.push('Roster number verified '+data.verifiedOn+'.');
+    if(agreed)details.push('Matching duplicate records agree on this verified number. Link the correct customer record before editing saved details.');
+    else if(rosterVerified)details.push('Roster number verified '+data.verifiedOn+'.');
     else if(saved)details.push('Number verified for this run.');
     else if(rosterPhone)details.push(number.source==='primary'?'Roster number unverified.':'Saved '+(number.source==='typed'?'Home/Cell/Facility':'entered')+' number; verify before using.');
     else if(number.source==='multiple')details.push('Multiple saved numbers; choose which one to verify as primary.');
@@ -308,7 +330,7 @@ contactRoster=(()=>{
     else if(!contacts.size)details.push('Load the saved contact sheet to fill in this number.');
     else if(!candidates.length&&!trip?.riderReference)details.push('No saved customer matches this run.');
     if(trip?.riderReference&&!data)details.push('Rider reference is absent from this roster.');
-    if(!entry&&candidates.length)details.push('Use Link Saved Customer to confirm this rider.');
+    if(!entry&&candidates.length&&!agreed)details.push('Use Link Saved Customer to confirm this rider.');
     if(mismatch)details.push('Manifest number differs. The verified number is shown.');
     const enteredPhone=messagePhone(entry?.enteredPhone);
     if(enteredPhone)details.push('Entered number saved in the roster. Verify it before using it.');
@@ -323,7 +345,7 @@ contactRoster=(()=>{
       if(trip.outcome||trip.status===6)continue;
       counts.total++;
       const contact=resolve(trip),matchResult=match(trip);
-      if(contact.conflict||!matchResult.entry&&matchResult.candidates.length){counts.conflict++;continue;}
+      if(contact.conflict||!matchResult.entry&&matchResult.candidates.length&&!agreedVerifiedPhone(trip,matchResult.candidates)){counts.conflict++;continue;}
       if(contact.phone){if(contact.verified)counts.verified++;else counts.unverified++;}
       else counts.missing++;
     }
@@ -370,9 +392,32 @@ contactRoster=(()=>{
       group.items.push({trip,index:index+1,contact});
       groups.set(groupKey,group);
     });
-    const unresolved=[...groups.values()].filter(group=>group.items.some(({contact})=>!contact.verified));
+    const unresolved=[...groups.values()].map(group=>{
+      const records=group.entry?[group.entry]:group.candidates;
+      const typed=new Set(records.flatMap(record=>Object.values(record.phones??{}).map(messagePhone).filter(Boolean)));
+      const numbers=[...new Set([...records.flatMap(record=>[record.phone,record.enteredPhone,...Object.values(record.phones??{})]),
+        ...group.items.flatMap(({trip,contact})=>[trip.manifestPhone,trip.phone,contact.phone,contact.enteredPhone])].map(messagePhone).filter(Boolean))].sort();
+      const unresolved=group.items.some(({contact})=>!contact.verified);
+      const ambiguous=group.conflict||group.candidates.length&&!group.entry&&unresolved;
+      const untitled=numbers.length>1&&numbers.some(number=>!typed.has(number));
+      if(!unresolved&&!untitled)return null;
+      const issue=ambiguous?'match':untitled?'types':'number';
+      const signature=JSON.stringify([fullNameKey(group.name)||group.key,issue,records.map(record=>record.reference).sort(),numbers,[...typed].sort()]);
+      return {...group,issue,signature};
+    }).filter(Boolean);
     const needsCheck=unresolved.length;
     return {available,needsCheck,groups:unresolved};
+  }
+
+  function reviewMutes(){
+    try{const value=JSON.parse(localStorage.getItem(muteKey)||'[]');return new Set(Array.isArray(value)?value.filter(s=>typeof s==='string'):[]);}
+    catch{return new Set();}
+  }
+  function setReviewMute(signature,muted){
+    const next=reviewMutes();
+    if(muted)next.add(signature);else next.delete(signature);
+    try{localStorage.setItem(muteKey,JSON.stringify([...next].slice(-2000)));return true;}
+    catch{toast('Could not save your reminder preference.');return false;}
   }
 
   function updateContactControls(){
@@ -615,20 +660,26 @@ contactRoster=(()=>{
     $('phoneSaveBack').onclick=onBack;
   }
 
-  function openPhoneCheck(drafts=new Map(),imported=false){
-    const {groups,available,needsCheck}=phoneCheck();
+  function openPhoneCheck(drafts=new Map(),imported=false,automatic=false){
+    const check=phoneCheck(),mutes=reviewMutes();
+    const groups=automatic?check.groups.filter(group=>!mutes.has(group.signature)):check.groups;
+    const {available}=check,needsCheck=groups.length;
+    if(automatic&&!needsCheck){closeModal();return;}
     const rosterMissing=!contacts.size;
     const items=groups.map((group,i)=>{
       const runs=group.items.map(item=>item.index).join(', ');
       const numbers=[...new Set(group.items.map(item=>item.contact.phone).filter(Boolean))];
       const runLabel=(group.items.length===1?'Run ':'Runs ')+runs;
+      const muted=mutes.has(group.signature);
       return '<section class="manifest-review-row"><h4>'+esc(group.name||runLabel)+'</h4><p class="small muted">'+esc(runLabel)+'</p>'+
-        (group.conflict||group.candidates.length&&!group.entry?
-          '<button type="button" class="btn" id="dayPhoneLink'+i+'">Choose saved customer</button>':
+        (group.issue==='match'?
+          '<p class="notice">Saved customer records need review. No disputed number will be selected automatically.</p><button type="button" class="btn" id="dayPhoneLink'+i+'">Choose saved customer</button>':
+          group.issue==='types'?'<p class="notice">Different numbers found; identify Home, Cell or Facility and verify the preferred number.</p><button type="button" class="btn" id="dayPhoneTypes'+i+'">Review phone types</button>':
           '<div class="field"><label for="dayPhone'+i+'">'+(numbers.length>1?'Different numbers found. Enter the correct number.':
             numbers.length?'Confirm this phone number':'Enter a phone number')+'</label><input type="tel" autocomplete="off" id="dayPhone'+i+'" value="'+
             esc(drafts.get(group.key)??(numbers.length<=1?phoneInput(group.items[0].trip,group.items[0].contact):''))+'"></div><button type="button" class="btn primary" id="dayPhoneSave'+i+'">Save Verified Number</button>'+
-          '<p id="dayPhoneError'+i+'" role="alert"></p>')+'</section>';
+          '<p id="dayPhoneError'+i+'" role="alert"></p>')+
+        '<button type="button" class="btn" id="dayPhoneMute'+i+'">'+(muted?'Resume reminders for this issue':'Don’t remind me about this issue')+'</button>'+(muted?'<p class="small muted">Reminder paused. Review remains available; disputed numbers are still protected.</p>':'')+'</section>';
     }).join('');
     modal('Check phone numbers before your first pickup',
       (rosterMissing?'<p>Load your saved contact sheet to fill in the numbers for this day. ADS remembers the sheet in this browser.</p>':'')+
@@ -648,10 +699,20 @@ contactRoster=(()=>{
       if(!file)return;
       const result=await importRoster(file,true);
       if($('dayPhoneRoster')!==input)return;
-      if(result.ok)openPhoneCheck(new Map(),true);
+      if(result.ok)openPhoneCheck(new Map(),true,automatic);
       else $('dayPhoneRosterStatus').textContent=result.message;
     };
     groups.forEach((group,i)=>{
+      const mute=$('dayPhoneMute'+i);
+      if(mute)mute.onclick=()=>{
+        const remaining=new Map(groups.flatMap((item,index)=>{const input=$('dayPhone'+index);return input?[[item.key,input.value]]:[]}));
+        if(setReviewMute(group.signature,!reviewMutes().has(group.signature)))openPhoneCheck(remaining,false,automatic);
+      };
+      const types=$('dayPhoneTypes'+i);
+      if(types){
+        types.onclick=()=>{closeModal();state.selected=group.items[0].trip.id;selectedTab='customer';render();};
+        return;
+      }
       const link=$('dayPhoneLink'+i);
       if(link){
         link.onclick=()=>{
@@ -669,7 +730,7 @@ contactRoster=(()=>{
         const phone=messagePhone(input.value);
         if(!phone){error.textContent='Enter a 10-digit US number or an international number beginning with +.';input.focus();return;}
         const current=phoneCheck().groups.find(item=>item.key===group.key);
-        if(!current||current.candidates.length&&!current.entry){openPhoneCheck();return;}
+        if(!current||current.candidates.length&&!current.entry){openPhoneCheck(new Map(),false,automatic);return;}
         try{
           const remaining=new Map(groups.flatMap((other,index)=>{
             const pendingInput=$('dayPhone'+index);
@@ -678,12 +739,12 @@ contactRoster=(()=>{
           if(current.entry){
             saveMasterPhone(current.items[0].trip,current.entry,phone,current.name);
             render();
-            openPhoneCheck(remaining);
+            openPhoneCheck(remaining,false,automatic);
           }else{
             const pending=new Map(remaining).set(group.key,input.value);
             confirmRosterPhone(current.items.map(item=>item.trip),phone,{
-              onSaved:()=>openPhoneCheck(remaining),
-              onBack:()=>openPhoneCheck(pending),
+              onSaved:()=>openPhoneCheck(remaining,false,automatic),
+              onBack:()=>openPhoneCheck(pending,false,automatic),
             });
           }
         }catch(err){error.textContent=err.message||'The number could not be saved.';}
@@ -718,13 +779,20 @@ contactRoster=(()=>{
   function promptPhoneCheck(allowPreview=false){
     const date=state.serviceDate;
     if(!date||(!allowPreview&&date!==localServiceDate())||
-      state.trips.some(trip=>!trip.outcome&&trip.status>0)||!phoneCheck().needsCheck)return;
+      (typeof workClockRunning!=='undefined'&&workClockRunning)||
+      (state.shift?.start!=null&&state.shift?.end==null)||
+      state.trips.some(trip=>!trip.outcome&&trip.status>0))return;
+    const mutes=reviewMutes();
+    const signatures=phoneCheck().groups.filter(group=>!mutes.has(group.signature)).map(group=>group.signature);
+    if(!signatures.length)return;
     const seenKey=STORE+'_day_phone_check';
     try{
-      if(localStorage.getItem(seenKey)===date&&!allowPreview)return;
-      if(date===localServiceDate())localStorage.setItem(seenKey,date);
+      const raw=localStorage.getItem(seenKey);
+      const seen=raw?.startsWith('{')?JSON.parse(raw):null;
+      if(seen?.date===date&&signatures.every(sig=>seen.signatures?.includes(sig)))return;
+      localStorage.setItem(seenKey,JSON.stringify({date,signatures:[...new Set([...(seen?.date===date?seen.signatures??[]:[]),...signatures])]}));
     }catch{}
-    openPhoneCheck();
+    openPhoneCheck(new Map(),false,true);
   }
 
   function loadSheet(contents,preserveLocal=false){
@@ -1000,3 +1068,4 @@ contactRoster=(()=>{
 render();
 render();
 if(typeof state!=='undefined')contactRoster.promptPhoneCheck();
+

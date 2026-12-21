@@ -189,6 +189,48 @@ test('the local roster matches by reference and protects saved verification', as
   context.contactRoster.checkpoint();
   assert.equal(resolve(known).phone,'+16315550112');
   assert.equal(resolve(known).enteredPhone,null);
+
+  // Approved synthetic fixtures reproduce duplicated references, clipped OCR
+  // badges and a crossed alias, without using anyone's operational records.
+  const duplicateHeader=header+',Full Name,Name Aliases,Entered Phone';
+  await importCsv([duplicateHeader,
+    'TEST-DUP-A,Casey,H,631-555-0140,2026-12-06,CASEY HART,,',
+    'TEST-DUP-B,Casey,P,631-555-0140,2026-12-07,CASEY HART,,',
+    'TEST-OCR-A,Morgan,R,631-555-0141,2026-12-06,MORGAN REED,,',
+    'TEST-OCR-B,Morgan,T,631-555-0142,2026-12-07,MORGAN REED Tomorro,,',
+    'TEST-SUFFIX-A,Robin,F,631-555-0143,2026-12-06,Robin Finch Jr.,,',
+    'TEST-SUFFIX-B,Robin,P,631-555-0143,2026-12-07,ROBIN FINCH JR,,',
+    'TEST-ALIAS,Sam,R,631-555-0144,2026-12-07,SAM RIVER,ALEX HILL,',
+    'TEST-UNVERIFIED-A,Avery,S,631-555-0145,2026-12-06,AVERY STONE,,',
+    'TEST-UNVERIFIED-B,Avery,S,631-555-0145,,AVERY STONE,,',
+    'TEST-PENDING-A,Reese,M,631-555-0146,2026-12-06,REESE MARSH,,',
+    'TEST-PENDING-B,Reese,M,631-555-0146,2026-12-07,REESE MARSH,,631-555-0147',
+  ].join('\n'));
+  const duplicate={id:'F-040',riderName:'Casey Hart'};
+  const beforeConsensus=data.get('test_contact_roster_v1');
+  assert.equal(resolve(duplicate).phone,'+16315550140');
+  assert.equal(resolve(duplicate).verified,true);
+  assert.equal(resolve(duplicate).linked,false,'Phone agreement must not silently choose a customer identity');
+  assert.match(resolve(duplicate).label,/agree on this verified number/);
+  assert.match(context.contactRoster.hint(duplicate),/Duplicate records agree/);
+  const coverage=context.contactRoster.importCoverage([duplicate,{...duplicate,id:'F-041'}]);
+  assert.equal(coverage.verified,2);
+  assert.equal(coverage.conflict,0);
+  assert.equal(context.contactRoster.routeIdentity(duplicate),undefined);
+  context.contactRoster.fillRuns([duplicate],'2026-12-08');
+  assert.equal(duplicate.customerDetails,undefined,'Never copy notes/history from an ambiguous identity');
+  assert.equal(context.contactRoster.saveNote(duplicate,'Unreviewed note'),false);
+  assert.equal(data.get('test_contact_roster_v1'),beforeConsensus,'Matching a phone must not alter the roster');
+  assert.equal(resolve({...duplicate,skipRosterMatch:true}).phone,null);
+  assert.equal(resolve({...duplicate,riderReference:'WRONG-REFERENCE'}).phone,null);
+  assert.equal(resolve({riderName:'Casey'}).phone,null);
+  assert.equal(resolve({riderName:'Morgan Reed'}).phone,null,'Clipped OCR suffix exposes conflicting verified numbers');
+  assert.equal(resolve({riderName:'Robin Finch Jr.'}).phone,'+16315550143');
+  assert.equal(resolve({riderName:'Alex Hill'}).phone,null,'Unrelated imported aliases must not surface a verified phone');
+  assert.match(context.contactRoster.hint({riderName:'Alex Hill'}),/Confirm/);
+  assert.equal(resolve({riderName:'Alex Hill',riderReference:'TEST-ALIAS'}).phone,null);
+  assert.equal(resolve({riderName:'Avery Stone'}).phone,null,'An unverified duplicate cannot authorize consensus');
+  assert.equal(resolve({riderName:'Reese Marsh'}).phone,null,'A conflicting entered number requires review');
 });
 
 test('manifest contact metadata never becomes a verified number', () => {
@@ -207,3 +249,4 @@ test('manifest contact metadata never becomes a verified number', () => {
   assert.equal(result.day.trips[0].phone,old.phone);
   assert.equal(result.day.trips[0].manifestPhone,'+16315550108');
 });
+
