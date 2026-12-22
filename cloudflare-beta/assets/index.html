@@ -1897,12 +1897,14 @@ function selectNextRun(){
 }
 function logStep(t,allowHandoff=false){
   if(!t || t.outcome || t.status>=6 || (state.handoff===t.id&&!allowHandoff))return;
-  const next = stages[t.status+1];
+  const target=t.status===2?4:t.status+1;
+  const next = stages[target];
   change(t.id+' '+next,()=>{
     if(allowHandoff&&state.handoff===t.id)state.handoff=null;
     const updateTrip=()=>{
       state.selected=t.id;
-      t.status++;
+      if(t.status===2)t.actual['On Board']=state.clock; // Compatibility for wait and forecast calculations
+      t.status=target;
       t.actual[next]=state.clock;
       if(t.status===6)t.outcome='Completed';
     };
@@ -1921,8 +1923,9 @@ function backTrip(t){
   routingProvider?.invalidate?.();
   change('Back one stage for '+t.id,()=>{
     reviseSchedule(()=>{
-      for(const name of stages.slice(prev))delete t.actual[name];
-      t.status=prev-1;t.outcome=null;
+      const previous=prev===4?2:prev-1;
+      for(const name of stages.slice(previous+1))delete t.actual[name];
+      t.status=previous;t.outcome=null;
     },t.id);
     state.selected=t.id;state.handoff=null;
   });
@@ -2538,7 +2541,7 @@ $('customerMain').innerHTML=handoff?
   customerRideStatus(sel,'<strong>Scheduled '+fmt(sel.scheduled)+'</strong>')+
   reviewCustomerNote+customerPhone+'<p>'+esc(sel.pickupArea)+'</p>'+pickupGuidance(sel,true)+chainedPickupText(sel,sp)+connectionLabel(sp)+
   '<button class="btn primary big" id="openNextRun">Open Next Run</button>'
-  :sel?'<div class="customer-heading"><span class="rider-run-id">'+esc(sel.id)+'</span><strong class="rider-big-name">'+esc(sel.riderName||sel.who)+'</strong></div>'+customerRideStatus(sel,'<span class="small muted">'+esc(sel.kind)+'</span>')+reviewCustomerNote+customerPhone+pickupGuidance(sel,true)+customerTimes(sel,sp,now)+pickupWaitForecast(sel,sp,now)+tripWaits(sel)+'<div class="actions"><button class="btn primary big" id="customerAdvance" '+(sel.outcome||sel.status===6?'disabled':'')+'>'+esc(sel.status===0&&!sel.outcome?'Start Pickup':stepLabels[sel.status]||'Done')+'</button><button class="btn" id="customerBack" '+(sel.status===0?'disabled':'')+'>↶ Back</button>'+cancelControlMarkup(sel,'customerCancelRun')+'</div>':'<div class="paneltitle" role="status">'+(unfinished.length?'Confirm order with dispatch, then select the trip in Dispatch':'No runs remaining')+'</div>';
+  :sel?'<div class="customer-heading"><span class="rider-run-id">'+esc(sel.id)+'</span><strong class="rider-big-name">'+esc(sel.riderName||sel.who)+'</strong></div>'+customerRideStatus(sel,'<span class="small muted">'+esc(sel.kind)+'</span>')+reviewCustomerNote+customerPhone+pickupGuidance(sel,true)+customerTimes(sel,sp,now)+pickupWaitForecast(sel,sp,now)+tripWaits(sel)+'<div class="actions"><button class="btn primary big" id="customerAdvance" '+(sel.outcome||sel.status===6?'disabled':'')+'>'+esc(sel.status===0&&!sel.outcome?'Start Pickup':stepLabels[sel.status===2?3:sel.status]||'Done')+'</button><button class="btn" id="customerBack" '+(sel.status===0?'disabled':'')+'>↶ Back</button>'+cancelControlMarkup(sel,'customerCancelRun')+'</div>':'<div class="paneltitle" role="status">'+(unfinished.length?'Confirm order with dispatch, then select the trip in Dispatch':'No runs remaining')+'</div>';
 $('openNextRun')?.addEventListener('click',()=>{
   state.handoff = null;
   persist();
@@ -2832,7 +2835,7 @@ if($('messageMode'))$('messageMode').onclick=()=>{
       'Simulation only: this pickup would qualify for one automatic ten-minute notice.';
   };
 };
-function stepMenu(t){if(!t)return;modal('Trip options · '+t.id,'<div class="small muted">Actions use the selected clock and can be undone. Corrections preserve event history unless you use Undo.</div><div class="actions" id="stepOptions" style="margin-top:12px">'+stages.map((x,i)=>'<button class="btn" data-stage="'+i+'">'+esc(i===0?'Set Pending':x)+'</button>').join('') +cancelControlMarkup(t,'correctionCancelRun',true)+'</div><p class="small muted">Use a stage button to correct a timestamp/status. Use the main button in Customer to advance one step.</p>');$('stepOptions').querySelectorAll('[data-stage]').forEach(b=>b.addEventListener('click',()=>{closeModal();overrideStatus(t,+b.dataset.stage)}));wireCancelControl($('correctionCancelRun'),t,true)}
+function stepMenu(t){if(!t)return;modal('Trip options · '+t.id,'<div class="small muted">Actions use the selected clock and can be undone. Corrections preserve event history unless you use Undo.</div><div class="actions" id="stepOptions" style="margin-top:12px">'+stages.map((x,i)=>i===3?'':'<button class="btn" data-stage="'+i+'">'+esc(i===0?'Set Pending':x)+'</button>').join('') +cancelControlMarkup(t,'correctionCancelRun',true)+'</div><p class="small muted">Use a stage button to correct a timestamp/status. Use the main button in Customer to advance one step.</p>');$('stepOptions').querySelectorAll('[data-stage]').forEach(b=>b.addEventListener('click',()=>{closeModal();overrideStatus(t,+b.dataset.stage)}));wireCancelControl($('correctionCancelRun'),t,true)}
 function editTrip(t){modal('Edit fictional assignment · '+t.id,'<div class="two trip-entry"><div class="field"><label for="eWho">Fictional rider label</label><input id="eWho" value="'+esc(t.who)+'"></div>'+
   quickField('eTime','Scheduled pickup','time',minutes24(t.scheduled),{expanded:true})+
   quickField('eDropTime','Scheduled drop-off','time',t.scheduledDrop==null?'':minutes24(t.scheduledDrop),{optional:true})+
