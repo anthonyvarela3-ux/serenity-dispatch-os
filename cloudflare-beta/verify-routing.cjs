@@ -125,12 +125,12 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  let start=paid();await ids.routingRefresh.onclick();await flush();
  assert.equal(paid()-start,13,'Initial six-run refresh: 12 legs plus one session probe');
  const dailyStart=start;
- for(let i=0;i<6;i++)for(let stage=1;stage<=6;stage++){
+ for(let i=0;i<6;i++)for(const stage of [1,2,4,5,6]){
    run('testMs+=60000;testMinute++;');
    start=paid();run(`dispatchStep(state.trips[${i}].id,1);`);await flush();
    const spent=paid()-start;
    assert.ok(spent<=2,`Run ${i+1}, stage ${stage}: at most two Google routes`);
-   if(![2,5,6].includes(stage))assert.equal(spent,0,'En Route and On Board only recalculate locally');
+   if(![2,5,6].includes(stage))assert.equal(spent,0,'En Route steps only recalculate locally');
    if([2,5,6].includes(stage)&&!(i===5&&stage>=5))assert.ok(spent>0,'Arrival and finish steps fetch relevant routes');
    assert.equal(run(`state.trips[${i}].actual[stages[${stage}]]`),run('testMinute'),'Status timestamp is unchanged by traffic response');
  }
@@ -152,14 +152,14 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.ok(run('project()[state.trips[1].id].pickup>=project()[state.trips[0].id].drop+connectionTo(state.trips[1],state.trips[0].id).minutes'));
  assert.equal(paid()-start,2);
  // The immediate Arrived-at-Drop-Off / Finished pair reuses identical fresh routes.
- run('testMs+=60000;testMinute++;logStep(state.trips[0],true);logStep(state.trips[0],true);logStep(state.trips[0],true);');await flush();
+ run('testMs+=60000;testMinute++;logStep(state.trips[0],true);logStep(state.trips[0],true);');await flush();
  start=paid();run('logStep(state.trips[0],true);');await flush();assert.equal(paid(),start,'Adjacent Finish reuses routes checked seconds ago');
  // Coalesce rapid presses during an arrival request into only the latest event.
  run('resetStatusDay();testMs+=60000;testMinute++;logStep(state.trips[0],true);');
  let release;holdRoute=new Promise(resolve=>release=resolve);start=paid();
  run('logStep(state.trips[0],true);');await flush();
  assert.equal(paid()-start,1,'One arrival request is in flight');
- run('logStep(state.trips[0],true);logStep(state.trips[0],true);logStep(state.trips[0],true);logStep(state.trips[0],true);');
+ run('logStep(state.trips[0],true);logStep(state.trips[0],true);logStep(state.trips[0],true);');
  release();await flush();assert.ok(paid()-start<=3,'Only in-flight route plus latest Finish event, without queued old events');
  assert.equal(run('state.trips[0].status'),6);
  // Corrections invalidate in-flight work without fetching or retrying anything.
