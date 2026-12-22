@@ -666,6 +666,17 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 #overview .pickup-outlook-rider small{font-size:12px;line-height:1.22;margin-top:2px}
 #overview .pickup-outlook-list .pickup-timing-badge{font-size:13px;max-width:112px;white-space:normal;text-align:center;margin:0}
 @media(max-width:500px){#overview .pickup-outlook-list{grid-template-columns:1fr}}
+#revenueBody .event.rev-run{--stripe:#53677c;--wash:#e6ebf1;--dark:#253344;display:block;margin:6px 0;padding:9px 11px;border:0;border-left:6px solid var(--stripe);border-radius:8px;background:var(--wash);color:#162839;overflow-wrap:anywhere}
+#revenueBody .rev-run.completed{--stripe:#08764b;--wash:#cbf3df;--dark:#133e31}
+#revenueBody .rev-run.active{--stripe:#145ab6;--wash:#d0e6ff;--dark:#153758}
+#revenueBody .rev-run.door{--stripe:#ae5400;--wash:#ffe3bc;--dark:#4b3019}
+#revenueBody .rev-run.absent{--stripe:#b31932;--wash:#ffdae0;--dark:#522333}
+#revenueBody .rev-run.advance{--stripe:#59616b;--wash:#cbd2da;--dark:#343b43}
+#revenueBody .rev-run .rev-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;font-size:1.07rem}
+#revenueBody .rev-label{background:var(--stripe);color:white;font-size:.86rem;font-weight:800;border-radius:5px;padding:3px 7px}
+#revenueBody .rev-value{font-size:1.1rem;font-weight:800;margin:4px 0}
+#revenueBody .rev-run .micro{color:inherit;font-size:.87rem}
+:root[data-theme="night"] #revenueBody .event.rev-run{background:var(--dark);color:white}
 </style></head><body><div class="shell"><header class="top"><div><div class="brand">ADS <span class="brand-name">ANTHONY’S DISPATCH SYSTEM</span></div><div class="sub">Cloudflare Demo 003 · Pickup-anchored planning · Public-landmark simulation · NO REAL PATIENT DATA</div>
 <div class="manifest-service-day" aria-live="polite">
   <span class="small muted" id="manifestDateLabel" hidden>Manifest date</span>
@@ -1328,11 +1339,12 @@ function renderRevenue(r){
   const rows=state.trips.map(t=>{
     const quote=tripRevenue(t);
     const canceled=filterStatus(t)==='Canceled';
-    return '<div class="event"><strong>'+esc(t.id)+' · '+esc(t.who)+'</strong>'+
-      '<div class="micro muted">'+esc(statusText(t))+(canceled?' · Excluded from totals':'')+'</div>'+
-      '<div class="small">'+(quote.cents==null?'—':money(quote.cents/100))+
+    const tone=canceled?(t.outcome==='No Show'?'absent':t.outcome==='Canceled at Door'?'door':t.outcome==='Canceled in Advance'?'advance':'closed'):filterStatus(t).toLowerCase();
+    return '<div class="event rev-run '+tone+'"><div class="rev-head"><strong>'+esc(t.id)+' · '+esc(t.who)+'</strong>'+
+      '<span class="rev-label">'+esc(statusText(t))+'</span></div>'+
+      '<div class="rev-value">'+(canceled?'Excluded from totals · ': '')+(quote.cents==null?'—':money(quote.cents/100))+
       (quote.estimated?' · Estimate':'')+'</div>'+
-      '<div class="micro muted">'+esc(quote.source)+(quote.miles==null?'':' · '+quote.miles.toFixed(1)+' loaded mi')+'</div></div>';
+      '<div class="micro">'+esc(quote.source)+(quote.miles==null?'':' · '+quote.miles.toFixed(1)+' loaded mi')+'</div></div>';
   }).join('');
   $('revenueBody').innerHTML='<div class="revenuegrid"><div>'+
     '<div class="small muted">DRIVER INCOME · ESTIMATE</div><div class="revenueamount">'+
