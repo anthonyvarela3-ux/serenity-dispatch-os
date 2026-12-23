@@ -27,7 +27,7 @@ function harness(){
   const plan={A:{drop:540,ready:540},B:{pickup:610,drop:650,connection:{minutes:10}}};
   const state={serviceDate:'2026-12-23',trips,settings:{early:10}};
   const calls=[],spoken=[],warnings=[];
-  let clock=540,recognition,timer,timerId=0,options=[{id:'test-place',name:'Fictional CVS',address:'1 Fictional Rd, Brentwood, NY'}],routeMinutes=[8,12],blocked=false;
+  let clock=540,recognition,timer,timerId=0,options=[{id:'test-place',name:'Fictional CVS',address:'1 Fictional Rd, Brentwood, NY',exactTown:true}],routeMinutes=[8,12],blocked=false;
   class Speech{
     constructor(){recognition=this;}
     start(){this.onstart?.();}
@@ -117,7 +117,7 @@ test('Worker public-place service is authenticated, budgeted and only sends publ
   const place=(id,locality,status='OPERATIONAL')=>({id,displayName:{text:'Fictional pharmacy'},formattedAddress:'1 Sample Ave, '+locality+', NY, USA',
     postalAddress:{regionCode:'US',administrativeArea:'NY',locality},businessStatus:status});
   globalThis.fetch=async(url,init)=>{upstream.push([url,JSON.parse(init.body)]);
-    return new Response(JSON.stringify({places:[place('valid','Brentwood'),place('wrong','Other Town'),place('closed','Brentwood','CLOSED_PERMANENTLY')]}));};
+    return new Response(JSON.stringify({places:[place('valid','Brentwood'),place('nearby','Bay Shore'),{...place('wrong','Brentwood'),postalAddress:{regionCode:'US',administrativeArea:'CA',locality:'Brentwood'}},place('closed','Brentwood','CLOSED_PERMANENTLY')]}));};
   try{
     const payload={place:'CVS',town:'Brentwood',reason:'private medical context',passenger:'private test passenger'};
     assert.equal((await worker.fetch(req('/api/dispatch-places',payload),env)).status,401);
@@ -127,9 +127,9 @@ test('Worker public-place service is authenticated, budgeted and only sends publ
     assert.equal((await worker.fetch(req('/api/dispatch-places',payload,cookie),{...env,GOOGLE_PLACES_API_KEY:''})).status,503);
     assert.equal(upstream.length,0);
     const r=await worker.fetch(req('/api/dispatch-places',payload,cookie),env),result=await r.json();
-    assert.equal(r.status,200);assert.equal(result.places.length,1);assert.equal(result.places[0].id,'valid');
+    assert.equal(r.status,200);assert.equal(result.places.length,2);assert.equal(result.places[0].id,'valid');assert.equal(result.places[0].exactTown,true);assert.equal(result.places[1].id,'nearby');assert.equal(result.places[1].exactTown,false);
     assert.equal(result.usage.used,1);
-    assert.deepEqual(upstream,[['https://places.googleapis.com/v1/places:searchText',{textQuery:'CVS in Brentwood, New York, USA',pageSize:5,regionCode:'US'}]]);
+    assert.deepEqual(upstream,[['https://places.googleapis.com/v1/places:searchText',{textQuery:'CVS near Brentwood, New York, USA',pageSize:5,regionCode:'US'}]]);
   }finally{globalThis.fetch=original;}
 });
 
@@ -139,4 +139,24 @@ test('Screenshot wording close to the CVS in Brentwood at any point today',async
   assert.deepEqual(h.calls[0],['places',{place:'CVS',town:'Brentwood'}]);
   assert.match(h.output.textContent,/Possible stop: Fictional CVS/);
   assert.equal(JSON.stringify(h.state),before);
+});
+
+test('Public landmark regression: confirm the Bay Shore postal address before checking a Brentwood errand',async()=>{
+  const h=harness(),before=JSON.stringify(h.state);
+  h.options([{id:'public-landmark-fixture',name:'CVS Pharmacy',address:'1760 5th Avenue, Bay Shore, NY',locality:'Bay Shore',exactTown:false}]);
+  h.trips[0].actual.Finished=600;h.trips[0].dropArea='Brentwood Public Library, 34 Second Ave, Brentwood, NY';
+  h.clock(600);h.plan.A.drop=600;h.plan.A.ready=600;
+  h.trips[1].scheduled=660;h.trips[1].pickupArea='Bay Shore-Brightwaters Public Library, 1 S Country Rd, Brightwaters, NY';h.plan.B.pickup=650;
+  h.routes([4,10]);
+  const beforeCheck=JSON.stringify(h.state);
+  await h.submit('Will I be near a CVS in Brentwood at any time today?');
+  assert.equal(h.calls.length,1);
+  assert.match(h.output.textContent,/listed in Bay Shore/);
+  assert.equal(h.ids.dispatchPlaces.hidden,false);
+  h.ids.checkDispatchPlace.click();await tick();await tick();
+  assert.equal(h.calls.length,3);
+  assert.match(h.output.textContent,/Arrive around 604; leave by 619/);
+  assert.match(h.output.textContent,/next pickup 629; protected target 650/);
+  assert.match(h.output.textContent,/16 min spare/);
+  assert.equal(JSON.stringify(h.state),beforeCheck);
 });
