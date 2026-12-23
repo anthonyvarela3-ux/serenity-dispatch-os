@@ -213,7 +213,7 @@ async function dispatchPlaces(request, env) {
       method: 'POST', signal: AbortSignal.timeout(12000),
       headers: {'Content-Type': 'application/json', 'X-Goog-Api-Key': key,
         'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.postalAddress,places.businessStatus,places.attributions'},
-      body: JSON.stringify({textQuery: place + ' in ' + town + ', New York, USA', pageSize: 5, regionCode:'US'}),
+      body: JSON.stringify({textQuery: place + ' near ' + town + ', New York, USA', pageSize: 5, regionCode:'US'}),
     });
     if (!response.ok) return json({error:'PLACES_PROVIDER_REJECTED', upstreamStatus:response.status,
       diagnostic:await googleDiagnostic(response), usage}, 502);
@@ -221,10 +221,10 @@ async function dispatchPlaces(request, env) {
     const normalize = value => String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g,'');
     const places = (Array.isArray(data.places) ? data.places : []).filter(p =>
       p.businessStatus === 'OPERATIONAL' && p.postalAddress?.regionCode === 'US' &&
-      p.postalAddress?.administrativeArea === 'NY' && normalize(p.postalAddress.locality) === normalize(town) &&
+      p.postalAddress?.administrativeArea === 'NY' &&
       typeof p.id === 'string' && typeof p.displayName?.text === 'string' && typeof p.formattedAddress === 'string')
-      .map(p => ({id:p.id, name:p.displayName.text, address:p.formattedAddress,
-        attributions:(p.attributions ?? []).map(a=>a.provider).filter(Boolean)}));
+      .map(p => ({id:p.id, name:p.displayName.text, address:p.formattedAddress, locality:p.postalAddress.locality || "", exactTown:normalize(p.postalAddress.locality) === normalize(town),
+        attributions:(p.attributions ?? []).map(a=>a.provider).filter(Boolean)})).sort((a,b)=>Number(b.exactTown)-Number(a.exactTown));
     return json({places, usage});
   } catch { return json({error:'PLACES_PROVIDER_UNAVAILABLE',usage},502); }
 }
