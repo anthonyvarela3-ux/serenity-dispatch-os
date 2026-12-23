@@ -20,8 +20,8 @@
     const freshness=$('etaFreshness');
     if(freshness)freshness.textContent=freshnessText(Date.now());
     const compact=$('etaQuickLabel');
-    if(compact){const limited=limitReason==='GOOGLE_QUOTA_EXCEEDED'||limitReason==='RATE_LIMIT_EXCEEDED'||limitReason==='DAILY_ROUTE_LIMIT'||limitReason==='ROUTE_RATE_LIMIT';compact.textContent=busy?'Updating':limited?'Traffic limited':errors?'Traffic check failed':enabled&&verified?(latestTraffic?.serviceDate===date()?(date()>localServiceDate()?'Forecast ':'Traffic ')+trafficClock.format(latestTraffic.at):'Traffic ready'):'Saved estimates';compact.dataset.limited=String(limited);}
-    const snapshot=enabled&&verified&&lastCheckedAt>0;
+    if(compact){const limited=limitReason==='GOOGLE_QUOTA_EXCEEDED'||limitReason==='RATE_LIMIT_EXCEEDED'||limitReason==='DAILY_ROUTE_LIMIT'||limitReason==='ROUTE_RATE_LIMIT';compact.textContent=busy?'Updating':limited?'Traffic limited':errors?'Traffic check failed':enabled&&(verified||latestTraffic)?(latestTraffic?.serviceDate===date()?(Date.now()-latestTraffic.at>1800000?'Saved ':date()>localServiceDate()?'Forecast ':'Traffic ')+trafficClock.format(latestTraffic.at):'Traffic ready'):'Saved estimates';compact.dataset.limited=String(limited);}
+    const snapshot=enabled&&lastCheckedAt>0;
     const older=snapshot&&[...quotes.values()].some(q=>Date.now()-q.fetchedAt>(q.remaining?10:30)*60000);
     const location=locationNow()?'Device location ready.':gpsWatch==null?'Location off; active rides use logged departure times.':'Waiting for a usable device location.';
     $('routingStatus').textContent=message||(snapshot?'Google Routes connected · Last traffic check '+lastChecked+'. Arrival and Finish Run buttons refresh the current and next legs. '+location+(older?' Some saved Google times are older than 30 minutes; refresh for current traffic.':''):
@@ -54,6 +54,33 @@
   const date = () => state.serviceDate||localServiceDate();
   function manifestKey(){
     return JSON.stringify([date(),state.settings.garageAddress,routeOrder().map(t=>[t.id,t.scheduled,t.scheduledDrop,t.pickupArea,t.dropArea,t.status,t.outcome])]);
+  }
+  // Only retain fixed-stop forecasts for this tab. Never cache a GPS origin.
+  const forecastKey=FLAG+'_tab_forecast_v1';
+  function clearForecast(){try{sessionStorage.removeItem(forecastKey)}catch{}}
+  function saveForecast(){
+    try{
+      const legs=[...quotes].filter(([id,q])=>!q.remaining&&q.serviceDate===date()&&
+        /^(ride|connection):/.test(id)&&typeof JSON.parse(q.signature)[1]==='string')
+        .map(([id,q])=>[id,q.signature,q.minutes,q.fetchedAt,q.departMinute,q.trafficAware]);
+      sessionStorage.setItem(forecastKey,JSON.stringify({key:manifestKey(),at:lastCheckedAt,legs}));
+    }catch{}
+  }
+  function restoreForecast(){
+    try{
+      const stored=JSON.parse(sessionStorage.getItem(forecastKey));
+      if(!stored||stored.key!==manifestKey()||!Number.isFinite(stored.at)||stored.at>Date.now()||
+          Date.now()-stored.at>24*3600000||!stored.legs.length)return;
+      for(const [id,signature,minutes,fetchedAt,departMinute,trafficAware] of stored.legs){
+        if(!Number.isFinite(minutes)||minutes<0||!Number.isFinite(fetchedAt)||!Number.isFinite(departMinute))continue;
+        quotes.set(id,{signature,minutes,fetchedAt,departMinute,trafficAware,remaining:false,serviceDate:date()});
+      }
+      if(!quotes.size)return;
+      latestTraffic={at:stored.at,serviceDate:date()};lastCheckedAt=stored.at;
+      lastChecked=trafficClock.format(stored.at);lastPreviewKey=stored.key;
+      message='Saved traffic forecast from '+lastChecked+'. Tap Update ETAs for a new check.';
+      render(true);
+    }catch{}
   }
   function estimatedRequests(){
     const trips=routeOrder().filter(t=>!t.outcome&&t.status!==6),origins=approachOrigins();
@@ -97,7 +124,7 @@
     return JSON.stringify([date(),f,String(to??'').trim().toLowerCase()]);
   }
   function quote(id,from,to,remaining) {
-    if(!enabled||!verified)return null;
+    if(!enabled||(!verified&&!latestTraffic))return null;
     const q=quotes.get(id),sig=signatureFor(from,to);
     if(!q||q.remaining!==remaining)return null;
     if(remaining?(q.destination!==to||q.serviceDate!==date()):q.signature!==sig)return null;
@@ -282,6 +309,7 @@
       message=skipped?skipped+' '+(skipped===1?'route needs':'routes need')+' an address check. Saved estimates are in use for those legs.':'';
       errors=skipped;limitReason=null;blockedUntil=0;
       if(preview&&!skipped)lastPreviewKey=previewKey;
+      if(!skipped&&enabled)saveForecast();
     }catch(error){
       if(version!==manifestVersion)return;
       errors++;message=error.message;
@@ -305,10 +333,19 @@
   async function autoPreview(){
     if(!sessionChecked&&!await checkSession())return;
     if(!enabled||!unlocked){message='Manifest saved. Enable Google Routing for forecast estimates.';status();return;}
-    if(document.visibilityState==='hidden'){message='Manifest saved. Tap Update ETAs when the page is visible.';status();return;}
+    if(document.visibilityState==='hidden'){
+      const version=manifestVersion;
+      function resume(){
+        if(document.visibilityState==='hidden')return;
+        document.removeEventListener('visibilitychange',resume);
+        if(version===manifestVersion&&enabled&&unlocked)void autoPreview();
+      }
+      document.addEventListener('visibilitychange',resume);
+      message='Manifest saved. Traffic will update when you return.';status();return;
+    }
     if(forgetting||blockedUntil>Date.now())return;
     previewKey=manifestKey();
-    if(lastPreviewKey===previewKey&&quotes.size){
+    if(lastPreviewKey===previewKey&&quotes.size&&Date.now()-lastCheckedAt<15*60000){
       needsRefresh=false;message='Manifest unchanged. Existing estimates retained.';status();return;
     }
     if(busy){pendingPreview=true;return;}
@@ -354,7 +391,7 @@
   $('routingConnect').onclick=async()=>{
     if(!sessionChecked&&!await checkSession())return;
     if(forgetting)return;
-    if(enabled){manifestVersion++;pendingPreview=false;lastPreviewKey=null;enabled=false;verified=false;lastCheckedAt=0;latestTraffic=null;quotes.clear();try{localStorage.setItem(FLAG,'false');}catch{}message='Google routing paused. Saved travel assumptions are in use.';status();render(true);return;}
+    if(enabled){manifestVersion++;pendingPreview=false;lastPreviewKey=null;enabled=false;verified=false;lastCheckedAt=0;latestTraffic=null;quotes.clear();clearForecast();try{localStorage.setItem(FLAG,'false');}catch{}message='Google routing paused. Saved travel assumptions are in use.';status();render(true);return;}
     if(unlocked){enabled=true;try{localStorage.setItem(FLAG,'true');}catch{}message='';status();render(true);return;}
     modal('Connect Google Routing',
       '<p>Enter the Google Routes key saved in Cloudflare to authorize this browser.</p>'+
@@ -382,7 +419,7 @@
     try{
       await api('/api/routing/lock',{});
       manifestVersion++;pendingStatus=null;pendingPreview=false;lastPreviewKey=null;unlocked=false;enabled=false;verified=false;
-      lastCheckedAt=0;latestTraffic=null;quotes.clear();usage=null;errors=0;blockedUntil=0;limitReason=null;
+      lastCheckedAt=0;latestTraffic=null;quotes.clear();clearForecast();usage=null;errors=0;blockedUntil=0;limitReason=null;
       try{localStorage.setItem(FLAG,'false');}catch{}
       message='Routing connection removed from this browser.';render(true);
     }catch{message='Could not remove the routing connection. Try again.';}
@@ -442,7 +479,7 @@
     change('Update garage starting address',()=>state.settings.garageAddress=value);
     routingProvider.manifestChanged();toast('Garage address saved');
   };
-  void checkSession();
+  void checkSession().then(ok=>{if(ok&&enabled&&!busy&&!quotes.size)restoreForecast();});
 })();
 
 
