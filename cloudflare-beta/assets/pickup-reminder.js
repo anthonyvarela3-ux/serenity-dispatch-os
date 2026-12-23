@@ -21,7 +21,7 @@
     const driving=state.trips.filter(t=>!t.outcome&&t.status===1);
     if(driving.length!==1)return null;
     const trip=driving[0],p=projected[trip.id];
-    if(!p||p.conflict||p.orderPending||!Number.isFinite(p.pickup))return null;
+    if(unresolvedPickups().has(trip.scheduled)||!p||p.conflict||p.orderPending||!Number.isFinite(p.pickup))return null;
     const remaining=Math.ceil(p.pickup-now);
     if(remaining<0||remaining>10)return null;
     const key=keyFor(trip),record=ledger[key];
@@ -35,7 +35,7 @@
     const trip=routeOrder().find(item=>!item.outcome&&item.status<2&&item.actual?.['Arrived at Pickup']==null);
     if(!trip)return null;
     const p=projected[trip.id],delay=plannedPickupOffset(trip,p);
-    if(p?.orderPending||delay===null||delay<=0)return null;
+    if(unresolvedPickups().has(trip.scheduled)||p?.orderPending||delay===null||delay<=0)return null;
     const key='late:'+keyFor(trip),record=ledger[key];
     if(record&&record.status!=='due')return null;
     return {trip,p,delay,key,type:'late'};
@@ -176,3 +176,4 @@
   window.addEventListener('pageshow',checkVisibleReminder);
   tick();
 })();
+
