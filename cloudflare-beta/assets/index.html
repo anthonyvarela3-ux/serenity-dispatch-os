@@ -332,8 +332,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   display:flex;flex:0 0 auto;align-items:center;gap:5px;margin-inline-start:auto;
   white-space:nowrap;
 }
-.mainnav .text-size-controls .btn{flex:0 0 auto;min-width:44px;min-height:44px;padding:0;font-size:max(18px,1.1rem)}
-#textSizeValue{font-size:max(14px,.9rem);font-weight:750;font-variant-numeric:tabular-nums}
+.mainnav .text-size-controls .btn{flex:0 0 auto;min-width:44px;min-height:44px;padding:0;font-size:max(1.125rem,1.1rem)}
+#textSizeValue{font-size:max(0.875rem,.9rem);font-weight:750;font-variant-numeric:tabular-nums}
 #driverTaskButton{touch-action:manipulation;user-select:none;-webkit-touch-callout:none}
 #driverTaskDialog{width:min(94vw,42rem);max-height:85vh;max-height:85dvh;color:var(--text)}
 #driverTaskDialog::backdrop{background:rgb(0 0 0 / 55%)}
@@ -399,7 +399,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .trip:not(.done):not(.active-run)[data-pickup-variance="purple"] .manifest-time { background: var(--row-return-panel); }
 .trip:not(.done):not(.active-run)[data-pickup-variance="green"] .manifest-time { background: var(--row-on-time-panel); }
 .trip.active-run { background: var(--row-active); border: 3px solid var(--active-trip-edge); border-inline-start-width: 10px; }
-.trip.active-run .active-run-label { padding: .32rem .62rem; font-size: max(14px,.9rem); }
+.trip.active-run .active-run-label { padding: .32rem .62rem; font-size: max(0.875rem,.9rem); }
 .trip:not(.done).selected:not(.active-run) { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: none; }
 /* Keep closed runs unmistakably gray but preserve readable historical details. */
 .trip.done {
@@ -421,113 +421,113 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 :is(.pickup-timing-badge,.pickup-outlook-status)[data-timing="late"][data-shade="2"] { --pickup-timing-bg: #ad122a; }
 :is(.pickup-timing-badge,.pickup-outlook-status)[data-timing="late"][data-shade="3"] { --pickup-timing-bg: #990c23; }
 /* Driver glance standard: prominent people, destination towns, and exceptional conditions. */
-.trip .dispatch-rider-name { font-size: clamp(27px,2.05rem,38px); font-weight: 900; line-height: 1.06; letter-spacing: -.04em; overflow-wrap: anywhere; }
-.trip .cockpit-town, .manifest-time .cockpit-town { font-size: clamp(23px,1.72rem,33px); font-weight: 850; line-height: 1.1; letter-spacing: -.025em; overflow-wrap: anywhere; }
-#activePanel .cockpit-town { font-size: clamp(23px,1.65rem,32px); font-weight: 850; line-height: 1.1; }
-.rider-run-id { font-size: max(13px,.85rem); line-height: 1.15; color: var(--muted); font-weight: 700; }
-.customer-heading .rider-big-name, .overview-run-name { display: block; font-size: clamp(28px,2.05rem,39px); font-weight: 900; line-height: 1.12; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.trip .dispatch-rider-name { font-size: clamp(1.6875rem,2.05rem,2.375rem); font-weight: 900; line-height: 1.06; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.trip .cockpit-town, .manifest-time .cockpit-town { font-size: clamp(1.4375rem,1.72rem,2.0625rem); font-weight: 850; line-height: 1.1; letter-spacing: -.025em; overflow-wrap: anywhere; }
+#activePanel .cockpit-town { font-size: clamp(1.4375rem,1.65rem,2.0rem); font-weight: 850; line-height: 1.1; }
+.rider-run-id { font-size: max(0.8125rem,.85rem); line-height: 1.15; color: var(--muted); font-weight: 700; }
+.customer-heading .rider-big-name, .overview-run-name { display: block; font-size: clamp(1.75rem,2.05rem,2.4375rem); font-weight: 900; line-height: 1.12; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .customer-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .65rem; margin-bottom: .6rem; }
 .customer-heading .rider-run-id { flex: 0 0 100%; }
-.customer-time .customer-town { font-size: clamp(24px,1.8rem,34px); font-weight: 850; min-height: 0; line-height: 1.12; overflow-wrap: anywhere; }
-.pickup-outlook-rider > strong { font-size: clamp(23px,1.65rem,32px); font-weight: 900; letter-spacing: -.025em; line-height: 1.1; }
+.customer-time .customer-town { font-size: clamp(1.5rem,1.8rem,2.125rem); font-weight: 850; min-height: 0; line-height: 1.12; overflow-wrap: anywhere; }
+.pickup-outlook-rider > strong { font-size: clamp(1.4375rem,1.65rem,2.0rem); font-weight: 900; letter-spacing: -.025em; line-height: 1.1; }
 /* Hold combines cancellation outcomes without removing the confirmation or Undo. */
-.cancel-run-control { min-height: 44px; font-size: max(15px,1rem); font-weight: 850; }
+.cancel-run-control { min-height: 44px; font-size: max(0.9375rem,1rem); font-weight: 850; }
 .cancel-outcome-menu { display: grid; gap: .5rem; }
 .cancel-outcome-menu .cancel-choice { display: grid; gap: .18rem; min-height: 54px; padding: .6rem .7rem; text-align: left; white-space: normal; }
-.cancel-choice strong { font-size: max(17px,1.15rem); line-height: 1.2; }
-.cancel-choice small { font-size: max(13px,.85rem); line-height: 1.25; }
+.cancel-choice strong { font-size: max(1.0625rem,1.15rem); line-height: 1.2; }
+.cancel-choice small { font-size: max(0.8125rem,.85rem); line-height: 1.25; }
 .cancel-choice:disabled { opacity: 1; background: var(--inset); color: var(--muted); border-color: var(--border); }
 /* Exceptional notices sit above regular overview content, rather than hiding in the weather column. */
 .overview-important:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,320px),1fr)); gap: .6rem; margin: .4rem 0 .7rem; }
 .overview-notice-slot { min-width: 0; }
 .overview-notice-slot:not([hidden]) { border: 1px solid var(--border); border-radius: .55rem; padding: .55rem; background: var(--surface); }
-.overview-notice-heading { margin-bottom: .4rem; font-weight: 900; font-size: clamp(17px,1.2rem,24px); }
+.overview-notice-heading { margin-bottom: .4rem; font-weight: 900; font-size: clamp(1.0625rem,1.2rem,1.5rem); }
 .overview-important .weather-alerts { margin: 0; display: grid; gap: .4rem; }
 .weather-warning[data-alert-kind] { display: grid; gap: .2rem; margin: 0; padding: .6rem .7rem; border-radius: .45rem; border-inline-start: 7px solid; }
 .weather-warning[data-alert-kind="official"] { color: #fff; background: #ad152d; border-color: #f74b61; }
 .weather-warning[data-alert-kind="forecast"] { color: #352200; background: #ffdf76; border-color: #c88800; }
-.weather-warning[data-alert-kind] strong { font-size: clamp(23px,1.65rem,32px); font-weight: 900; line-height: 1.12; overflow-wrap: anywhere; }
-.weather-warning[data-alert-kind] span { font-size: max(16px,1.05rem); line-height: 1.32; font-weight: 700; overflow-wrap: anywhere; }
+.weather-warning[data-alert-kind] strong { font-size: clamp(1.4375rem,1.65rem,2.0rem); font-weight: 900; line-height: 1.12; overflow-wrap: anywhere; }
+.weather-warning[data-alert-kind] span { font-size: max(1.0rem,1.05rem); line-height: 1.32; font-weight: 700; overflow-wrap: anywhere; }
 #overviewDrivingSlot .driving-outlook { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
-#overviewDrivingSlot #drivingOutlookTitle { font-size: clamp(18px,1.2rem,24px); margin: 0 0 .4rem; }
+#overviewDrivingSlot #drivingOutlookTitle { font-size: clamp(1.125rem,1.2rem,1.5rem); margin: 0 0 .4rem; }
 .driving-outlook-glance[data-outlook="change"], .driving-outlook-glance[data-outlook="upcoming"] { background: #ffdf76; color: #352200; border-inline-start: 7px solid #c88800; }
 .driving-outlook-glance[data-outlook="lighter"] { background: #d1f3e3; color: #094a31; border-inline-start: 7px solid #08784c; }
-.driving-outlook-glance[data-important="true"] .driving-outlook-headline { font-size: clamp(23px,1.65rem,32px); line-height: 1.12; font-weight: 900; }
-.driving-impact-subtitle { font-size: max(16px,1rem); font-weight: 850; line-height: 1.2; margin-top: .35rem; }
+.driving-outlook-glance[data-important="true"] .driving-outlook-headline { font-size: clamp(1.4375rem,1.65rem,2.0rem); line-height: 1.12; font-weight: 900; }
+.driving-impact-subtitle { font-size: max(1.0rem,1rem); font-weight: 850; line-height: 1.2; margin-top: .35rem; }
 .driving-outlook-event { padding: .45rem 0; }
-.driving-outlook-event .driving-event-category { font-size: clamp(20px,1.45rem,27px); font-weight: 900; line-height: 1.15; }
-.driving-outlook-event .driving-event-label { font-size: max(17px,1.1rem); font-weight: 800; line-height: 1.18; margin-top: .12rem; }
-.driving-outlook-event small { font-size: max(14px,.92rem); font-weight: 750; line-height: 1.28; }
-.driving-outlook-event > span { font-size: max(15px,.96rem); line-height: 1.28; }
-.driving-outlook-next { font-size: max(15px,.98rem); line-height: 1.3; }
-.driving-outlook-next strong { font-size: max(16px,1.05rem); }
+.driving-outlook-event .driving-event-category { font-size: clamp(1.25rem,1.45rem,1.6875rem); font-weight: 900; line-height: 1.15; }
+.driving-outlook-event .driving-event-label { font-size: max(1.0625rem,1.1rem); font-weight: 800; line-height: 1.18; margin-top: .12rem; }
+.driving-outlook-event small { font-size: max(0.875rem,.92rem); font-weight: 750; line-height: 1.28; }
+.driving-outlook-event > span { font-size: max(0.9375rem,.96rem); line-height: 1.28; }
+.driving-outlook-next { font-size: max(0.9375rem,.98rem); line-height: 1.3; }
+.driving-outlook-next strong { font-size: max(1.0rem,1.05rem); }
 /* Normal weather is readable too; exceptional states remain the strongest visual signal. */
-.weather-current strong { font-size: clamp(25px,1.75rem,35px); font-weight: 900; }
-.weather-current > span { font-size: max(16px,1.02rem); font-weight: 700; }
-.weather-periods > div { font-size: max(14px,.9rem); }
-.weather-periods > div strong { font-size: max(18px,1.2rem); font-weight: 850; }
+.weather-current strong { font-size: clamp(1.5625rem,1.75rem,2.1875rem); font-weight: 900; }
+.weather-current > span { font-size: max(1.0rem,1.02rem); font-weight: 700; }
+.weather-periods > div { font-size: max(0.875rem,.9rem); }
+.weather-periods > div strong { font-size: max(1.125rem,1.2rem); font-weight: 850; }
 
 /* Compact live cockpit — no storage key, status-stage, or routing changes. */
 .ads-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 .shell{padding:8px 10px 44px}
 .top{display:flex;align-items:center;justify-content:space-between;padding:5px 9px;gap:6px;border-radius:9px}
-.brand{font-size:16px;line-height:1.12}.brand-name{font-size:12px;letter-spacing:0}
-.top .manifest-service-day{font-size:13px;margin-top:2px;gap:3px 6px}
-.top .manifest-service-day .small,.top .manifest-service-day .tag{font-size:12px}
-.top #useTodayServiceDate{font-size:12px;padding:3px 5px;min-height:32px}
+.brand{font-size:1.0rem;line-height:1.12}.brand-name{font-size:0.75rem;letter-spacing:0}
+.top .manifest-service-day{font-size:0.8125rem;margin-top:2px;gap:3px 6px}
+.top .manifest-service-day .small,.top .manifest-service-day .tag{font-size:0.75rem}
+.top #useTodayServiceDate{font-size:0.75rem;padding:3px 5px;min-height:32px}
 .header-info{width:auto;margin:0;flex:0 0 auto;text-align:right}
-.header-info .flex{gap:2px;flex-direction:column;align-items:flex-end}.header-info .pill{font-size:10px;padding:2px 4px}
-.header-info #clockTop{font-size:clamp(21px,2vw,30px);white-space:nowrap}.header-info .small{font-size:11px}
+.header-info .flex{gap:2px;flex-direction:column;align-items:flex-end}.header-info .pill{font-size:0.625rem;padding:2px 4px}
+.header-info #clockTop{font-size:clamp(1.3125rem,calc(2vw * var(--text-scale,1)),1.875rem);white-space:nowrap}.header-info .small{font-size:0.6875rem}
 .mainnav.compact-driver-header{position:sticky;top:0;display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin-top:2px;padding:3px 0;z-index:8}
 .compact-nav-row{display:flex;align-items:center;gap:4px;min-width:0;flex-wrap:nowrap}
 .workspace-tabs{display:flex;gap:3px;flex:1;min-width:0;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}
-.mainnav .compact-nav-row .btn{font-size:14px;min-width:0;min-height:44px;white-space:nowrap;flex:0 0 auto;padding:5px 9px}
+.mainnav .compact-nav-row .btn{font-size:0.875rem;min-width:0;min-height:44px;white-space:nowrap;flex:0 0 auto;padding:5px 9px}
 #driverToolsToggle{flex:none}
-.compact-nav-row #textSizeValue{font-size:14px;order:1}
+.compact-nav-row #textSizeValue{font-size:0.875rem;order:1}
 .compact-nav-row #textSizeUp{order:2}
-.mainnav .compact-nav-row .text-size-controls .btn{width:44px;height:44px;padding:0;font-size:17px;font-weight:800}
+.mainnav .compact-nav-row .text-size-controls .btn{width:44px;height:44px;padding:0;font-size:1.0625rem;font-weight:800}
 @media(max-width:720px){.compact-nav-row #textSizeValue{display:none}}
 .driver-tools-panel{position:absolute;right:0;top:48px;z-index:15;width:min(640px,96vw);max-height:calc(100dvh - 100px);overflow:auto;overscroll-behavior:contain;padding:9px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 28px #0006}
 .driver-tools-panel[hidden]{display:none!important}
 .driver-tools-panel .toolbar,.driver-tools-panel .eta-toolbar{margin:5px 0;gap:5px;max-width:100%}
-.mainnav .driver-tools-panel .btn{font-size:max(14px,.85rem);min-width:0;min-height:44px;padding:7px 10px}
-.mainnav .driver-tools-panel .eta-toolbar #etaFreshness{flex:1 0 100%;font-size:max(14px,.9rem);overflow-wrap:anywhere}
+.mainnav .driver-tools-panel .btn{font-size:max(0.875rem,.85rem);min-width:0;min-height:44px;padding:7px 10px}
+.mainnav .driver-tools-panel .eta-toolbar #etaFreshness{flex:1 0 100%;font-size:max(0.875rem,.9rem);overflow-wrap:anywhere}
 .compact-status-row{display:flex;align-items:center;flex-wrap:nowrap;gap:4px;min-width:0;overflow-x:auto;padding:0 0 2px}
 .compact-status-row .dispatch-current-run{display:flex;align-items:center;flex-wrap:nowrap;gap:4px;min-width:0;flex:1 1 auto;overflow-x:auto}
-.compact-status-row .dispatch-current-run .btn{min-width:0;min-height:44px;white-space:nowrap;font-size:14px;padding:5px 7px;flex:none}
-.compact-status-row .dispatch-current-run .ride-status{font-size:14px}
-.compact-status-row .dispatch-current-run .run-number{font-size:13px}
-.compact-status-row .next-pickup-drive{min-width:110px;padding:4px 6px;font-size:12px;white-space:nowrap;overflow:hidden;flex:1}
-.compact-status-row .next-pickup-drive strong{font-size:16px;white-space:nowrap}
-.compact-eta{display:flex;flex-direction:column;flex:none;font-size:12px;line-height:1.2;font-weight:850;white-space:nowrap;padding:4px 6px;border:1px solid var(--border);border-radius:5px;color:var(--text);background:var(--surface)}
+.compact-status-row .dispatch-current-run .btn{min-width:0;min-height:44px;white-space:nowrap;font-size:0.875rem;padding:5px 7px;flex:none}
+.compact-status-row .dispatch-current-run .ride-status{font-size:0.875rem}
+.compact-status-row .dispatch-current-run .run-number{font-size:0.8125rem}
+.compact-status-row .next-pickup-drive{min-width:110px;padding:4px 6px;font-size:0.75rem;white-space:nowrap;overflow:hidden;flex:1}
+.compact-status-row .next-pickup-drive strong{font-size:1.0rem;white-space:nowrap}
+.compact-eta{display:flex;flex-direction:column;flex:none;font-size:0.75rem;line-height:1.2;font-weight:850;white-space:nowrap;padding:4px 6px;border:1px solid var(--border);border-radius:5px;color:var(--text);background:var(--surface)}
 .compact-eta{min-height:44px;justify-content:center;min-width:0;max-width:40vw}
-.compact-status-row #shift{flex:0 0 auto;min-width:0;min-height:44px;max-width:40vw;white-space:normal;font-size:max(14px,.9rem);font-weight:850;line-height:1.15;padding:5px 9px}
-#etaBudgetBrief{font-size:11px;overflow-wrap:anywhere;white-space:normal}
-#etaQuickLabel{font-size:14px;font-weight:850}
+.compact-status-row #shift{flex:0 0 auto;min-width:0;min-height:44px;max-width:40vw;white-space:normal;font-size:max(0.875rem,.9rem);font-weight:850;line-height:1.15;padding:5px 9px}
+#etaBudgetBrief{font-size:0.6875rem;overflow-wrap:anywhere;white-space:normal}
+#etaQuickLabel{font-size:0.875rem;font-weight:850}
 #etaQuickLabel[data-limited="true"]{color:#fff;background:#c01831;padding:2px 3px;border-radius:3px}
 .dispatch-panel{padding:7px}
 .dispatch-utility-strip{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-bottom:4px}
 .dispatch-inline-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-.dispatch-inline-actions .btn,.dispatch-filters summary{font-size:14px;min-height:44px;padding:5px 8px}
+.dispatch-inline-actions .btn,.dispatch-filters summary{font-size:0.875rem;min-height:44px;padding:5px 8px}
 .dispatch-filters summary{display:flex;align-items:center;font-weight:750;cursor:pointer}
 .dispatch-filters[open]{padding:4px;border:1px solid var(--border);border-radius:6px}
 #dispatchVerifiedPhone{flex:1 1 auto;min-width:0}
 #dispatchVerifiedPhone .verified-phone{margin:0;padding:5px 8px}
 .compact-conflict{padding:6px 10px;margin:4px 0}.compact-conflict summary{font-weight:800;min-height:38px;cursor:pointer}
-.trip .run-mileage{font-size:max(14px,.9rem);font-weight:800;padding:.4rem .5rem}
-.trip .run-mileage strong{font-size:max(23px,1.6rem);font-weight:900;line-height:1.13;white-space:normal}
+.trip .run-mileage{font-size:max(0.875rem,.9rem);font-weight:800;padding:.4rem .5rem}
+.trip .run-mileage strong{font-size:max(1.4375rem,1.6rem);font-weight:900;line-height:1.13;white-space:normal}
 .run-drive-time{border-top:1px solid currentColor;margin-top:.35rem;padding-top:.35rem}
-.run-drive-time small{font-size:12px;font-weight:650}
+.run-drive-time small{font-size:0.75rem;font-weight:650}
 .run-actions{display:grid;gap:.35rem;min-width:0}.route-option-btn{min-height:44px;font-weight:800}
-.ride-timing td{font-size:clamp(24px,1.7rem,34px);line-height:1.15;font-weight:900;overflow-wrap:anywhere}
-.ride-timing th{font-size:max(13px,.82rem)}.timing-detail{font-size:max(13px,.82rem);font-weight:650}
+.ride-timing td{font-size:clamp(1.5rem,1.7rem,2.125rem);line-height:1.15;font-weight:900;overflow-wrap:anywhere}
+.ride-timing th{font-size:max(0.8125rem,.82rem)}.timing-detail{font-size:max(0.8125rem,.82rem);font-weight:650}
 .ride-timing .timing-plan>th,.ride-timing .timing-plan>td{background:var(--surface);color:var(--text);border-color:var(--border)}
 .ride-timing .timing-plan>th{border-inline-start-color:var(--accent)}
-.ride-office-time{font-size:max(14px,.9rem);font-weight:750}
-.trip .t,.trip .dropoff-col strong,.trip .earliest-pickup{font-size:clamp(18px,1.2rem,26px);font-weight:850}
-.trip .ride-scheduled-pickup>strong{font-size:clamp(23px,1.65rem,32px);white-space:normal}
-.pickup-leave-by strong{font-size:max(18px,1.1rem)}
-.pickup-timing-badge,.tag{font-size:max(15px,.95rem);font-weight:900;line-height:1.2}
+.ride-office-time{font-size:max(0.875rem,.9rem);font-weight:750}
+.trip .t,.trip .dropoff-col strong,.trip .earliest-pickup{font-size:clamp(1.125rem,1.2rem,1.625rem);font-weight:850}
+.trip .ride-scheduled-pickup>strong{font-size:clamp(1.4375rem,1.65rem,2.0rem);white-space:normal}
+.pickup-leave-by strong{font-size:max(1.125rem,1.1rem)}
+.pickup-timing-badge,.tag{font-size:max(0.9375rem,.95rem);font-weight:900;line-height:1.2}
 .trip:not(.done) .tag.red{background:#c01831;color:#fff}
 .trip:not(.done) .tag.purple{background:#7030b0;color:#fff}
 .trip:not(.done) .tag.yellow{background:#ffcf22;color:#352300}
@@ -537,8 +537,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .trip.done .ride-timing .timing-plan>*{background:var(--inset);color:var(--text)}
 .pickup-outlook-list .pickup-outlook-status[data-timing="late"][data-direction="Return"]{background:var(--row-return);border-color:var(--glance-purple-edge)}
 .pickup-outlook-list .pickup-outlook-status[data-timing="late"][data-direction="Return"] .pickup-timing-badge{background:#7030b0;color:#fff}
-.metric .m-value,.checkpoint-time{font-size:clamp(24px,1.75rem,34px);font-weight:900}
-@media(max-width:1000px){.rosthead,.trip{grid-template-columns:40px minmax(150px,.9fr) minmax(140px,1fr) minmax(140px,1fr) minmax(70px,.5fr) minmax(140px,1fr);min-width:760px;gap:5px}.trip .dispatch-rider-name{font-size:clamp(27px,1.9rem,35px)}}
+.metric .m-value,.checkpoint-time{font-size:clamp(1.5rem,1.75rem,2.125rem);font-weight:900}
+@media(max-width:1000px){.rosthead,.trip{grid-template-columns:40px minmax(150px,.9fr) minmax(140px,1fr) minmax(140px,1fr) minmax(70px,.5fr) minmax(140px,1fr);min-width:760px;gap:5px}.trip .dispatch-rider-name{font-size:clamp(1.6875rem,1.9rem,2.1875rem)}}
 @media(max-width:700px){.rosthead{display:none}.trip{grid-template-columns:minmax(34px,auto) repeat(3,minmax(0,1fr));grid-template-rows:auto auto auto;min-width:0;align-items:start;gap:6px}.trip>div{grid-row:auto}.trip>div:nth-child(1){grid-column:1;grid-row:1}.trip>div:nth-child(2){grid-column:2 / 5;grid-row:1;display:flex;flex-wrap:wrap;column-gap:10px;align-items:center}.trip>div:nth-child(2) .name{flex-basis:100%}.trip>div:nth-child(2) .ride-scheduled-pickup,.trip>div:nth-child(2) .run-mileage{flex:1 1 110px}.trip>.ride-timing{grid-column:1/5;grid-row:2}.trip>.pickup-col{grid-column:1/3;grid-row:2;display:flex;flex-direction:column}.trip>.dropoff-col{grid-column:3/5;grid-row:2;display:flex;flex-direction:column}.trip>div:nth-last-child(2){grid-row:3;grid-column:1/2}.trip>.run-actions{grid-column:2/5;grid-row:3}.trip>.ride-timing + div:empty{display:none}.trip .dropoff-col .dropoff-times{display:block}.compact-status-row .next-pickup-drive{min-width:0}.compact-status-row .next-pickup-drive .muted{display:none}.compact-status-row #shift{order:-1}.brand-name{display:none}.header-info .pill{display:flex}.header-info .small{display:none}}
 
 
@@ -549,63 +549,63 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   display:grid;grid-template-columns:36px minmax(158px,1.05fr) minmax(0,1fr) minmax(0,1fr) minmax(124px,.77fr);
   grid-template-rows:auto;column-gap:8px;row-gap:6px;min-width:0;width:100%;align-items:start;
 }
-#dispatch .rosthead{padding:4px 9px;font-size:11px;letter-spacing:.035em}
+#dispatch .rosthead{padding:4px 9px;font-size:0.6875rem;letter-spacing:.035em}
 #dispatch .trip{padding:10px 9px;margin:5px 0;border-radius:10px;align-items:start}
 #dispatch .trip > div{grid-row:1;min-width:0}
 #dispatch .trip > .run-index{grid-column:1;align-self:start;text-align:center;padding-top:5px}
-#dispatch .trip > .run-index .info{font-size:10px;white-space:nowrap}
+#dispatch .trip > .run-index .info{font-size:0.625rem;white-space:nowrap}
 #dispatch .trip > .run-identity{grid-column:2;display:block}
-#dispatch .run-identity .dispatch-rider-name{font-size:clamp(24px,3.1vw,32px);line-height:1.12;letter-spacing:-.02em;overflow-wrap:normal;word-break:normal;margin:0 0 3px}
+#dispatch .run-identity .dispatch-rider-name{font-size:clamp(1.5rem,calc(3.1vw * var(--text-scale,1)),2.0rem);line-height:1.12;letter-spacing:-.02em;overflow-wrap:normal;word-break:normal;margin:0 0 3px}
 #dispatch .run-identity .name::after{width:.32em;height:.32em;margin-left:.38em}
-#dispatch .run-identity > .info{font-size:13px;margin:0 0 5px;line-height:1.2}
+#dispatch .run-identity > .info{font-size:0.8125rem;margin:0 0 5px;line-height:1.2}
 #dispatch .run-facts{background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:5px 7px;display:grid;gap:0;min-width:0}
 #dispatch .run-facts .ride-scheduled-pickup,#dispatch .run-facts .run-mileage{
   margin:0;padding:0;width:100%;max-width:none;background:transparent;color:inherit;border:0;border-radius:0;
-  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 5px;font-size:12px;font-weight:750;line-height:1.2
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 5px;font-size:0.75rem;font-weight:750;line-height:1.2
 }
 #dispatch .run-facts .ride-scheduled-pickup > strong,#dispatch .run-facts .run-mileage > strong,#dispatch .run-facts .run-drive-time > strong,
-#dispatch .run-facts .pickup-leave-by > strong{color:var(--text);font-size:clamp(17px,2.15vw,23px);line-height:1.15;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums;display:block;margin:0;text-align:right}
-#dispatch .run-facts .pickup-timing-badge{grid-column:1/-1;width:100%;margin:1px 0 0;padding:4px 6px;font-size:13px;line-height:1.2}
-#dispatch .run-facts .pickup-timing-badge small{display:inline;font-size:11px;margin-left:4px}
+#dispatch .run-facts .pickup-leave-by > strong{color:var(--text);font-size:clamp(1.0625rem,calc(2.15vw * var(--text-scale,1)),1.4375rem);line-height:1.15;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums;display:block;margin:0;text-align:right}
+#dispatch .run-facts .pickup-timing-badge{grid-column:1/-1;width:100%;margin:1px 0 0;padding:4px 6px;font-size:0.8125rem;line-height:1.2}
+#dispatch .run-facts .pickup-timing-badge small{display:inline;font-size:0.6875rem;margin-left:4px}
 #dispatch .trip[data-pickup-variance="purple"] .run-facts .pickup-timing-badge[data-timing="late"]{color:#fff;background:#7030b0}
 #dispatch .run-facts .pickup-leave-by{
   grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 4px;align-items:baseline;
-  padding:5px 0;margin:0;border:0;border-top:1px solid var(--border);background:transparent;color:inherit;border-radius:0;font-size:12px
+  padding:5px 0;margin:0;border:0;border-top:1px solid var(--border);background:transparent;color:inherit;border-radius:0;font-size:0.75rem
 }
 #dispatch .run-facts .pickup-leave-by[data-target="missed"]{color:#8b390e;background:transparent}
-#dispatch .run-facts .pickup-leave-by > small,#dispatch .run-facts .run-drive-time > small{grid-column:1/-1;font-size:10px;font-weight:650;line-height:1.2;color:var(--muted);margin:0}
+#dispatch .run-facts .pickup-leave-by > small,#dispatch .run-facts .run-drive-time > small{grid-column:1/-1;font-size:0.625rem;font-weight:650;line-height:1.2;color:var(--muted);margin:0}
 #dispatch .run-facts .run-mileage{border-top:1px solid var(--border);padding:5px 0 0}
 #dispatch .run-facts .run-drive-time{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 4px;align-items:baseline;margin:0;border:0;padding:4px 0 0;line-height:1.2}
 #dispatch .trip > .ride-timing{grid-column:3/5;grid-row:1;align-self:start}
 #dispatch .trip .ride-timing table,#dispatch .trip .ride-timing :is(thead,tbody){display:block;width:100%;border-spacing:0}
 #dispatch .trip .ride-timing tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}
 #dispatch .trip .ride-timing thead th:first-child{display:none}
-#dispatch .trip .ride-timing thead th{font-size:12px;padding:0 5px 4px;min-width:0;display:block}
+#dispatch .trip .ride-timing thead th{font-size:0.75rem;padding:0 5px 4px;min-width:0;display:block}
 #dispatch .trip .ride-timing .cockpit-town,#dispatch .trip > .pickup-col .cockpit-town,#dispatch .trip > .dropoff-col .cockpit-town{
-  font-size:clamp(18px,2.45vw,26px);font-weight:850;line-height:1.15;letter-spacing:-.025em;
+  font-size:clamp(1.125rem,calc(2.45vw * var(--text-scale,1)),1.625rem);font-weight:850;line-height:1.15;letter-spacing:-.025em;
   word-break:normal;overflow-wrap:break-word;hyphens:none;white-space:normal;min-width:0;min-height:2.3em
 }
-#dispatch .trip .ride-timing tbody .timing-plan > th{grid-column:1/-1;grid-row:2;padding:3px 5px;border:0;border-radius:0;background:none;color:var(--muted);font-size:11px}
-#dispatch .trip .ride-timing tbody .timing-plan > th .timing-detail{display:inline;font-size:11px;margin-left:5px}
+#dispatch .trip .ride-timing tbody .timing-plan > th{grid-column:1/-1;grid-row:2;padding:3px 5px;border:0;border-radius:0;background:none;color:var(--muted);font-size:0.6875rem}
+#dispatch .trip .ride-timing tbody .timing-plan > th .timing-detail{display:inline;font-size:0.6875rem;margin-left:5px}
 #dispatch .trip .ride-timing tbody td{
   grid-row:1;min-width:0;border:1px solid var(--border);border-radius:7px;padding:6px 5px;background:var(--surface);color:var(--text);
-  font-size:clamp(19px,2.75vw,29px);line-height:1.18;white-space:nowrap;font-variant-numeric:tabular-nums
+  font-size:clamp(1.1875rem,calc(2.75vw * var(--text-scale,1)),1.8125rem);line-height:1.18;white-space:nowrap;font-variant-numeric:tabular-nums
 }
-#dispatch .trip .ride-timing tbody td .timing-detail{font-size:11px;white-space:normal;line-height:1.25;display:block}
-#dispatch .trip .ride-timing .ride-office-time,#dispatch .trip .ride-timing .connection-detail{font-size:12px;color:var(--muted);margin:3px 5px;line-height:1.25}
+#dispatch .trip .ride-timing tbody td .timing-detail{font-size:0.6875rem;white-space:normal;line-height:1.25;display:block}
+#dispatch .trip .ride-timing .ride-office-time,#dispatch .trip .ride-timing .connection-detail{font-size:0.75rem;color:var(--muted);margin:3px 5px;line-height:1.25}
 #dispatch .trip > .pickup-col,#dispatch .trip > .dropoff-col{display:flex;flex-direction:column;gap:4px;align-items:flex-start;line-height:1.25}
 #dispatch .trip > .pickup-col{grid-column:3}
 #dispatch .trip > .dropoff-col{grid-column:4}
 #dispatch .trip > .dropoff-col .dropoff-times{display:block}
 #dispatch .trip > .run-actions{grid-column:5;grid-row:1;align-self:start;display:grid;min-width:0;gap:5px}
-#dispatch .run-actions .run-variance{font-size:12px;text-align:center;white-space:normal}
+#dispatch .run-actions .run-variance{font-size:0.75rem;text-align:center;white-space:normal}
 #dispatch .run-actions .status-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-#dispatch .run-actions .status-options{grid-column:1/-1;grid-row:1;min-width:0;min-height:44px;font-size:13px;padding:5px}
-#dispatch .run-actions .status-options .ride-status{font-size:12px;white-space:normal}
+#dispatch .run-actions .status-options{grid-column:1/-1;grid-row:1;min-width:0;min-height:44px;font-size:0.8125rem;padding:5px}
+#dispatch .run-actions .status-options .ride-status{font-size:0.75rem;white-space:normal}
 #dispatch .run-actions .status-step{grid-row:2;min-width:44px;width:100%;min-height:44px;padding:4px}
-#dispatch .run-actions .route-option-btn{min-height:44px;width:100%;font-size:12px;padding:5px;white-space:normal;line-height:1.15}
+#dispatch .run-actions .route-option-btn{min-height:44px;width:100%;font-size:0.75rem;padding:5px;white-space:normal;line-height:1.15}
 #dispatch .compact-conflict{min-height:0;padding:4px 7px;margin:3px 0}
-#dispatch .compact-conflict summary{min-height:0;padding:5px 0;font-size:13px}
+#dispatch .compact-conflict summary{min-height:0;padding:5px 0;font-size:0.8125rem}
 #dispatch .trip.done .run-actions .status-options .ride-status{color:#f5f8fa}
 @media(min-width:1060px){
   #dispatch .rosthead,#dispatch .trip{grid-template-columns:44px minmax(200px,1fr) minmax(0,1fr) minmax(0,1fr) minmax(210px,.87fr);column-gap:12px}
@@ -638,33 +638,33 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 #overview .overview-important:not([hidden]){margin:4px 0 8px;gap:6px;grid-template-columns:1fr}
 #overview #overviewDrivingSlot:not([hidden]){padding:5px}
 #overview #drivingOutlookCard{padding:5px 7px;margin:0 0 6px!important}
-#overview #drivingOutlookTitle{font-size:13px;margin:0 0 3px}
+#overview #drivingOutlookTitle{font-size:0.8125rem;margin:0 0 3px}
 #overview .driving-outlook-glance{padding:6px 8px;border-radius:6px}
 #overview .driving-scope-line,#overview .driving-primary-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;line-height:1.15}
-#overview .driving-scope-line > *{margin:0;font-size:11px;font-weight:700}
+#overview .driving-scope-line > *{margin:0;font-size:0.6875rem;font-weight:700}
 #overview .driving-primary-line{margin:3px 0 2px}
-#overview .driving-primary-line .driving-outlook-headline{font-size:clamp(20px,2.6vw,26px);margin:0;line-height:1.12}
-#overview .driving-primary-line .driving-impact-subtitle{font-size:14px;margin:0;font-weight:800}
-#overview .driving-compact-event{font-size:13px;font-weight:650;line-height:1.25;margin-top:3px}
-#overview .driving-outlook-coverage{font-size:11px;padding-top:3px;margin-top:3px}
+#overview .driving-primary-line .driving-outlook-headline{font-size:clamp(1.25rem,calc(2.6vw * var(--text-scale,1)),1.625rem);margin:0;line-height:1.12}
+#overview .driving-primary-line .driving-impact-subtitle{font-size:0.875rem;margin:0;font-weight:800}
+#overview .driving-compact-event{font-size:0.8125rem;font-weight:650;line-height:1.25;margin-top:3px}
+#overview .driving-outlook-coverage{font-size:0.6875rem;padding-top:3px;margin-top:3px}
 #overview .driving-outlook-details{display:block;margin:0}
-#overview .driving-outlook-details summary{min-height:44px;padding:8px 0;font-size:13px}
-#overview .driving-outlook-links{display:inline-flex;margin:0;font-size:13px}
-#overview .driving-outlook-links a{min-height:32px;font-size:13px}
+#overview .driving-outlook-details summary{min-height:44px;padding:8px 0;font-size:0.8125rem}
+#overview .driving-outlook-links{display:inline-flex;margin:0;font-size:0.8125rem}
+#overview .driving-outlook-links a{min-height:32px;font-size:0.8125rem}
 #overview #drivingOutlookCard:has(.driving-outlook-details:not([open])){display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px}
 #overview #drivingOutlookCard:has(.driving-outlook-details:not([open])) > :is(h3,.driving-outlook-glance){grid-column:1/-1}
 
-#dispatch .run-facts .run-mileage[data-distance-known="false"] > strong{font-size:13px;white-space:normal}
+#dispatch .run-facts .run-mileage[data-distance-known="false"] > strong{font-size:0.8125rem;white-space:normal}
 #dispatch .run-facts .pickup-leave-by[data-target="missed"] > strong{color:var(--text)}
 #overview .pickup-outlook{padding:8px}
 #overview .pickup-outlook-summary{padding:7px 9px;gap:3px 10px}
-#overview .pickup-outlook-summary h2{font-size:16px}
-#overview .pickup-outlook-summary strong{font-size:13px}
+#overview .pickup-outlook-summary h2{font-size:1.0rem}
+#overview .pickup-outlook-summary strong{font-size:0.8125rem}
 #overview .pickup-outlook-list{gap:5px;margin:5px 0 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
 #overview .pickup-outlook-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;padding:6px 8px;gap:3px 7px}
-#overview .pickup-outlook-rider > strong{font-size:clamp(20px,2.6vw,26px);line-height:1.1}
-#overview .pickup-outlook-rider small{font-size:12px;line-height:1.22;margin-top:2px}
-#overview .pickup-outlook-list .pickup-timing-badge{font-size:13px;max-width:112px;white-space:normal;text-align:center;margin:0}
+#overview .pickup-outlook-rider > strong{font-size:clamp(1.25rem,calc(2.6vw * var(--text-scale,1)),1.625rem);line-height:1.1}
+#overview .pickup-outlook-rider small{font-size:0.75rem;line-height:1.22;margin-top:2px}
+#overview .pickup-outlook-list .pickup-timing-badge{font-size:0.8125rem;max-width:112px;white-space:normal;text-align:center;margin:0}
 @media(max-width:500px){#overview .pickup-outlook-list{grid-template-columns:1fr}}
 #revenueBody .event.rev-run{--stripe:#53677c;--wash:#e6ebf1;--dark:#253344;display:block;margin:6px 0;padding:9px 11px;border:0;border-left:6px solid var(--stripe);border-radius:8px;background:var(--wash);color:#162839;overflow-wrap:anywhere}
 #revenueBody .rev-run.completed{--stripe:#08764b;--wash:#cbf3df;--dark:#133e31}
@@ -677,6 +677,11 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 #revenueBody .rev-value{font-size:1.1rem;font-weight:800;margin:4px 0}
 #revenueBody .rev-run .micro{color:inherit;font-size:.87rem}
 :root[data-theme="night"] #revenueBody .event.rev-run{background:var(--dark);color:white}
+/* Preserve touch targets while the type follows the shared size preference. */
+:root{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+:root[data-text-size] #dispatch .trip .ride-timing tbody td strong,
+:root[data-text-size] #dispatch .run-facts strong,
+:root[data-text-size] #dispatch .run-identity .dispatch-rider-name{white-space:normal;overflow-wrap:break-word}
 </style></head><body><div class="shell"><header class="top"><div><div class="brand">ADS <span class="brand-name">ANTHONY’S DISPATCH SYSTEM</span></div><div class="sub">Cloudflare Demo 003 · Pickup-anchored planning · Public-landmark simulation · NO REAL PATIENT DATA</div>
 <div class="manifest-service-day" aria-live="polite">
   <span class="small muted" id="manifestDateLabel" hidden>Manifest date</span>
