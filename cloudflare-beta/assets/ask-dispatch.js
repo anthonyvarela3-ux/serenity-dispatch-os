@@ -76,7 +76,7 @@
   // conversational text (or a reason for visiting) to the Places provider.
   function stopIntent(question) {
     const text = String(question).trim().replace(/[?!]+$/, '');
-    const match = text.match(/\b(?:near|stop (?:at|by)|visit|go to|find|pass by|pick up (?:at|from)|swing by)\s+(?:a |an |the )?([a-z0-9][a-z0-9 &'.,-]{1,69}?)\s+(?:in|at)\s+([a-z][a-z .'-]{1,48}?)(?=\s+(?:today|tomorrow|this (?:morning|afternoon|evening)|so|to|for|on|before|after|during|when|while)\b|[,.?!]|$)/i);
+    const match = text.match(/\b(?:near|close to|in the vicinity of|stop (?:at|by)|visit|go to|find|pass by|pick up (?:at|from)|swing by)\s+(?:a |an |the )?([a-z0-9][a-z0-9 &'.,-]{1,69}?)\s+(?:in|at)\s+([a-z][a-z .'-]{1,48}?)(?=\s+(?:at any point|at any time|anytime|at all|along (?:my|the) route|today|tomorrow|this (?:morning|afternoon|evening)|so|to|for|on|before|after|during|when|while)\b|[,.?!]|$)/i);
     if (!match) return null;
     return {place:match[1].trim(), town:match[2].trim()};
   }
@@ -262,7 +262,7 @@
     try{speaker?.cancel();}catch{}
     const intent=stopIntent(question);
     if(!intent){
-      if(/\b(near|stop at|stop by|visit|go to|find|swing by)\b/i.test(question)){
+      if(/\b(near|close to|in the vicinity of|stop at|stop by|visit|go to|find|swing by)\b/i.test(question)){
         say('For a public business, say its name and town, such as “Will I be near CVS in Brentwood today?”');
       }else say(answer(question));
       return;
