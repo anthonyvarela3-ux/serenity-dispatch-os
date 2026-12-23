@@ -39,7 +39,8 @@ function harness(){
     window:{SpeechRecognition:Speech,speechSynthesis:{speak:u=>spoken.push(u.text),cancel(){}},SpeechSynthesisUtterance:class{constructor(t){this.text=t;}}},
     setTimeout:fn=>{timer=fn;return ++timerId;},clearTimeout:()=>{timer=null;},
     forecastTime:()=>clock,localServiceDate:()=>state.serviceDate,usesDeviceTime:()=>true,
-    project:()=>plan,routeOrder:()=>trips,approachOrigins:()=>new Map([['A',null],['B','A']]),
+    project:()=>plan,routeOrder:()=>trips,approachOrigins:()=>new Map(trips.map((t,i)=>[t.id,i?trips[i-1].id:null])),
+    revenueTown:area=>['Bay Shore','Brentwood','Garden City'].map(v=>v.toLowerCase()).filter(v=>String(area).toLowerCase().includes(v)).map(v=>[v,[40.7,-73.2]])[0],
     isIgnored:t=>!!t.ignoreForPlan,unresolvedPickups:()=>new Map(),pickupLeadMinutes:()=>10,
     runDisplayLabel:t=>'Run '+(trips.indexOf(t)+1),selectedTab:'dispatch',fmt:n=>String(n),currentRide:()=>null,
     URLSearchParams,console,
@@ -65,7 +66,7 @@ test('Exact CVS question extracts public place and town only; two drives and pro
   assert.match(h.output.textContent,/Possible stop: Fictional CVS/);
   assert.match(h.output.textContent,/leave by 563/);
   assert.match(h.output.textContent,/protected target 610/);
-  assert.match(h.output.textContent,/hours and readiness are not verified/);
+  assert.match(h.output.textContent,/business hours, queue length and readiness are not verified/);
   assert.equal(JSON.stringify(h.state),before);assert.equal(h.ids.dispatchStopMap.hidden,false);
   assert.equal(h.ids.dispatchStopMap.href.includes('Fictional+Rd'),true);
 });
@@ -101,7 +102,7 @@ test('Ambiguous place requires explicit selection; failures do not invent a rout
 });
 test('Ignored next run and unsupported question avoid place requests; normal manifest question retained',async()=>{
   const h=harness();h.trips[1].ignoreForPlan=true;await h.submit('Will I be near CVS in Brentwood today?');assert.equal(h.calls.length,0);
-  h.trips[1].ignoreForPlan=false;await h.submit('Will I be near CVS?');assert.match(h.output.textContent,/name and town/);
+  h.trips[1].ignoreForPlan=false;await h.submit('Will I be near a private place?');assert.match(h.output.textContent,/name and town/);
   await h.submit('How many runs remaining?');assert.match(h.output.textContent,/1 of 2 runs remaining/);
 });
 test('Worker public-place service is authenticated, budgeted and only sends public search fields',async()=>{
@@ -159,4 +160,46 @@ test('Public landmark regression: confirm the Bay Shore postal address before ch
   assert.match(h.output.textContent,/next pickup 629; protected target 650/);
   assert.match(h.output.textContent,/16 min spare/);
   assert.equal(JSON.stringify(h.state),beforeCheck);
+});
+
+test('Exact Washville keyboard dictation (brakes), 30 minute default, brand filtering, auto earliest completion, no manifest mutation',async()=>{
+  const h=harness();
+  h.trips.push({id:'C',who:'Fictional Three',status:0,actual:{},pickupArea:'Public test landmark, Garden City, NY',scheduled:900,kind:'Outbound'});
+  h.trips[1].dropArea='Public test landmark, Bay Shore, NY';h.plan.C={pickup:890,drop:930,connection:{minutes:10}};
+  h.options([{id:'w1',name:'Washville Car Wash A',address:'Public sample A',locality:'Bay Shore',exactTown:true},
+    {id:'wrong',name:'Unrelated Car Wash',address:'Do not use',locality:'Bay Shore',exactTown:true},
+    {id:'w2',name:'Washville Car Wash B',address:'Public sample B',locality:'Brentwood',exactTown:true}]);
+  h.routes([12,10,5,15]);const before=JSON.stringify(h.state);
+  await h.submit('Will I pass by a Washville car wash on any of my brakes today?');
+  assert.equal(h.ids.dispatchStopMinutes.value,'30');
+  assert.match(h.output.textContent,/Earliest estimated timing among checked locations: Washville Car Wash B/);
+  assert.match(h.output.textContent,/Arrive around 545; leave by 575/);
+  assert.match(h.output.textContent,/protected target 610/);
+  assert.equal(h.ids.dispatchPlaces.hidden,true);
+  assert.equal(h.calls.filter(([type])=>type==='route').length,4);
+  assert.equal(h.calls.some(([,body])=>JSON.stringify(body).includes('Do not use')),false);
+  assert.equal(h.calls.filter(([type])=>type==='places').every(([,body])=>body.place==='Washville car wash'&&['bay shore','brentwood','garden city'].includes(body.town)),true);
+  assert.equal(JSON.stringify(h.state),before);
+});
+test('Earliest Washville question: later break selected only if earlier detour fails',async()=>{
+  const h=harness();h.trips.push({id:'C',who:'Fictional Three',status:0,actual:{},pickupArea:'Public landmark, Garden City, NY',scheduled:900,kind:'Outbound'});
+  h.trips[1].dropArea='Public landmark, Bay Shore, NY';h.plan.C={pickup:890,drop:930,connection:{minutes:10}};
+  h.options([{id:'w1',name:'Washville Car Wash',address:'Public sample',locality:'Bay Shore',exactTown:true}]);
+  h.routes([25,25,5,10]);await h.submit('When is the earliest I can get my car washed at Washville?');
+  assert.match(h.output.textContent,/After Run 2, before Run 3/);
+  assert.match(h.output.textContent,/Arrive around 660; leave by 690/);
+  assert.match(h.output.textContent,/30 minutes reserved/);
+});
+test('A 30-minute car wash cannot be suggested in a short gap; no searches charged',async()=>{
+  const h=harness();h.trips[1].scheduled=590;
+  await h.submit('When can I get the car washed at Washville today?');
+  assert.match(h.output.textContent,/No usable/);assert.equal(h.calls.length,0);
+});
+
+test('Generic car wash question uses the saved Washville subscription without driver naming it; no competitor result',async()=>{
+  const h=harness();h.options([{id:'w',name:'Washville Car Wash',address:'Public sample',locality:'Bay Shore',exactTown:true},
+    {id:'other',name:'Independent Car Wash',address:'Other sample',locality:'Bay Shore',exactTown:true}]);
+  h.routes([5,10]);await h.submit('When is the earliest I can get the car washed today?');
+  assert.equal(h.calls[0][1].place,'Washville car wash');assert.match(h.output.textContent,/Washville Car Wash/);
+  assert.equal(h.ids.dispatchStopMinutes.value,'30');assert.equal(h.calls.some(([,body])=>JSON.stringify(body).includes('Other sample')),false);
 });
