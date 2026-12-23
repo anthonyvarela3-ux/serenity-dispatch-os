@@ -245,6 +245,8 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.equal(run('project()[selected().id].pickup'),null,'An expired GPS ETA does not turn into the current time');
  assert.match(ids.customerMain.innerHTML,/Pickup ETA unavailable/);
  // A seven-run tomorrow manifest generates scheduled forecasts automatically.
+ const tabData=new Map();
+ context.sessionStorage={getItem:k=>tabData.get(k),setItem:(k,v)=>tabData.set(k,v),removeItem:k=>tabData.delete(k)};
  resetForPreview();
  function resetForPreview(){run(`state=seed();state.trips=state.trips.slice(0,7);state.clockMode='device';
  state.serviceDate=new Date(Date.parse(localServiceDate()+'T00:00:00Z')+86400000).toISOString().slice(0,10);
@@ -274,6 +276,22 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  rateLimited=false;run('testMs+=61000;');
  await run('routingProvider.refresh()');await flush();
  assert.ok(paid()>start+1,'After the cooldown a deliberate refresh can resume');
+ const beforeReload=paid();
+ const duration=run('rideLeg(state.trips[0]).minutes');
+ run(fs.readFileSync('assets/routing.js','utf8'));await flush();
+ assert.equal(paid(),beforeReload);
+ assert.equal(run('rideLeg(state.trips[0]).minutes'),duration);
+ assert.equal(run('rideLeg(state.trips[0]).google'),true);
+ run("state.trips[0].pickupArea='Another public stop'");
+ assert.equal(run('rideLeg(state.trips[0]).google'),undefined);
+ let resume;
+ context.document.addEventListener=(name,fn)=>{if(name==='visibilitychange')resume=fn};
+ context.document.removeEventListener=()=>{};
+ context.document.visibilityState='hidden';
+ await run('routingProvider.manifestChanged(true)');
+ assert.equal(paid(),beforeReload);
+ context.document.visibilityState='visible';resume();await flush();
+ assert.ok(paid()>beforeReload);
  console.log('Evening seven-run auto forecast, manifest deduplication, free budget lookup, and Google 429 cooldown pass.');
  await ids.routingForget.onclick();
  assert.equal(serverUnlocked,false);assert.equal(ids.routingForget.hidden,true);
