@@ -132,3 +132,11 @@ test('Worker public-place service is authenticated, budgeted and only sends publ
     assert.deepEqual(upstream,[['https://places.googleapis.com/v1/places:searchText',{textQuery:'CVS in Brentwood, New York, USA',pageSize:5,regionCode:'US'}]]);
   }finally{globalThis.fetch=original;}
 });
+
+test('Screenshot wording close to the CVS in Brentwood at any point today',async()=>{
+  const h=harness(),before=JSON.stringify(h.state);
+  await h.submit('will I be close to the CVS in Brentwood at any point today');
+  assert.deepEqual(h.calls[0],['places',{place:'CVS',town:'Brentwood'}]);
+  assert.match(h.output.textContent,/Possible stop: Fictional CVS/);
+  assert.equal(JSON.stringify(h.state),before);
+});
