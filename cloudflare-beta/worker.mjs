@@ -192,6 +192,42 @@ async function nearbyFuel(request, env) {
     return json({ stations, attributions, checkedAt: Date.now() });
   } catch { return json({ error: 'FUEL_PROVIDER_UNAVAILABLE' }, 502); }
 }
+// Public business lookup is separate from route requests. Never send a raw
+// dispatch question, passenger information or clinical context to Places.
+async function dispatchPlaces(request, env) {
+  const key = env.GOOGLE_PLACES_API_KEY?.trim();
+  if (!key) return json({ error: 'PLACES_NOT_CONFIGURED' }, 503);
+  if (!await authorized(request, env)) return json({ error: 'ROUTING_LOCKED' }, 401);
+  let place, town;
+  try {
+    ({place, town} = await readBody(request));
+    if (typeof place !== 'string' || typeof town !== 'string' ||
+        !/^[a-z0-9][a-z0-9 &'.,-]{1,69}$/i.test(place) ||
+        !/^[a-z][a-z .'-]{1,48}$/i.test(town)) throw new Error();
+  } catch { return json({ error: 'INVALID_REQUEST' }, 400); }
+  const allowance = await budget(env, true);
+  if (!allowance.ok) return allowance;
+  const usage = await allowance.json();
+  try {
+    const response = await fetch('https://places.googleapis.com/v1/places:searchText', {
+      method: 'POST', signal: AbortSignal.timeout(12000),
+      headers: {'Content-Type': 'application/json', 'X-Goog-Api-Key': key,
+        'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.postalAddress,places.businessStatus,places.attributions'},
+      body: JSON.stringify({textQuery: place + ' in ' + town + ', New York, USA', pageSize: 5, regionCode:'US'}),
+    });
+    if (!response.ok) return json({error:'PLACES_PROVIDER_REJECTED', upstreamStatus:response.status,
+      diagnostic:await googleDiagnostic(response), usage}, 502);
+    const data = await response.json();
+    const normalize = value => String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g,'');
+    const places = (Array.isArray(data.places) ? data.places : []).filter(p =>
+      p.businessStatus === 'OPERATIONAL' && p.postalAddress?.regionCode === 'US' &&
+      p.postalAddress?.administrativeArea === 'NY' && normalize(p.postalAddress.locality) === normalize(town) &&
+      typeof p.id === 'string' && typeof p.displayName?.text === 'string' && typeof p.formattedAddress === 'string')
+      .map(p => ({id:p.id, name:p.displayName.text, address:p.formattedAddress,
+        attributions:(p.attributions ?? []).map(a=>a.provider).filter(Boolean)}));
+    return json({places, usage});
+  } catch { return json({error:'PLACES_PROVIDER_UNAVAILABLE',usage},502); }
+}
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
@@ -231,6 +267,11 @@ export default {
       if (request.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405, { Allow: 'POST' });
       if (!ownOrigin(request)) return json({ error: 'ORIGIN_DENIED' }, 403);
       return json({ unlocked: false }, 200, { 'Set-Cookie': sessionCookie('', 0) });
+    }
+    if (path === '/api/dispatch-places') {
+      if (request.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405, { Allow: 'POST' });
+      if (!ownOrigin(request)) return json({ error: 'ORIGIN_DENIED' }, 403);
+      return dispatchPlaces(request, env);
     }
     if (path === '/api/fuel') {
       if (request.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405, { Allow: 'POST' });

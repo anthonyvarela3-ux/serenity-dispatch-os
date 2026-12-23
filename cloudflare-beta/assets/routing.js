@@ -370,6 +370,27 @@
       const result=quote('leave-now:'+t.id,from,t.pickupArea,false);
       return result&&Date.now()-result.fetchedAt<=10*60000?result:null;
     },
+    // On-demand, isolated personal-stop quotes. Do not change the manifest,
+    // driver ETA cache, live traffic timestamp or route/revenue estimates.
+    async personalStopRequest(path, body, minimum=1){
+      if(!sessionChecked&&!await checkSession())throw Error('Routing connection unavailable.');
+      if(!enabled||!unlocked||busy||forgetting||blockedUntil>Date.now())throw Error('Google routing is paused, busy or limited. Try again when it is available.');
+      if(!usesDeviceTime()||date()!==localServiceDate())throw Error('Personal-stop routing requires today’s manifest.');
+      const balance=await api('/api/routing/status');
+      const reserve=Math.min(30,estimatedRequests())+2;
+      if(!balance.unlocked||!balance.usage||balance.usage.remaining<reserve+minimum||balance.usage.minuteRemaining<minimum)
+        throw Error('Keeping the remaining routing allowance available for your scheduled pickups.');
+      try{
+        if(path==='places')return await api('/api/dispatch-places',body);
+        if(path==='route')return await api('/api/routes',{origin:body.origin,destination:body.destination,departureTime:departureISO(body.depart)});
+        throw Error('Unsupported request');
+      }catch(error){
+        if(error.code==='PLACES_NOT_CONFIGURED')throw Error('Public business lookup is not configured on this build.');
+        if(error.code?.startsWith('PLACES_'))throw Error('Public business lookup is unavailable. No location or detour was verified.');
+        throw error;
+      }finally{status();}
+    },
+    personalStopLocation:locationNow,
     tick(){status();},
     takePendingRender(){const pending=renderPending;renderPending=false;return pending;},
     invalidate(){manifestVersion++;pendingStatus=null;pendingPreview=false;lastPreviewKey=null;},
