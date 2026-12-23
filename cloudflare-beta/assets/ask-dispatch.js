@@ -286,15 +286,17 @@
       if(token!==generation)return;
       if(signature!==manifestSignature()){clearRequest();say('Your dispatch changed. Please ask again.');return;}
       places=Array.isArray(data.places)?data.places:[];
-      if(!places.length){say('No verified public business match in '+intent.town+'. Try a more specific name or town.');return;}
-      if(places.length===1){ await evaluatePlace(places[0],token,dwell,signature); }
+      if(!places.length){say('No verified public business match for '+intent.town+'. Try a more specific name or town.');return;}
+      if(places.length===1&&places[0].exactTown===true){ await evaluatePlace(places[0],token,dwell,signature); }
       else{
         choice.replaceChildren();
         for(const [i,place] of places.entries()){
           const opt=document.createElement('option');opt.value=String(i);opt.textContent=place.name+' · '+place.address;choice.appendChild(opt);
         }
         placesBox.hidden=false;
-        say('I found '+places.length+' locations. Choose the one you want, then tap Check stop timing.');
+        say(places.length===1
+          ? 'I found a possible match'+(places[0].locality?' listed in '+places[0].locality:' outside the requested town')+'. Confirm the street address below, then tap Check stop timing.'
+          : 'I found '+places.length+' possible locations. Verify the street address, then tap Check stop timing.');
       }
     } catch(error){if(token===generation)say((error?.message||'Lookup failed.')+' No stop or route change was made.');}
     finally{if(token===generation){submit.disabled=false;if(signature!==manifestSignature()){clearRequest();say('Your dispatch changed. Please ask again.');}}}
