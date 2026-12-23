@@ -203,3 +203,21 @@ test('Generic car wash question uses the saved Washville subscription without dr
   assert.equal(h.calls[0][1].place,'Washville car wash');assert.match(h.output.textContent,/Washville Car Wash/);
   assert.equal(h.ids.dispatchStopMinutes.value,'30');assert.equal(h.calls.some(([,body])=>JSON.stringify(body).includes('Other sample')),false);
 });
+
+test('On-demand driver priorities identify imminent late pickup and leave-by risk without external actions or state changes',async()=>{
+  const h=harness();h.clock(620);h.plan.B.pickup=650;h.plan.B.pickupRough=true;
+  const before=JSON.stringify(h.state);
+  await h.submit('What needs my attention?');
+  assert.match(h.output.textContent,/Run 2: projected 30 minutes late/);
+  assert.match(h.output.textContent,/rough estimate/);
+  assert.match(h.output.textContent,/when safely parked/);
+  assert.match(h.output.textContent,/early-arrival target may no longer be reachable/);
+  assert.equal(h.calls.length,0);assert.equal(JSON.stringify(h.state),before);
+});
+test('On-demand priorities respect unresolved order and withhold leave-by advice',async()=>{
+  const h=harness();vm.runInContext('unresolvedPickups=()=>new Map([[620, [{id:"B"}]]])',h.vm);h.plan.B.conflict=true;
+  await h.submit('What should I do next?');
+  assert.match(h.output.textContent,/Confirm run order with dispatch/);
+  assert.match(h.output.textContent,/no leave-by recommendation/);
+  assert.equal(h.calls.length,0);
+});
