@@ -4,8 +4,51 @@
   const output = $('dispatchAnswer');
   const normalize = value => String(value ?? '').toLowerCase().match(/[a-z0-9]+/g)?.join(' ') ?? '';
 
+  // On-demand decision support. Read the existing plan; never start a shift,
+  // message a rider, re-order a run, or make an errand recommendation here.
+  function driverPriorities(){
+    const sample=typeof sampleSession!=='undefined'&&sampleSession;
+    if(!sample&&(state.serviceDate!==localServiceDate()||!usesDeviceTime()))return 'This is not today’s device-time manifest. Open today’s dispatch before acting on current priorities.';
+    const clock=forecastTime(),trips=routeOrder(),plan=project(clock);
+    const remaining=trips.filter(t=>!t.outcome&&t.status<6);
+    if(!remaining.length)return (sample?'Fictional sample · ':'')+'No runs remain. Review your completed work and record any remaining shift activity before closing your shift.';
+    const label=t=>'Run '+(state.trips.indexOf(t)+1);
+    const lines=[];
+    const active=remaining.find(t=>t.status>0);
+    if(active)lines.push('Current priority: '+label(active)+' is in progress. Complete the current recorded trip stage; do not take an errand during an active ride.');
+    const overlaps=typeof scheduleOverlaps==='function'?scheduleOverlaps():[];
+    const conflicts=unresolvedPickups();
+    if(conflicts.size||overlaps.length){
+      lines.push('Schedule conflict detected. Confirm run order with dispatch before relying on downstream ETAs.');
+    }
+    const upcoming=remaining.filter(t=>t.status<2&&t.actual?.['Arrived at Pickup']==null);
+    const next=upcoming[0];
+    const late=upcoming.slice(0,3).filter(t=>{const p=plan[t.id];return p&&!p.conflict&&!p.orderPending&&Number.isFinite(p.pickup)&&Number.isFinite(t.scheduled)&&p.pickup-t.scheduled>15;});
+    for(const t of late){
+      const p=plan[t.id];
+      lines.push(label(t)+': projected '+Math.round(p.pickup-t.scheduled)+' minutes late'+(p.pickupRough?' (rough estimate)':'')+'. Review the ETA and notify the rider/dispatch when safely parked, using a verified number.');
+    }
+    if(next){
+      const p=plan[next.id],drive=p?.connection?.minutes;
+      if(next.status===1){
+        lines.push(label(next)+': already en route to pickup. Check the current ETA; do not plan a detour.');
+      }else if(p?.conflict||p?.orderPending||p?.waitingHandoff||conflicts.has(next.scheduled)){
+        lines.push(label(next)+': pickup timing needs confirmation; no leave-by recommendation.');
+      }else if(Number.isFinite(next.scheduled)&&Number.isFinite(drive)){
+        const target=next.scheduled-Math.max(10,pickupLeadMinutes(next));
+        const leave=Math.floor(target-drive);
+        lines.push(label(next)+': scheduled pickup '+fmt(next.scheduled)+'. '+(leave<clock?'The protected early-arrival target may no longer be reachable. Check the current ETA.':'Aim to leave by '+fmt(leave)+' to protect the early-arrival buffer.')+(p.connection?.rough?' Drive estimate is rough.':''));
+      }else lines.push(label(next)+': pickup time or drive estimate is incomplete. Verify the missing information before planning a stop.');
+      if(typeof messagePhone==='function'&&!messagePhone(next.phone)&&!messagePhone(next.manifestPhone))lines.push(label(next)+': no usable number on this manifest. Open Customer to check your saved contacts before calling.');
+    }
+    // Only show gaps if the driver requests them separately; never initiate
+    // personal errands or draw conclusions from a sample vehicle or payroll.
+    return (sample?'Fictional sample — not for live decisions.\n':'')+lines.join('\n')+'\nNo changes made.';
+  }
+
   function answer(question) {
     const query = normalize(question);
+    if(/\b(what (?:do i need to do|should i do|should i focus on) (?:next|right now|today)|what needs (?:my )?attention|what are my priorities|what should i prioritize|anything i need to address)\b/.test(query))return driverPriorities();
     const includes = value => {
       const target = normalize(value);
       return target && (' ' + query + ' ').includes(' ' + target + ' ');
