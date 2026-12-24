@@ -4,7 +4,7 @@
   let sessionChecked=false,sessionCheck=null;
   let message='Checking Google routing connection…',usage=null;
   let gps=null,gpsWatch=null,errors=0,lastChecked='',lastCheckedAt=0,manifestVersion=0,needsRefresh=false,pendingStatus=null;
-  let latestTraffic=null, pendingPreview=false, previewKey=null, lastPreviewKey=null, blockedUntil=0, limitReason=null, renderPending=false;
+  let latestTraffic=null, pendingStart=false, pendingPreview=false, previewKey=null, lastPreviewKey=null, blockedUntil=0, limitReason=null, renderPending=false;
   const trafficClock=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'});
   function freshnessText(now){
     if(locating)return 'Getting device location for traffic…';
@@ -53,7 +53,7 @@
   };
   const date = () => state.serviceDate||localServiceDate();
   function manifestKey(){
-    return JSON.stringify([date(),state.settings.garageAddress,routeOrder().map(t=>[t.id,t.scheduled,t.scheduledDrop,t.pickupArea,t.dropArea,t.status,t.outcome])]);
+    return JSON.stringify([date(),morningStartAddress(),routeOrder().map(t=>[t.id,t.scheduled,t.scheduledDrop,t.pickupArea,t.dropArea,t.status,t.outcome])]);
   }
   // Only retain fixed-stop forecasts for this tab. Never cache a GPS origin.
   const forecastKey=FLAG+'_tab_forecast_v1';
@@ -113,7 +113,7 @@
       const previous=state.trips.find(p=>p.id===id);
       return {from:previous?.[pickup?'pickupArea':'dropArea'],remaining:false};
     }
-    return {from:state.settings.garageAddress,remaining:false};
+    return {from:morningStartAddress(),remaining:false};
   }
   function rideFrom(t) {
     const current=locationNow();
@@ -244,7 +244,7 @@
     }
     return selected;
   }
-  async function cycle(eventId=null, includeLeaveNow=false, preview=false) {
+  async function cycle(eventId=null, includeLeaveNow=false, preview=false, startOnly=false) {
     if(busy||forgetting||!enabled||!unlocked||document.visibilityState==='hidden')return;
     if(blockedUntil>Date.now()){status();return;}
     if(usage?.date===localServiceDate()&&usage.remaining===0){
@@ -255,7 +255,10 @@
     }
     const trips=routeOrder().filter(t=>!t.outcome&&t.status!==6);
     if(!trips.length&&!state.trips.some(t=>filterStatus(t)==='Completed'&&tripRevenue(t).cents==null)){errors=0;message='All runs are closed. No Google requests were needed.';status();return;}
-    const selected=eventId?statusRoutes(eventId,trips):null;
+    const first=trips[0];
+    const eligibleStart=first&&first.status===0&&!approachOrigins().get(first.id)&&morningStartAddress();
+    if(startOnly&&!eligibleStart)return;
+    const selected=startOnly?new Set(['connection:'+first.id]):eventId?statusRoutes(eventId,trips):null;
     if(selected&&!selected.size&&!state.trips.some(t=>t.id===eventId&&filterStatus(t)==='Completed'&&tripRevenue(t).cents==null))return;
     const version=manifestVersion;
     busy=true;status();
@@ -272,7 +275,7 @@
       const completedMissing=state.trips.filter(t=>filterStatus(t)==='Completed'&&tripRevenue(t).cents==null&&(!eventId||t.id===eventId));
       const backfill=eventId?completedMissing[0]:null;
       if(backfill&&selected.size>=2)selected.delete([...selected].at(-1));
-      for(const trip of (eventId?(backfill?[backfill]:[]):completedMissing)){
+      for(const trip of (startOnly?[]:eventId?(backfill?[backfill]:[]):completedMissing)){
         if(version!==manifestVersion)return;
         const departure=trip.actual?.['En Route to Drop-Off']??currentTime();
         await quoteLeg('ride:'+trip.id,trip.pickupArea,trip.dropArea,Math.max(currentTime(),departure),false);
@@ -285,7 +288,7 @@
         const leg=p.connection?.fromDevice?connectionTo(t,origin):p.connection;
         if((!selected||selected.has('connection:'+t.id))&&t.status<2&&(!leg?.sameStop||approach.remaining)&&approach.from){
           const departure=t.status===1?currentTime():Math.max(currentTime(),(p.pickup??t.scheduled)-leg.minutes);
-          await quoteLeg('connection:'+t.id,approach.from,t.pickupArea,departure,approach.remaining,eventId?'status':preview?false:true);
+          await quoteLeg('connection:'+t.id,approach.from,t.pickupArea,departure,approach.remaining,eventId?'status':preview||startOnly?false:true);
         }
         if(version!==manifestVersion)return;
         p=project()[t.id];
@@ -316,7 +319,7 @@
       if(['GOOGLE_QUOTA_EXCEEDED','ROUTE_RATE_LIMIT','DAILY_ROUTE_LIMIT'].includes(error.code)){
         limitReason=error.code;
         if(error.code!=='DAILY_ROUTE_LIMIT'){blockedUntil=Date.now()+60000;message+=' Wait at least one minute before another attempt. No automatic retry.';}
-        pendingPreview=false;pendingStatus=null;
+        pendingPreview=false;pendingStatus=null;pendingStart=false;
       }
       if(error.code==='ROUTING_LOCKED'){unlocked=false;verified=false;enabled=false;}
     }finally{
@@ -326,8 +329,9 @@
       // A deliberate new step during an in-flight check replaces its remainder.
       // Drain only that latest step, never a timer retry or a queue of old taps.
       const next=pendingStatus;pendingStatus=null;
-      if(pendingPreview){pendingPreview=false;await autoPreview();}
+      if(pendingPreview){pendingPreview=false;pendingStart=false;await autoPreview();}
       else if(next)await cycle(next);
+      else if(pendingStart){pendingStart=false;await refreshStartingPoint();}
     }
   }
   async function autoPreview(){
@@ -351,6 +355,12 @@
     if(busy){pendingPreview=true;return;}
     await cycle(null,false,true);
   }
+  async function refreshStartingPoint(){
+    if(!sessionChecked&&!await checkSession())return;
+    if(!enabled||!unlocked)return;
+    if(busy){pendingStart=true;return;}
+    await cycle(null,false,false,true);
+  }
   routingProvider={
     ride:t=>{const from=rideFrom(t);return quote('ride:'+t.id,from.from,t.dropArea,from.remaining);},
     connection:(t,origin)=>{
@@ -372,7 +382,7 @@
     },
     tick(){status();},
     takePendingRender(){const pending=renderPending;renderPending=false;return pending;},
-    invalidate(){manifestVersion++;pendingStatus=null;pendingPreview=false;lastPreviewKey=null;},
+    invalidate(){manifestVersion++;pendingStatus=null;pendingPreview=false;pendingStart=false;lastPreviewKey=null;},
     statusChanged(id){
       const trip=state.trips.find(t=>t.id===id);
       if(!trip||![2,5,6].includes(trip.status))return;
@@ -383,7 +393,7 @@
     },
     refresh:(includeLeaveNow=false)=>{enabled=true;try{localStorage.setItem(FLAG,'true');}catch{}return cycle(null,includeLeaveNow);},
     manifestChanged(auto=false){
-      manifestVersion++;pendingStatus=null;pendingPreview=false;needsRefresh=true;
+      manifestVersion++;pendingStatus=null;pendingPreview=false;pendingStart=false;needsRefresh=true;
       if(auto){message='Manifest saved. Preparing route forecast…';status();return autoPreview();}
       lastPreviewKey=null;message='Manifest changed. Tap Update ETAs for current traffic.';status();
     },
@@ -391,7 +401,7 @@
   $('routingConnect').onclick=async()=>{
     if(!sessionChecked&&!await checkSession())return;
     if(forgetting)return;
-    if(enabled){manifestVersion++;pendingPreview=false;lastPreviewKey=null;enabled=false;verified=false;lastCheckedAt=0;latestTraffic=null;quotes.clear();clearForecast();try{localStorage.setItem(FLAG,'false');}catch{}message='Google routing paused. Saved travel assumptions are in use.';status();render(true);return;}
+    if(enabled){manifestVersion++;pendingPreview=false;pendingStart=false;lastPreviewKey=null;enabled=false;verified=false;lastCheckedAt=0;latestTraffic=null;quotes.clear();clearForecast();try{localStorage.setItem(FLAG,'false');}catch{}message='Google routing paused. Saved travel assumptions are in use.';status();render(true);return;}
     if(unlocked){enabled=true;try{localStorage.setItem(FLAG,'true');}catch{}message='';status();render(true);return;}
     modal('Connect Google Routing',
       '<p>Enter the Google Routes key saved in Cloudflare to authorize this browser.</p>'+
@@ -418,7 +428,7 @@
     forgetting=true;status();
     try{
       await api('/api/routing/lock',{});
-      manifestVersion++;pendingStatus=null;pendingPreview=false;lastPreviewKey=null;unlocked=false;enabled=false;verified=false;
+      manifestVersion++;pendingStatus=null;pendingPreview=false;pendingStart=false;lastPreviewKey=null;unlocked=false;enabled=false;verified=false;
       lastCheckedAt=0;latestTraffic=null;quotes.clear();clearForecast();usage=null;errors=0;blockedUntil=0;limitReason=null;
       try{localStorage.setItem(FLAG,'false');}catch{}
       message='Routing connection removed from this browser.';render(true);
@@ -472,12 +482,34 @@
     {enableHighAccuracy:true,maximumAge:30000,timeout:15000});
     message='Waiting for the iPad location permission and a position. Tap Refresh Traffic when ready to request a route.';status();
   };
-  $('routingGarage').value=state.settings.garageAddress??'';
-  $('routingSaveGarage').onclick=()=>{
-    const value=$('routingGarage').value.trim();
-    if(value.length>350){toast('Please shorten the garage address');return;}
-    change('Update garage starting address',()=>state.settings.garageAddress=value);
-    routingProvider.manifestChanged();toast('Garage address saved');
+  const startMode=$('routingStartMode'),startLabel=$('routingStartLabel'),startInput=$('routingGarage'),startFeedback=$('routingStartFeedback');
+  function showStartingAddress(){
+    const home=startMode.value==='home';
+    startLabel.textContent=home?'Home starting address':'Garage starting address';
+    startInput.value=home?state.settings.homeStartAddress??'':state.settings.garageAddress??'';
+    startFeedback.textContent='Currently saved: '+(morningStartMode()==='home'?'Home':'Garage')+(morningStartAddress()?' · Address saved':' · No address saved');
+  }
+  startMode.value=morningStartMode();showStartingAddress();
+  startMode.onchange=showStartingAddress;
+  $('routingSaveGarage').onclick=async()=>{
+    const mode=startMode.value==='home'?'home':'garage',value=startInput.value.trim();
+    if(value.length>350){startFeedback.textContent='Please shorten the starting address.';return;}
+    if(mode==='home'&&!value){startFeedback.textContent='Enter your home starting address before saving.';return;}
+    const field=mode==='home'?'homeStartAddress':'garageAddress';
+    if(state.settings.startMode!==mode||value!==String(state.settings[field]??'')){
+      change('Update morning starting point · '+(mode==='home'?'Home':'Garage'),()=>{state.settings.startMode=mode;state.settings[field]=value;});
+      routingProvider.manifestChanged();
+    }
+    let saved=false;
+    try{const stored=JSON.parse(localStorage.getItem(STORE));saved=stored?.settings?.startMode===mode&&String(stored.settings[field]??'')===value;}catch{}
+    if(!saved&&mode==='garage'&&!state.settings.startMode&&value===morningStartAddress()){try{saved=String(JSON.parse(localStorage.getItem(STORE))?.settings?.garageAddress??'')===value;}catch{}}
+    const label=(mode==='home'?'Home':'Garage')+' starting point';
+    if(!saved){startFeedback.textContent=label+' applied, but browser storage could not confirm the save. Try again.';return;}
+    startFeedback.textContent=label+' saved. '+(enabled&&unlocked&&value?'Checking your first-pickup route…':'Using a rough travel estimate until Google routing is available.');
+    if(enabled&&unlocked&&value)await refreshStartingPoint();
+    const first=firstDayTrip(),leg=first?connectionTo(first,null):null;
+    startFeedback.textContent=label+' saved. '+(!first?'Import a manifest to calculate departure.':first.status!==0?'First run already started; future estimates will use the saved starting point.':leg?.google||leg?.sameStop?'First-pickup drive: '+leg.minutes+' min. Leave by '+fmt(planningDeparture())+'.':'First-pickup travel is still a rough '+(leg?.minutes??fallbackFirstDrive())+' min estimate. Leave by '+fmt(planningDeparture())+'. Check Google routing or refresh traffic for a verified estimate.');
+    render(true);
   };
   void checkSession().then(ok=>{if(ok&&enabled&&!busy&&!quotes.size)restoreForecast();});
 })();

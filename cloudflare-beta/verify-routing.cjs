@@ -34,7 +34,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
      if(rateLimited)return new Response(JSON.stringify({error:'GOOGLE_QUOTA_EXCEEDED',upstreamStatus:429,diagnostic:{reason:'RATE_LIMIT_EXCEEDED'},usage:{used:31,limit:150,remaining:119,minuteUsed:3,minuteLimit:20,minuteResetAt:fixedNow+60000}}),{status:502});
      if(deny)return new Response(JSON.stringify({error:'GOOGLE_ACCESS_DENIED',...(diagnostic?{upstreamStatus:400,diagnostic}:{})}),{status:502});
      const minutes=url.endsWith('probe')?15:typeof body.origin==='object'?8:
-       body.destination.includes('drop one')?70:body.destination.includes('drop two')?30:
+       String(body.origin).includes('Fictional home origin')?31:body.destination.includes('drop one')?70:body.destination.includes('drop two')?30:
        body.destination.includes('pickup two')?40:10;
      return new Response(JSON.stringify({minutes,miles:12,fetchedAt:run('Date.now()'),trafficAware:true,usage:{used:calls.length,limit:150}}));
    },
@@ -293,6 +293,40 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  context.document.visibilityState='visible';resume();await flush();
  assert.ok(paid()>beforeReload);
  console.log('Evening seven-run auto forecast, manifest deduplication, free budget lookup, and Google 429 cooldown pass.');
+ // A changed starting address must invalidate only the first approach and preserve the pickup target.
+ resetForPreview();await run('routingProvider.manifestChanged(true)');await flush();
+ run("state.settings.firstDrive=0;state.trips[0].reposition=0;persist();");
+ const tripSnapshot=run('JSON.stringify(state.trips)'),oldGarage=run('state.settings.garageAddress');
+ ids.routingStartMode.value='home';ids.routingStartMode.onchange();
+ ids.routingGarage.value='Fictional home origin, NY';
+ start=paid();await ids.routingSaveGarage.onclick();await flush();
+ assert.equal(paid()-start,1,'Saving home checks exactly the new first-pickup leg');
+ assert.equal(calls.at(-1).body.origin,'Fictional home origin, NY');
+ assert.equal(run('state.settings.garageAddress'),oldGarage,'Garage address remains separate');
+ assert.equal(run('state.settings.homeStartAddress'),'Fictional home origin, NY');
+ assert.equal(run('planningDeparture()'),454,'8:15 pickup minus 10-minute buffer minus 31-minute drive');
+ assert.equal(run('project()[state.trips[0].id].pickup'),485);
+ assert.match(ids.checkpoints.innerHTML,/Leave Home · Estimated 7:34 AM/);
+ assert.match(ids.checkpoints.innerHTML,/Wake Up · Estimated 6:49 AM/);
+ assert.match(ids.routingStartFeedback.textContent,/First-pickup drive: 31 min/);
+ assert.equal(run('JSON.stringify(state.trips)'),tripSnapshot,'Starting point change does not alter trip records');
+ assert.equal(JSON.parse(saved[run('STORE')]).settings.startMode,'home');
+ ids.routingStartMode.value='garage';ids.routingStartMode.onchange();
+ assert.equal(ids.routingGarage.value,oldGarage);
+ start=paid();await ids.routingSaveGarage.onclick();await flush();
+ assert.equal(paid()-start,1,'Switch back to garage refreshes approach');
+ assert.equal(run('planningDeparture()'),475);
+ assert.match(ids.checkpoints.innerHTML,/Leave Garage · Estimated 7:55 AM/);
+ // When routing is paused and the old estimate is zero, the new origin must not inherit zero travel.
+ await ids.routingConnect.onclick();
+ ids.routingStartMode.value='home';ids.routingStartMode.onchange();
+ ids.routingGarage.value='Fictional different home origin, NY';
+ start=paid();await ids.routingSaveGarage.onclick();await flush();
+ assert.equal(paid(),start,'Paused routing spends nothing');
+ assert.equal(run('connectionTo(state.trips[0],null).minutes'),24);
+ assert.equal(run('planningDeparture()'),461);
+ assert.match(ids.routingStartFeedback.textContent,/rough 24 min estimate/);
+ console.log('Starting point save, one-leg route refresh, home/garage switch, persisted address, no changed ride records, 10-minute pickup target and positive offline fallback pass.');
  await ids.routingForget.onclick();
  assert.equal(serverUnlocked,false);assert.equal(ids.routingForget.hidden,true);
  assert.match(ids.routingStatus.textContent,/removed from this browser/);
