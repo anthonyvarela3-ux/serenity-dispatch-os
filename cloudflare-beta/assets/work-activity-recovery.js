@@ -23,12 +23,13 @@
 
   function tripSegments(day) {
     const segments = [];
-    for (const trip of day.trips) {
+    for (const trip of [...day.trips,...(Array.isArray(day.cancellationArchive)?day.cancellationArchive:[])]) {
       const actual = trip.actual;
       if (!actual || typeof actual !== 'object') continue;
       for (let index = 0; index < tripStages.length - 1; index++) {
         const [label, status] = tripStages[index];
-        const next = index === 1 && endedAtPickup.has(trip.outcome) ? trip.outcome : tripStages[index + 1][0];
+        const canceledByParty = ['Canceled by Office','Canceled by Customer'].includes(trip.outcome);
+        const next = (index === 1 && (endedAtPickup.has(trip.outcome)||canceledByParty)) || (index === 0 && canceledByParty && !Number.isInteger(actual['Arrived at Pickup'])) ? trip.outcome : tripStages[index + 1][0];
         const start = timestamp(day.serviceDate, actual[label]);
         const end = timestamp(day.serviceDate, actual[next]);
         if (start !== null && end !== null && end > start && end <= Date.now()) segments.push({ start, end, status });
@@ -48,7 +49,7 @@
     for (const day of candidates) {
       const date = day?.serviceDate;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || !Number.isFinite(Date.parse(date)) ||
-          date > localServiceDate() || days.has(date) || !day.trips?.length ||
+          date > localServiceDate() || days.has(date) || !(day.trips?.length||day.cancellationArchive?.length) ||
           day.clockMode === 'simulation' || day.events?.some(event => event.label === 'Use simulation time')) continue;
       days.add(date);
       segments.push(...tripSegments(day));

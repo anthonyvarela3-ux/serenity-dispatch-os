@@ -174,6 +174,10 @@ test('the browser recovers only saved, bounded stages from the current manifest 
     trip({'En Route to Pickup':480,'Arrived at Pickup':495,'On Board':505,'En Route to Drop-Off':510,'Arrived at Drop-Off':535,Finished:540}),
     trip({'En Route to Pickup':630,'Arrived at Pickup':640,'No Show':650}, 'No Show'),
     trip({'On Board':710,'Arrived at Drop-Off':730}), // A skipped stage cannot establish either duration.
+  ],cancellationArchive:[
+    trip({'En Route to Pickup':750,'Canceled by Office':765},'Canceled by Office'),
+    trip({'En Route to Pickup':780,'Arrived at Pickup':790,'Canceled by Office':800},'Canceled by Office'),
+    trip({'Canceled by Customer':810},'Canceled by Customer')
   ]};
   const backup = {serviceDate:'2026-12-02',trips:[trip({'Arrived at Pickup':550,'On Board':570})]};
   const message = {};
@@ -194,6 +198,7 @@ test('the browser recovers only saved, bounded stages from the current manifest 
     ['2026-12-02','at-pickup',20],['2026-12-03','to-pickup',15],['2026-12-03','at-pickup',10],
     ['2026-12-03','on-board',5],['2026-12-03','to-drop-off',25],['2026-12-03','at-drop-off',5],
     ['2026-12-03','to-pickup',10],['2026-12-03','at-pickup',10],
+    ['2026-12-03','to-pickup',15],['2026-12-03','to-pickup',10],['2026-12-03','at-pickup',10],
   ]);
   assert.ok(calls[0].segments.every(segment=>Object.keys(segment).sort().join(',')==='end,start,status'));
   assert.equal(JSON.stringify(calls).includes('private'),false);

@@ -448,6 +448,11 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .weather-warning[data-alert-kind="forecast"] { color: #352200; background: #ffdf76; border-color: #c88800; }
 .weather-warning[data-alert-kind] strong { font-size: clamp(1.4375rem,1.65rem,2.0rem); font-weight: 900; line-height: 1.12; overflow-wrap: anywhere; }
 .weather-warning[data-alert-kind] span { font-size: max(1.0rem,1.05rem); line-height: 1.32; font-weight: 700; overflow-wrap: anywhere; }
+.weather-notice-actions {display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;margin:.25rem 0 .5rem}
+.weather-notice-actions .btn,.weather-warning .weather-dismiss {min-height:44px;font-size:0.875rem}
+.weather-warning .weather-dismiss {justify-self:end;background:var(--button);color:var(--text);border-color:var(--border)}
+.weather-dismissed-summary {font-size:.875rem;color:var(--muted)}
+
 #overviewDrivingSlot .driving-outlook { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
 #overviewDrivingSlot #drivingOutlookTitle { font-size: clamp(1.125rem,1.2rem,1.5rem); margin: 0 0 .4rem; }
 .driving-outlook-glance[data-outlook="change"], .driving-outlook-glance[data-outlook="upcoming"] { background: #ffdf76; color: #352200; border-inline-start: 7px solid #c88800; }
@@ -717,7 +722,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   <span class="small muted" id="workActivitySync" role="status" hidden></span>
   <span class="small muted" id="workActivityRecovery" role="status" hidden></span>
 </div>
-<div class="toolbar workspace-actions"><button class="btn" id="refresh">Update Day</button><button class="btn" id="routingRefresh" hidden>Refresh Traffic</button><button class="btn" id="undo">Undo Last</button><button class="btn" id="uploadNewManifest">Upload New Manifest</button><button class="btn" type="button" id="connectManifestDemo" aria-describedby="manifestDemoStatus" hidden>Open Test Demo</button><button class="btn" id="changeManifest">Change Existing Manifest</button><button class="btn danger" id="clearManifest" type="button">Clear Manifest</button></div>
+<div class="toolbar workspace-actions"><button class="btn" id="refresh">Update Day</button><button class="btn" id="routingRefresh" hidden>Refresh Traffic</button><button class="btn" id="undo">Undo Last</button><button class="btn" id="uploadNewManifest">Upload New Manifest</button><button class="btn" type="button" id="connectManifestDemo" aria-describedby="manifestDemoStatus" hidden>Open Test Demo</button><button class="btn primary" id="addOneRun" type="button">Add One Run</button><button class="btn" id="changeManifest">Change Existing Manifest</button><button class="btn danger" id="clearManifest" type="button">Clear Manifest</button></div>
 </div><div class="compact-status-row"><div class="dispatch-current-run" id="dispatchCurrentRun" role="group" aria-label="Run status"></div><button class="compact-eta" id="etaQuickStatus" type="button" aria-label="Open routing budget and status"><span id="etaQuickLabel">Traffic · —</span><span id="etaBudgetBrief">ADS requests: —</span></button><button class="btn warn compact-shift-action" id="shift" type="button" aria-describedby="compactShiftStatus workShiftStatus">Start Shift</button><span id="compactShiftStatus" class="ads-sr-only" role="status"></span></div><aside id="pickupReminder" class="pickup-reminder" style="flex-basis:100%;margin:0" hidden aria-label="Pickup message reminder"><div role="status" aria-live="polite"><strong id="pickupReminderTitle"></strong><div id="pickupReminderDetail" class="small"></div></div><div class="actions"><button class="btn primary" id="pickupReminderReview">Review Draft</button><button class="btn" id="pickupReminderDismiss">Skip</button></div></aside><aside id="latePickupReminder" class="pickup-reminder" hidden aria-label="Late pickup warning">
   <div><strong id="latePickupTitle" role="status"></strong><div id="latePickupDetail" class="small"></div></div>
   <div class="actions">
@@ -781,7 +786,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
   <div class="paneltitle" id="latePickupSettingsTitle">LATE PICKUP WARNINGS</div>
   <p class="small muted" id="latePickupSettingsStatus" role="status">Late pickup pop-ups are on.</p>
   <button class="btn" id="latePickupResume" type="button" hidden>Resume Late Pickup Warnings</button>
-</section><section class="panel" style="margin-bottom:18px" aria-label="Google travel estimates"><div class="paneltitle">GOOGLE TRAVEL ESTIMATES</div><p id="routingStatus" role="status">Checking connection…</p><div class="actions"><button class="btn primary" id="routingConnect">Connect Google Routing</button><button class="btn" id="routingLocation" hidden>Use iPad Location</button><button class="btn" id="routingForget" hidden>Forget This Browser</button></div><div class="two" style="margin:12px 0"><div class="metric"><div class="small muted">ADS daily requests used</div><strong id="routingDailyUsed">—</strong></div><div class="metric"><div class="small muted">ADS requests left today</div><strong id="routingDailyLeft">—</strong></div></div><p id="routingMinuteUsage" class="small"></p><p id="routingNextCost" class="small"></p><p id="routingGoogleLimit" class="small"></p><button class="btn" id="routingCheckUsage">Check request balance (free)</button><p class="small muted" id="routingUsage"></p><div class="field" style="margin-top:12px"><label for="routingStartMode">Morning starting point</label><select id="routingStartMode"><option value="garage">Garage</option><option value="home">Home · drive directly to first pickup</option></select></div><div class="field"><label for="routingGarage" id="routingStartLabel">Garage starting address</label><input id="routingGarage" autocomplete="off" placeholder="Enter the starting address"></div><button class="btn" id="routingSaveGarage">Save Starting Point &amp; Check Route</button><p id="routingStartFeedback" role="status" class="small muted"></p><p class="micro muted">Home mode bypasses the morning garage commute and preparation. Your garage address and end-of-day routine stay separate. Saving checks the new first-pickup leg when Google routing is enabled.</p><p class="micro muted">When connected, route addresses and an enabled device location are sent to Google for travel estimates. Passenger names, phone numbers and notes are excluded. When routing is enabled, an accepted new or changed manifest automatically checks projected departure times. On service day, Arrived at Pickup, Arrived at Drop-Off and Finish Run can refresh relevant legs. Update ETAs and the connection test also request routes. Other status changes and clock updates use saved travel times. Scheduled times stay unchanged.</p></section><div class="grid"><div class="panel"><div class="paneltitle">DRIVER SETTINGS</div><div class="two"><div class="field"><label>Driver hourly rate ($, fictional test)</label><input type="number" id="hourlyRate" min="0" max="500" step="0.25"></div><div class="field"><label>Overtime threshold (hours/day, test estimate only)</label><input type="number" id="overtimeAfter" min="1" max="24" step="1"></div><div class="field"><label>Overtime multiplier (test assumption)</label><input type="number" id="overtimeMultiplier" min="1" max="3" step="0.25"></div><div class="field"><label>Home → garage (minutes)</label><input type="number" id="commute" min="0" max="180"></div><div class="field"><label>Garage preparation (minutes)</label><input type="number" id="garagePrep" min="0" max="180"></div><div class="field"><label>Later pickup target (0–15 minutes)</label><input type="number" id="early" min="0" max="15"></div><div class="field"><label>Starting point → first pickup (fallback minutes)</label><input type="number" id="firstDrive" min="1" max="180"></div></div><button class="btn primary" id="saveSettings">Save Settings</button><div class="notice micro">Saved values are fallback assumptions. Google travel estimates appear only after connection and successful route checks. Local browser storage remains intended for authorized beta testing.</div></div><div class="panel"><div class="paneltitle">AUDIT LOG <span class="muted small">· Latest first</span></div><div id="allEvents" class="events" style="max-height:430px"></div><button class="btn" id="exportLog">Export Event Log</button></div></div><section class="manifest-tools"><div class="grid"><div class="panel"><div class="paneltitle">MANIFEST TOOLS</div><p class="small muted">Manifest files stay in this browser. The published demo contains fictional examples. Import only information you are authorized to use; no manifest data is sent to the weather service.</p><div class="actions"><button class="btn primary" id="addTrip">＋ Add Test Trip</button><button class="btn" id="exportData">Export JSON Backup</button><button class="btn" id="addressReportLog">Address Reports · 0</button><label class="btn">Restore JSON Backup<input type="file" id="importData" accept="application/json,.json" hidden></label><button class="btn danger" id="reset">Reset Fictional Demo</button></div><div class="notice">Use Upload New Manifest for a new day, or Change Existing Manifest for intraday additions and corrections. Screenshots are read on this device. Review OCR results before applying; missing rows never cancel saved runs.</div><div class="paneltitle">CURRENT ASSIGNMENTS</div><div id="manifestRows"></div></div></div></section><details class="panel" style="padding:10px 14px"><summary style="cursor:pointer;font-weight:800;color:var(--accent)">SIMULATION CLOCK · Tap to expand test controls</summary><div class="toolbar" style="margin-bottom:0"><button class="btn primary" id="nextTime">⏭ Next Event</button><button class="btn" id="plus5">+5 min</button><button class="btn" id="plus15">+15 min</button><button class="btn" id="minus5">−5 min</button><button class="btn" id="setTime">Set Time</button></div><p class="small muted">Changing the simulation clock switches event logging back to simulation time.</p></details></main>
+</section><section class="panel" style="margin-bottom:18px" aria-label="Google travel estimates"><div class="paneltitle">GOOGLE TRAVEL ESTIMATES</div><p id="routingStatus" role="status">Checking connection…</p><div class="actions"><button class="btn primary" id="routingConnect">Connect Google Routing</button><button class="btn" id="routingLocation" hidden>Use iPad Location</button><button class="btn" id="routingForget" hidden>Forget This Browser</button></div><div class="two" style="margin:12px 0"><div class="metric"><div class="small muted">ADS daily requests used</div><strong id="routingDailyUsed">—</strong></div><div class="metric"><div class="small muted">ADS requests left today</div><strong id="routingDailyLeft">—</strong></div></div><p id="routingMinuteUsage" class="small"></p><p id="routingNextCost" class="small"></p><p id="routingGoogleLimit" class="small"></p><button class="btn" id="routingCheckUsage">Check request balance (free)</button><p class="small muted" id="routingUsage"></p><div class="field" style="margin-top:12px"><label for="routingStartMode">Morning starting point</label><select id="routingStartMode"><option value="garage">Garage</option><option value="home">Home · drive directly to first pickup</option></select></div><div class="field"><label for="routingGarage" id="routingStartLabel">Garage starting address</label><input id="routingGarage" autocomplete="off" placeholder="Enter the starting address"></div><button class="btn" id="routingSaveGarage">Save Starting Point &amp; Check Route</button><p id="routingStartFeedback" role="status" class="small muted"></p><p class="micro muted">Home mode bypasses the morning garage commute and preparation. Your garage address and end-of-day routine stay separate. Saving checks the new first-pickup leg when Google routing is enabled.</p><p class="micro muted">When connected, route addresses and an enabled device location are sent to Google for travel estimates. Passenger names, phone numbers and notes are excluded. When routing is enabled, an accepted new or changed manifest automatically checks projected departure times. On service day, Arrived at Pickup, Arrived at Drop-Off and Finish Run can refresh relevant legs. Update ETAs and the connection test also request routes. Other status changes and clock updates use saved travel times. Scheduled times stay unchanged.</p></section><div class="grid"><div class="panel"><div class="paneltitle">DRIVER SETTINGS</div><div class="two"><div class="field"><label>Driver hourly rate ($, fictional test)</label><input type="number" id="hourlyRate" min="0" max="500" step="0.25"></div><div class="field"><label>Overtime threshold (hours/day, test estimate only)</label><input type="number" id="overtimeAfter" min="1" max="24" step="1"></div><div class="field"><label>Overtime multiplier (test assumption)</label><input type="number" id="overtimeMultiplier" min="1" max="3" step="0.25"></div><div class="field"><label>Home → garage (minutes)</label><input type="number" id="commute" min="0" max="180"></div><div class="field"><label>Garage preparation (minutes)</label><input type="number" id="garagePrep" min="0" max="180"></div><div class="field"><label>Later pickup target (0–15 minutes)</label><input type="number" id="early" min="0" max="15"></div><div class="field"><label>Starting point → first pickup (fallback minutes)</label><input type="number" id="firstDrive" min="1" max="180"></div></div><button class="btn primary" id="saveSettings">Save Settings</button><div class="notice micro">Saved values are fallback assumptions. Google travel estimates appear only after connection and successful route checks. Local browser storage remains intended for authorized beta testing.</div></div><div class="panel"><div class="paneltitle">AUDIT LOG <span class="muted small">· Latest first</span></div><div id="allEvents" class="events" style="max-height:430px"></div><button class="btn" id="exportLog">Export Event Log</button><button class="btn" id="cancellationHistoryLog" type="button">Cancellation History</button></div></div><section class="manifest-tools"><div class="grid"><div class="panel"><div class="paneltitle">MANIFEST TOOLS</div><p class="small muted">Manifest files stay in this browser. The published demo contains fictional examples. Import only information you are authorized to use; no manifest data is sent to the weather service.</p><div class="actions"><button class="btn primary" id="addTrip">＋ Add Test Trip</button><button class="btn" id="exportData">Export JSON Backup</button><button class="btn" id="addressReportLog">Address Reports · 0</button><label class="btn">Restore JSON Backup<input type="file" id="importData" accept="application/json,.json" hidden></label><button class="btn danger" id="reset">Reset Fictional Demo</button></div><div class="notice">Use Upload New Manifest for a new day, or Change Existing Manifest for intraday additions and corrections. Screenshots are read on this device. Review OCR results before applying; missing rows never cancel saved runs.</div><div class="paneltitle">CURRENT ASSIGNMENTS</div><div id="manifestRows"></div></div></div></section><details class="panel" style="padding:10px 14px"><summary style="cursor:pointer;font-weight:800;color:var(--accent)">SIMULATION CLOCK · Tap to expand test controls</summary><div class="toolbar" style="margin-bottom:0"><button class="btn primary" id="nextTime">⏭ Next Event</button><button class="btn" id="plus5">+5 min</button><button class="btn" id="plus15">+15 min</button><button class="btn" id="minus5">−5 min</button><button class="btn" id="setTime">Set Time</button></div><p class="small muted">Changing the simulation clock switches event logging back to simulation time.</p></details></main>
 <div class="foot">TEST BUILD 003 · GOOGLE ROUTING BETA · Weather needs a connection; trip controls work independently · Browser-local save may be cleared by iPad/browser settings · Do not enter real patient details · To open via iPad Chrome, use an interactive browser view rather than Files Quick Look.</div></div>
 <div id="modalRoot" hidden></div><div id="contextMenu" class="context hidden"></div>
 <script src="/driving-outlook-data.js?v=1"></script>
@@ -1311,7 +1316,7 @@ function dayReport(trips){
     missingTiming:completed.filter(row=>row.delay==null).length};
 }
 function openEndOfDayReport(){
-  const report=dayReport(state.trips);
+  const report=dayReport([...state.trips,...archivedCancellations().filter(initiatedRun)]);
   const totals=revenue();
   const metric=(label,value)=>'<div><span>'+label+'</span><strong>'+value+'</strong></div>';
   const percentage=report.measured?Math.round(report.onTime/report.measured*100)+'%':'—';
@@ -1380,11 +1385,22 @@ function renderRevenue(r){
       ' loaded distance for an estimate.</p>':'')+
     '<div class="events" aria-label="Trip revenue estimates">'+rows+'</div>';
 }
-function closedAtPickup(t){return t.outcome==='Canceled at Door'||t.outcome==='No Show';}
+$('cancellationHistoryLog')?.addEventListener('click',()=>{
+  const rows=[...archivedCancellations(),...state.trips.filter(t=>t.outcome&&t.outcome!=='Completed')];
+  modal('Cancellation History',rows.length?rows.map(t=>'<div class="event"><strong>'+esc(t.id+' · '+dispatchFirstName(t))+'</strong> · '+esc(t.outcome)+' · '+fmt(t.actual[t.outcome])+
+    '<br>'+esc(Number.isFinite(t.actual['En Route to Pickup'])?'Driving started '+fmt(t.actual['En Route to Pickup']):'Not started · Removed from assignments')+
+    (Number.isFinite(t.actual['Arrived at Pickup'])?' · Arrived '+fmt(t.actual['Arrived at Pickup']):'')+
+    (Number.isFinite(t.actualCancellationMiles)?' · '+t.actualCancellationMiles.toFixed(1)+' actual miles':'')+'</div>').join(''):'<p>No cancellations on this service day.</p>');
+});
+function initiatedRun(t){return t.status>0||['En Route to Pickup','Arrived at Pickup','On Board','En Route to Drop-Off','Arrived at Drop-Off','Finished'].some(stage=>Number.isFinite(t.actual?.[stage]));}
+function archivedCancellations(){return Array.isArray(state.cancellationArchive)?state.cancellationArchive:[];}
+function routeTrip(id){return state.trips.find(t=>t.id===id)||archivedCancellations().find(t=>t.id===id);}
+function closedAtPickup(t){return t.outcome==='Canceled at Door'||t.outcome==='No Show'||(['Canceled by Customer','Canceled by Office'].includes(t.outcome)&&Number.isFinite(t.actual?.['Arrived at Pickup']));}
+function canceledBeforePickup(t){return t.outcome==='Canceled in Advance'||(['Canceled by Customer','Canceled by Office'].includes(t.outcome)&&!closedAtPickup(t));}
 function routeOrder(startedPickupFirst=false,includeIgnored=false){
   const underway=state.trips.filter(t=>!t.outcome&&t.status>=3&&t.status<6);
-  const closed=state.trips.filter(t=>t.outcome||t.status===6);
-  const closedTime=t=>t.actual.Finished??t.actual['Canceled at Door']??t.actual['No Show']??t.actual['Arrived at Drop-Off']??-1;
+  const closed=[...state.trips.filter(t=>t.outcome||t.status===6),...archivedCancellations().filter(closedAtPickup)];
+  const closedTime=t=>t.actual.Finished??t.actual[t.outcome]??t.actual['Arrived at Drop-Off']??-1;
   closed.sort((a,b)=>closedTime(a)-closedTime(b));
   const pickups=state.trips.filter(t=>(includeIgnored||!isIgnored(t))&&!t.outcome&&t.status<3);
   if(startedPickupFirst)pickups.sort((a,b)=>Number(b.status>0)-Number(a.status>0));
@@ -1395,7 +1411,7 @@ function approachOrigins(trips=routeOrder()){
   const origins=new Map();
   let previous=null;
   for(const t of trips){
-    if(t.outcome==='Canceled in Advance')continue;
+    if(canceledBeforePickup(t))continue;
     origins.set(t.id,previous);
     previous=closedAtPickup(t)?t.id+':pickup':t.id;
   }
@@ -1436,7 +1452,7 @@ function forecastTime(now=currentTime()){
     .flatMap(t=>['On Board','En Route to Drop-Off','Arrived at Drop-Off'].map(stage=>t.actual[stage]))
     .filter(Number.isFinite);
   const baseline=usesDeviceTime()?now:(state.forecastClock??state.clock);
-  return Math.max(baseline,lastFinishedRun()?.actual.Finished??0,...activeTimes);
+  return Math.max(baseline,lastFinishedRun()?.actual.Finished??0,...archivedCancellations().filter(initiatedRun).map(t=>t.actual?.[t.outcome]??0),...activeTimes);
 }
 function sameLocation(a,b){
   const normalize=value=>String(value??'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -1448,7 +1464,7 @@ function morningStartAddress(){return String(morningStartMode()==='home'?state.s
 function fallbackFirstDrive(){const m=state.settings.firstDrive;return Number.isFinite(m)&&m>0?m:24}
 function connectionTo(trip,origin,useSaved=true){
   const fromPickup=origin?.endsWith(':pickup');
-  const previous=state.trips.find(t=>t.id===(fromPickup?origin.slice(0,-7):origin));
+  const previous=routeTrip(fromPickup?origin.slice(0,-7):origin);
   const sameStop=previous&&sameLocation(fromPickup?previous.pickupArea:previous.dropArea,trip.pickupArea);
   const google=routingProvider?.connection(trip,origin);
   if(sameStop&&!google?.remaining)return {
@@ -1480,7 +1496,7 @@ function currentRide(){
     .sort((a,b)=>(b.actual['On Board']??-1)-(a.actual['On Board']??-1))[0];
 }
 function firstDayTrip(){
-  return state.trips.find(t=>!isIgnored(t)&&t.outcome!=='Canceled in Advance');
+  return state.trips.find(t=>!isIgnored(t)&&!canceledBeforePickup(t));
 }
 const pickupNoticeLabels={dialysis:'Dialysis return',counseling:'Counseling return',treatment:'Treatment / therapy return',program:'Day program return',session:'Session return'};
 function pickupNoticeType(t){
@@ -1637,8 +1653,8 @@ function arrivalHomeEstimate(remaining,projected,clock){
     leaveAt=lastStop.time;
     leaveFrom=lastStop.area;
     // A late cancellation can release the driver after the last recorded stop.
-    for(const trip of trips){
-      const canceledAt=closedAtPickup(trip)||trip.outcome==='Canceled in Advance'?trip.actual[trip.outcome]:null;
+    for(const trip of [...trips,...archivedCancellations()]){
+      const canceledAt=closedAtPickup(trip)||canceledBeforePickup(trip)?trip.actual[trip.outcome]:null;
       if(Number.isFinite(canceledAt))leaveAt=Math.max(leaveAt,canceledAt);
     }
   }
@@ -2063,8 +2079,13 @@ function matchingReturnRun(trip){
     ManifestImport.isReturn(trip,candidate));
   return matches.length===1?matches[0]:null;
 }
-const cancellationOutcomes=['Canceled in Advance','Canceled at Door','No Show'];
+const cancellationOutcomes=['Canceled by Office','Canceled by Customer','Canceled at Door','No Show'];
 function cancelOutcomeAllowed(trip,outcome,correction=false){
+  if(['Canceled by Office','Canceled by Customer'].includes(outcome)){
+    return !!trip&&Number.isInteger(trip.status)&&trip.status>=0&&trip.status<=2&&
+      (!trip.outcome||(correction&&trip.outcome!=='Completed'))&&
+      !Number.isFinite(trip.actual?.['On Board'])&&!Number.isFinite(trip.actual?.['En Route to Drop-Off']);
+  }
   if(correction&&trip&&Number.isInteger(trip.status)){if(outcome==='Canceled in Advance')return true;if(outcome==='Canceled at Door')return trip.status>=2;}
   if(!trip||trip.outcome||!Number.isInteger(trip.status))return false;
   if(outcome==='Canceled in Advance')return trip.status>=0&&trip.status<2;
@@ -2080,10 +2101,10 @@ function openCancelChoices(trip,correction=false){
   modal('Cancellation options · '+trip.id,
     '<p>'+esc(trip.riderName||trip.who)+'</p><div class="cancel-outcome-menu">'+cancellationOutcomes.map(outcome=>{
       const allowed=cancelOutcomeAllowed(trip,outcome,correction);
-      const explanation=outcome==='Canceled in Advance'?(correction?'Correct previously recorded outcome':atPickup?'Available before arrival':'Before arrival at pickup'):
+      const explanation=outcome==='Canceled by Office'?'Remove from Dispatch; retain any attempted work':outcome==='Canceled by Customer'?(initiatedRun(trip)?'Keep the attempted run and recorded work':'Remove unstarted assignment'):
         outcome==='Canceled at Door'?'After arrival, before departing':'Rider did not appear at pickup';
       return '<button type="button" class="btn cancel-choice'+(allowed?' danger':'')+'" data-cancel-outcome="'+esc(outcome)+'"'+(allowed?'':' disabled')+'><strong>'+esc(outcome)+'</strong><small>'+esc(explanation)+'</small></button>';
-    }).join('')+'</div><p class="small muted">'+(correction?'Corrections preserve audit history and can be undone.':atPickup?'You are at pickup. Choose at-door cancellation or no show.':'Arrival must be recorded before canceling at the door or recording a no-show.')+'</p>');
+    }).join('')+'</div><p class="small muted">'+(correction?'Corrections preserve audit history and can be undone.':atPickup?'You are at pickup. Choose who canceled or record a no-show.':'Arrival must be recorded before canceling at the door or recording a no-show.')+'</p>');
   $('modalRoot').querySelectorAll('[data-cancel-outcome]').forEach(button=>{
     button.onclick=()=>requestRunOutcome(trip,button.dataset.cancelOutcome,correction);
   });
@@ -2093,34 +2114,40 @@ function wireCancelControl(button,trip,correction=false){
   const showOptions=()=>openCancelChoices(trip,correction);
   button.onclick=event=>{
     event?.stopPropagation?.();
-    if(event?.detail===0){showOptions();return;}
-    if(correction&&trip.status>2){showOptions();return;}
-    requestRunOutcome(trip,trip.status===2?'Canceled at Door':'Canceled in Advance',correction);
+    showOptions();
   };
   installHold(button,showOptions);
   button.title='Tap to review cancellation. Hold for cancellation options.';
   button.setAttribute('aria-description','Tap to review cancellation. Press and hold, or activate with the keyboard, for all cancellation options.');
   button.onkeydown=event=>{if((event.shiftKey&&event.key==='F10')||event.key==='ContextMenu'){event.preventDefault();showOptions();}};
 }
-function modifyOutcome(trip,outcome,returnTrip=null){
+function modifyOutcome(trip,outcome,returnTrip=null,actualMiles=null){
   if(!state.trips.includes(trip))return;
+  if(['Canceled by Office','Canceled by Customer'].includes(outcome)&&!cancelOutcomeAllowed(trip,outcome,true))return;
   if(outcome==='No Show'&&(trip.outcome||trip.status!==2)){toast('Record arrival at pickup first.');return;}
   if(outcome==='Canceled at Door'&&trip.status<2){toast('Arrive at pickup first');return;}
   if(returnTrip&&matchingReturnRun(trip)!==returnTrip){toast('The return changed. Review the cancellation again.');return;}
   routingProvider?.invalidate?.();
-  const label=trip.id+' '+outcome+(returnTrip?' and '+returnTrip.id+' Canceled in Advance':'');
+  const returnOutcome=outcome==='Canceled by Office'?'Canceled by Office':outcome==='Canceled in Advance'?'Canceled in Advance':'Canceled by Customer';
+  const label=trip.id+' '+outcome+(returnTrip?' and '+returnTrip.id+' '+returnOutcome:'');
   change(label,()=>{
     reviseSchedule(()=>{
-      trip.outcome=outcome;
-      trip.actual[outcome]=state.clock;
-      if(returnTrip){
-        returnTrip.outcome='Canceled in Advance';
-        returnTrip.actual[returnTrip.outcome]=state.clock;
-      }
+      const record=(item,type,miles=null)=>{
+        item.outcome=type;item.actual[type]=state.clock;
+        if(Number.isFinite(miles))item.actualCancellationMiles=miles;
+        if(['Canceled by Office','Canceled by Customer'].includes(type)&&(type==='Canceled by Office'||!initiatedRun(item))){
+          state.cancellationArchive??=[];
+          state.cancellationArchive.push(deep(item));
+          state.trips=state.trips.filter(t=>t.id!==item.id);
+        }
+      };
+      record(trip,outcome,actualMiles);
+      if(returnTrip)record(returnTrip,returnOutcome);
     });
     selectNextRun();
   });
-  toast(returnTrip?'Outbound and return canceled · Undo available':outcome+' · Undo available');
+  if(cancellationOutcomes.includes(outcome))routingProvider?.manifestChanged?.(true);
+  toast(returnTrip?'Outbound and return canceled · Undo available':['Canceled by Office','Canceled by Customer'].includes(outcome)&&(!initiatedRun(trip)||outcome==='Canceled by Office')?'Removed from Dispatch · record retained · Undo available':outcome+' · Undo available');
 }
 function requestRunOutcome(trip,outcome,correction=false){
   if(!trip||!state.trips.includes(trip))return;
@@ -2128,13 +2155,21 @@ function requestRunOutcome(trip,outcome,correction=false){
   const returnTrip=outcome.startsWith('Canceled')?matchingReturnRun(trip):null;
   modal(outcome==='No Show'?'Record a no-show?':'Cancel run '+trip.id+'?',
     '<p>'+esc(trip.id+' · '+(trip.riderName||trip.who)+' · '+outcome)+'</p>'+
+    (['Canceled by Office','Canceled by Customer'].includes(outcome)?'<p>'+(initiatedRun(trip)?'Record an attempted run, including any work already performed. It will not count as completed.':'Remove this unstarted assignment from Dispatch and run counts. Undo is available.')+'</p>':'')+
+    (initiatedRun(trip)&&cancellationOutcomes.includes(outcome)?'<div class="field"><label for="cancelActualMiles">Actual miles already driven (optional)</label><input id="cancelActualMiles" type="number" min="0" max="1000" step="0.1" inputmode="decimal" placeholder="Leave blank if unknown"></div><p id="cancelMilesError" role="alert"></p>':'')+
     (returnTrip?'<p>Cancel the return run too? '+esc(returnTrip.id)+' · '+fmt(returnTrip.scheduled)+'</p>':''),
     '<button type="button" class="btn danger" id="confirmCancelRun">'+
     (outcome==='No Show'?'Record No Show':returnTrip?'Cancel Outbound Only':'Cancel Run')+'</button>'+
     (returnTrip?'<button type="button" class="btn danger" id="confirmCancelBoth">Cancel Outbound and Return</button>':'')+
     '<button type="button" class="btn" id="closeModal">Back</button>');
-  $('confirmCancelRun').onclick=()=>{closeModal();if(cancelOutcomeAllowed(trip,outcome,correction))modifyOutcome(trip,outcome);};
-  if(returnTrip)$('confirmCancelBoth').onclick=()=>{closeModal();if(cancelOutcomeAllowed(trip,outcome,correction))modifyOutcome(trip,outcome,returnTrip);};
+  function confirmOutcome(alsoReturn){
+    const raw=$('cancelActualMiles')?.value?.trim()??'';
+    const miles=raw===''?null:Number(raw);
+    if(miles!==null&&(!Number.isFinite(miles)||miles<0||miles>1000)){$('cancelMilesError').textContent='Enter actual miles from 0 to 1000 or leave blank.';return;}
+    closeModal();if(cancelOutcomeAllowed(trip,outcome,correction))modifyOutcome(trip,outcome,alsoReturn?returnTrip:null,miles);
+  }
+  $('confirmCancelRun').onclick=()=>confirmOutcome(false);
+  if(returnTrip)$('confirmCancelBoth').onclick=()=>confirmOutcome(true);
 }
 function connectionLabel(p){
   if(!p.connection?.sameStop)return '';
@@ -2153,7 +2188,7 @@ function availableGap(next,projected,clock,origins=approachOrigins()){
   const origin=origins.get(next.id);
   if(!origin)return null;
   const atDoor=origin.endsWith(':pickup');
-  const previous=state.trips.find(t=>t.id===(atDoor?origin.slice(0,-7):origin));
+  const previous=routeTrip(atDoor?origin.slice(0,-7):origin);
   const before=previous&&projected[previous.id],after=projected[next.id];
   if(!previous||!before||!after||before.conflict||before.orderPending||after.conflict||after.orderPending)return null;
   const actualRelease=atDoor?previous.actual[previous.outcome]:previous.actual.Finished;
@@ -2215,6 +2250,28 @@ function nextPickupDriveBar(current,trips,projected,origins){
 }
 const WEATHER_STORE=STORE+'_weather_v1';
 const WEATHER_REFRESH_MS=30*60*1000;
+const WEATHER_DISMISS_STORE=STORE+'_weather_dismissals_v1';
+let weatherDismissals=null;
+let visibleWeatherKeys=[];
+function weatherDismissed(now=Date.now()){
+  const day=weatherParts(now).day;
+  if(weatherDismissals?.day!==day){
+    let stored;
+    try{stored=JSON.parse(localStorage.getItem(WEATHER_DISMISS_STORE));}catch{}
+    weatherDismissals={day,keys:new Set(stored?.day===day&&Array.isArray(stored.keys)?stored.keys.filter(key=>typeof key==='string'):[])};
+  }
+  return weatherDismissals.keys;
+}
+function saveWeatherDismissals(now=Date.now()){
+  const keys=weatherDismissed(now);
+  try{localStorage.setItem(WEATHER_DISMISS_STORE,JSON.stringify({day:weatherDismissals.day,keys:[...keys]}));}catch{}
+}
+function dismissWeatherNotices(keys,now=Date.now()){
+  const dismissed=weatherDismissed(now);
+  for(const key of keys)dismissed.add(key);
+  saveWeatherDismissals(now);
+}
+
 let weatherData=null,weatherBusy=false,weatherError='',weatherAttempt=0;
 try{
   const savedWeather=JSON.parse(localStorage.getItem(WEATHER_STORE));
@@ -2408,10 +2465,28 @@ function syncOverviewAlerts(){
   weatherSlot.hidden=!weatherImportant;drivingSlot.hidden=!drivingImportant;
   $('overviewImportant').hidden=!(weatherImportant||drivingImportant);
 }
-function weatherNoticeMarkup(activeAlerts,warnings){
-  const official=(activeAlerts??[]).map(alert=>'<div class="weather-warning" data-alert-kind="official"><strong>'+esc(alert.event||'NWS weather alert')+'</strong>'+(alert.headline&&alert.headline!==alert.event?'<span>'+esc(alert.headline)+'</span>':'')+'</div>').join('');
-  const forecast=warnings.map(w=>{const [headline,...detail]=w.split(' · ');return '<div class="weather-warning" data-alert-kind="forecast"><strong>'+esc(headline)+'</strong>'+(detail.length?'<span>'+esc(detail.join(' · '))+'</span>':'')+'</div>';}).join('');
-  return official+forecast+(activeAlerts?.length?'':activeAlerts?'<div class="weather-alert-clear">No active NWS alerts for Bay Shore.</div>':'<div class="muted">Weather alert check unavailable.</div>');
+function weatherNoticeRows(activeAlerts,warnings){
+  const official=(activeAlerts??[]).map(alert=>({
+    key:JSON.stringify(['official',alert.id||'',alert.event||'',alert.headline||'',alert.sent||'',alert.severity||'',alert.urgency||'',alert.certainty||'',alert.expires||'',alert.onset||'',alert.ends||'',alert.revision||'']),
+    kind:'official',title:alert.event||'NWS weather alert',
+    detail:alert.headline&&alert.headline!==alert.event?alert.headline:''
+  }));
+  const forecast=warnings.map(w=>{const [title,...detail]=w.split(' · ');return {key:JSON.stringify(['forecast',w]),kind:'forecast',title,detail:detail.join(' · ')};});
+  const seen=new Set();
+  return [...official,...forecast].filter(row=>!seen.has(row.key)&&seen.add(row.key));
+}
+function weatherNoticeMarkup(activeAlerts,warnings,now=Date.now()){
+  const all=weatherNoticeRows(activeAlerts,warnings),dismissed=weatherDismissed(now);
+  const visible=all.filter(row=>!dismissed.has(row.key)),hiddenCount=all.length-visible.length;
+  visibleWeatherKeys=visible.map(row=>row.key);
+  const controls=(visible.length||hiddenCount)?'<div class="weather-notice-actions">'+
+    (visible.length?'<button type="button" class="btn" data-weather-action="clear">Clear all weather alerts</button>':'')+
+    (hiddenCount?'<button type="button" class="btn" data-weather-action="restore">Show dismissed ('+hiddenCount+')</button>':'')+'</div>':'';
+  const cards=visible.map(row=>'<div class="weather-warning" data-alert-kind="'+row.kind+'"><strong>'+esc(row.title)+'</strong>'+
+    (row.detail?'<span>'+esc(row.detail)+'</span>':'')+
+    '<button type="button" class="btn weather-dismiss" data-weather-action="dismiss" data-weather-key="'+esc(row.key)+'" aria-label="Dismiss '+esc(row.title)+'">Dismiss</button></div>').join('');
+  const status=activeAlerts?.length?'':activeAlerts?'<div class="weather-alert-clear">No active NWS alerts for Bay Shore.</div>':'<div class="muted">Weather alert check unavailable.</div>';
+  return controls+cards+(!visible.length&&hiddenCount?'<div class="weather-dismissed-summary">Current notices dismissed. New or updated notices will appear.</div>':'')+status;
 }
 function renderWeather(){
   renderDrivingOutlook();
@@ -2421,15 +2496,15 @@ function renderWeather(){
   $('weatherRefresh').textContent=weatherBusy?'Updating…':'Refresh';
   if(!weatherData){
     body.innerHTML='<div class="small muted">'+(weatherBusy?'Loading forecast…':'Forecast unavailable. Tap Refresh to try again.')+'</div>';
-    meta.textContent='Bay Shore, NY · National Weather Service';alerts.innerHTML='';alerts.dataset.important='false';syncOverviewAlerts();return;
+    meta.textContent='Bay Shore, NY · National Weather Service';alerts.innerHTML='';visibleWeatherKeys=[];alerts.dataset.important='false';syncOverviewAlerts();return;
   }
   const now=Date.now(),summary=weatherSummary(weatherData.periods,now),current=summary.current;
   const stale=now-weatherData.fetchedAt>45*60*1000||weatherParts(now).day!==weatherParts(weatherData.fetchedAt).day;
   body.innerHTML=(current?'<div class="weather-current"><strong>'+weatherF(current)+'°F</strong><span>'+esc(current.shortForecast)+'<span class="muted"> · Wind '+esc(current.windSpeed)+'</span></span></div>':'<div class="small muted">Hourly forecast expired.</div>')+
     '<div class="weather-periods">'+summary.blocks.map(b=>'<div><span class="weather-label">'+b.label+'</span><strong>'+esc(b.text)+'</strong><span>'+esc(b.condition)+(b.rain!=null?' · '+b.rain+'% precip.':'')+'</span></div>').join('')+'</div>';
   const activeAlerts=Array.isArray(weatherData.alerts)?weatherData.alerts.filter(a=>!a.expires||Date.parse(a.expires)>now):null;
-  alerts.innerHTML=weatherNoticeMarkup(activeAlerts,summary.warnings);
-  alerts.dataset.important=String(!!(activeAlerts?.length||summary.warnings.length));
+  alerts.innerHTML=weatherNoticeMarkup(activeAlerts,summary.warnings,now);
+  alerts.dataset.important=String(visibleWeatherKeys.length>0);
   $('overviewWeatherHeading').textContent='Weather alerts · '+(stale?'Saved forecast · Stale':weatherError?'Saved forecast · Refresh unavailable':'Today · NWS');
   syncOverviewAlerts();
   const checked=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}).format(new Date(weatherData.fetchedAt));
@@ -2460,7 +2535,12 @@ async function updateWeather(force=false){
     const periods=raw.filter(p=>Number.isFinite(weatherF(p))&&Number.isFinite(Date.parse(p.startTime))&&Number.isFinite(Date.parse(p.endTime))).map(p=>({startTime:p.startTime,endTime:p.endTime,temperature:p.temperature,temperatureUnit:p.temperatureUnit,shortForecast:String(p.shortForecast??''),windSpeed:String(p.windSpeed??''),probabilityOfPrecipitation:p.probabilityOfPrecipitation}));
     if(!periods.length)throw Error('Forecast unavailable');
     const alertResult=results[1];
-    const alerts=alertResult.status==='fulfilled'&&Array.isArray(alertResult.value.features)?alertResult.value.features.map(f=>({event:String(f.properties?.event??''),headline:String(f.properties?.headline??''),expires:f.properties?.expires})):null;
+    const alerts=alertResult.status==='fulfilled'&&Array.isArray(alertResult.value.features)?alertResult.value.features.map(f=>{
+      const p=f.properties??{};
+      return {id:String(p.id??f.id??''),event:String(p.event??''),headline:String(p.headline??''),expires:p.expires,sent:p.sent,
+        severity:p.severity,urgency:p.urgency,certainty:p.certainty,onset:p.onset,ends:p.ends,
+        revision:JSON.stringify([String(p.description??''),String(p.instruction??'')])};
+    }):null;
     weatherData={periods,alerts,fetchedAt:Date.now()};weatherError='';
     try{localStorage.setItem(WEATHER_STORE,JSON.stringify(weatherData));}catch{}
   }catch{weatherError='Forecast refresh unavailable';}
@@ -3192,6 +3272,17 @@ $('themeToggle').onclick=()=>{
 $('textSizeDown').onclick=()=>adjustTextSize(-textSizeStep);
 $('textSizeUp').onclick=()=>adjustTextSize(textSizeStep);
 $('weatherRefresh').onclick=()=>updateWeather(true);
+$('weatherAlerts').addEventListener('click',event=>{
+  const button=event.target.closest?.('[data-weather-action]');
+  if(!button)return;
+  const action=button.dataset.weatherAction;
+  if(action==='clear')dismissWeatherNotices(visibleWeatherKeys);
+  else if(action==='dismiss'&&visibleWeatherKeys.includes(button.dataset.weatherKey))dismissWeatherNotices([button.dataset.weatherKey]);
+  else if(action==='restore'){weatherDismissed().clear();saveWeatherDismissals();}
+  else return;
+  renderWeather();
+});
+
 if(globalThis.location?.hash==='#customer')selectedTab='customer';
 else if(workClockFinished)selectedTab='overview';
 applyDisplayTheme();
@@ -3206,7 +3297,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=manifest-forecast-2"></script><script src="/manifest-core.js?v=clipped-header-repair-2"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=same-day-review-1"></script><script src="/contact-roster.js?v=phone-types-1"></script><script src="/pickup-reminder.js?v=plan-order-1"></script><script src="/address-reports.js?v=quick-issue-1"></script><script src="/payroll-hours.js?v=1"></script><script type="module" src="/work-activity.js?v=ride-status-1"></script><script src="/work-activity-recovery.js?v=1"></script>
+</script><script src="/routing.js?v=office-cancellation-1"></script><script src="/manifest-core.js?v=office-cancellation-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=office-cancellation-1"></script><script src="/contact-roster.js?v=phone-types-1"></script><script src="/pickup-reminder.js?v=plan-order-1"></script><script src="/address-reports.js?v=single-run-location-1-quick-issue-1"></script><script src="/payroll-hours.js?v=1"></script><script type="module" src="/work-activity.js?v=ride-status-1"></script><script src="/work-activity-recovery.js?v=office-cancellation-1"></script>
 <dialog id="askDispatch" class="panel" aria-labelledby="askDispatchTitle" style="width:min(92vw,38rem);max-height:85vh;color:inherit">
 <form id="askDispatchForm">
 <h2 id="askDispatchTitle">Ask Dispatch</h2>

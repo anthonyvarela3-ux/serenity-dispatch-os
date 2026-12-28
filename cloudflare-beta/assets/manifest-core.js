@@ -234,12 +234,15 @@
     status:0,actual:{},outcome:null,notes:row.notes||'',phone:'',fare:null,drive:null,driveMiles:row.driveMiles??null,driveMilesEstimated:!!row.driveMilesEstimated,reposition:null,repositionMiles:null,combinedApproach:null};}
   function merge(day,entries,now){
     const out=clone(day),before=clone(day.trips),used=new Set(),scheduleChanged=new Set(),changes={added:[],updated:[],preserved:[]};
-    let seq=Math.max(out.tripSeq||0,...out.trips.map(t=>+(String(t.id).match(/(\d+)$/)?.[1]||0)));
+    const removed=Array.isArray(out.cancellationArchive)?out.cancellationArchive:[];
+    let seq=Math.max(out.tripSeq||0,...[...out.trips,...removed].map(t=>+(String(t.id).match(/(\d+)$/)?.[1]||0)));
     const id=()=>{let value;do{value='F-'+String(++seq).padStart(3,'0');}while(out.trips.some(t=>t.id===value));return value;};
     for(const {row,target} of entries){
       if(target==='skip')continue;
       const errors=validate(row);if(errors.length)throw Error('Check '+errors.join(', '));
       if(!target)throw Error('Choose a match or Add new run for every included row.');
+      const canceled=removed.find(t=>samePerson(t,row)&&sameRoute(t,row)&&t.scheduled===row.scheduled);
+      if(canceled){changes.preserved.push(canceled.id);continue;}
       if(target==='new'){
         const duplicate=out.trips.find(t=>samePerson(t,row)&&sameRoute(t,row)&&t.scheduled===row.scheduled);
         if(duplicate){changes.preserved.push(duplicate.id);continue;}
@@ -271,7 +274,7 @@
     const prefix=out.trips.slice(0,lastProtected+1),remaining=out.trips.slice(lastProtected+1).sort((a,b)=>a.scheduled-b.scheduled);
     out.trips=[...prefix,...remaining];out.tripSeq=seq;
     const pending=out.trips.filter(t=>!locked(t));
-    const originMap=trips=>{let prev=null;const map=new Map();for(const t of trips){if(t.outcome==='Canceled in Advance')continue;map.set(t.id,prev);prev=t.id;}return map;};
+    const originMap=trips=>{let prev=null;const map=new Map();for(const t of trips){if(t.outcome==='Canceled in Advance'||(t.outcome==='Canceled by Customer'&&!Number.isFinite(t.actual?.['Arrived at Pickup'])))continue;map.set(t.id,prev);prev=t.id;}return map;};
     const oldOrigins=originMap(before),newOrigins=originMap(out.trips);
     for(const t of pending)if(oldOrigins.get(t.id)!==newOrigins.get(t.id)||scheduleChanged.has(t.id)){
       t.reposition=null;t.repositionMiles=null;t.combinedApproach=null;
