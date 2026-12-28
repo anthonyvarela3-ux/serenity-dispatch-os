@@ -22,6 +22,10 @@
         r[key]=clean(raw[key],max);if(r[key]===null)throw Error('Invalid address-report '+key+'.');
       }
       r.recordedMinute=raw.recordedMinute;r.scheduledPickup=raw.scheduledPickup;
+      if(raw.delayMinutes!==undefined){
+        if(!Number.isInteger(raw.delayMinutes)||raw.delayMinutes<0||raw.delayMinutes>1440)throw Error('Invalid additional time lost.');
+        r.delayMinutes=raw.delayMinutes;
+      }
       if(raw.riderReference!==undefined){
         if(!validRiderReference(raw.riderReference))throw Error('Invalid address-report rider reference.');
         r.riderReference=raw.riderReference;
@@ -97,6 +101,7 @@
       'Manifest address: '+(r.originalAddress||'Not provided')+'\n'+
       'Proposed correct address: '+(r.proposedAddress||'Not yet known')+'\n'+
       'Basis: '+r.basis+'\nNotes: '+(r.notes||'None')+
+      (r.delayMinutes!==undefined?'\nAdditional time lost: '+r.delayMinutes+' min':'')+
       (r.gps?'\nRecorded GPS: '+gpsText(r.gps)+'\nGPS map: '+mapLink(r.gps)+'\nStreet address requires confirmation.':'')
     ).join('\n\n');
   }
@@ -106,8 +111,8 @@
       if(/^[\s]*[=+\-@]/.test(text))text="'"+text;
       return '"'+text.replace(/"/g,'""')+'"';
     };
-    const headings=['Service date','Trip','Rider','Scheduled pickup','Invoice/reference','Location','Issue','Manifest address','Proposed correct address','Basis','Notes','Recorded at (New York)','Mode','Report ID','GPS latitude','GPS longitude','GPS accuracy (m)','GPS captured at','GPS map'];
-    return '\uFEFF'+[headings,...ordered(rows).map(r=>[r.serviceDate,r.tripId,r.rider,fmt(r.scheduledPickup),r.invoiceReference,endpoint(r),r.issue,r.originalAddress,r.proposedAddress,r.basis,r.notes,stamp(r),r.clockMode,r.id,r.gps?.latitude,r.gps?.longitude,r.gps?.accuracy,r.gps?.capturedAt,r.gps?mapLink(r.gps):''])].map(row=>row.map(cell).join(',')).join('\r\n');
+    const headings=['Service date','Trip','Rider','Scheduled pickup','Invoice/reference','Location','Issue','Manifest address','Proposed correct address','Basis','Notes','Recorded at (New York)','Mode','Report ID','GPS latitude','GPS longitude','GPS accuracy (m)','GPS captured at','GPS map','Additional time lost (min)'];
+    return '\uFEFF'+[headings,...ordered(rows).map(r=>[r.serviceDate,r.tripId,r.rider,fmt(r.scheduledPickup),r.invoiceReference,endpoint(r),r.issue,r.originalAddress,r.proposedAddress,r.basis,r.notes,stamp(r),r.clockMode,r.id,r.gps?.latitude,r.gps?.longitude,r.gps?.accuracy,r.gps?.capturedAt,r.gps?mapLink(r.gps):'',r.delayMinutes??''])].map(row=>row.map(cell).join(',')).join('\r\n');
   }
   function renderControls(){
     const t=selected(),button=$('reportAddress'),count=$('addressReportLog');
@@ -123,8 +128,8 @@
       previous.hidden=!corrections.length;
       previous.innerHTML=corrections.length?'<strong>Review saved location corrections</strong>'+corrections.map(record=>
         '<p><strong>'+esc(endpoint(record))+' · '+esc(record.issue)+'</strong>'+
-        [record.basis,record.proposedAddress,record.notes,record.gps?gpsText(record.gps):''].filter(Boolean)
-          .map(value=>'<br>'+esc(value)).join('')+'</p>').join(''):'';
+        [record.basis,record.proposedAddress,record.notes,record.delayMinutes!==undefined?record.delayMinutes+' min previously lost':'',record.gps?gpsText(record.gps):''].filter(Boolean)
+          .map(value=>'<br>'+esc(value)).join('')+(record.gps?'<br><a href="'+esc(mapLink(record.gps))+'" target="_blank" rel="noopener noreferrer">Review saved GPS pin</a>':'')+'</p>').join(''):'';
     }
   }
   function openReport(quick=false){
@@ -132,13 +137,14 @@
     const serviceDate=state.serviceDate||localServiceDate();
     const addresses={pickup:String(t.pickupArea||''),dropoff:String(t.dropArea||'')};
     let gps=null,gpsBusy=false,captureSerial=0;
-    const initialSide=quick&&[3,4,5].includes(t.status)?'dropoff':'pickup';
+    const initialSide=[3,4,5,6].includes(t.status)&&!t.outcome?'dropoff':'pickup';
     modal((quick?'Quick Address Report':'Report Wrong Address')+' · '+t.id,
       '<p>'+esc(t.who)+' · '+esc(serviceDate)+'</p>'+
       '<div class="two"><div class="field"><label for="addressSide">Location</label><select id="addressSide"><option value="pickup">Pickup</option><option value="dropoff">Drop-off</option></select></div>'+
       '<div class="field"><label for="addressIssue">Issue</label><select id="addressIssue"><option value="">Choose the problem</option>'+
       issues.map(v=>'<option>'+esc(v)+'</option>').join('')+'</select></div></div>'+
       '<div class="field"><label for="addressOriginal">Address on this manifest</label><textarea id="addressOriginal" readonly></textarea></div>'+
+      '<div class="field"><label for="addressDelay">Additional time lost (minutes, optional)</label><input id="addressDelay" type="number" min="0" max="1440" step="1" inputmode="numeric" placeholder="e.g. 15"></div>'+
       '<details id="addressReportDetails"'+(quick?'':' open')+'><summary>Add details or GPS (optional)</summary>'+
       '<div class="field"><label for="addressProposed">Correct address or entrance, if known</label><input id="addressProposed" maxlength="350" autocomplete="off" placeholder="Leave blank if still unknown"></div>'+
       '<button class="btn" type="button" id="addressUseGps">Use Current GPS Location</button><p id="addressGpsStatus" class="small" role="status"></p>'+
@@ -181,6 +187,8 @@
           endpoint:side,originalAddress:addresses[side],proposedAddress:$('addressProposed').value.trim(),issue:$('addressIssue').value,
           basis:$('addressBasis').value,notes:$('addressNotes').value.trim(),invoiceReference:$('addressInvoice').value.trim(),
           clockMode:usesDeviceTime()?'device':'simulation',recordedMinute:currentTime(),scheduledPickup:t.scheduled??null};
+        const delay=$('addressDelay').value.trim();
+        if(delay){if(!/^\d+$/.test(delay)||Number(delay)>1440)throw Error('Enter a whole number of minutes from 0 to 1440.');draft.delayMinutes=Number(delay);}
         const reference=contactRoster?.routeIdentity?.(t);
         if(validRiderReference(reference))draft.riderReference=reference;
         if(gps)draft.gps={...gps};
@@ -208,7 +216,7 @@
     const visible=()=>ordered(records.filter(r=>!$('addressDateFilter').value||r.serviceDate===$('addressDateFilter').value));
     const update=()=>{
       const rows=visible();$('addressLogCount').textContent=loadError||rows.length+' of '+records.length+' saved reports';
-      $('addressLogRows').innerHTML=rows.map(r=>'<div class="event"><strong>'+esc(r.serviceDate+' · '+r.tripId+' · '+r.rider)+'</strong><br>'+esc(endpoint(r)+' · '+r.issue)+'<br><span class="small muted">Manifest: '+esc(r.originalAddress||'Not provided')+'<br>Proposed: '+esc(r.proposedAddress||'Not yet known')+'</span>'+(r.gps?'<br><span class="small">GPS: '+esc(gpsText(r.gps))+'</span><br><a href="'+esc(mapLink(r.gps))+'" target="_blank" rel="noopener noreferrer">View recorded location</a>':'')+'</div>').join('')||'<p class="muted">No address issues for this selection.</p>';
+      $('addressLogRows').innerHTML=rows.map(r=>'<div class="event"><strong>'+esc(r.serviceDate+' · '+r.tripId+' · '+r.rider)+'</strong><br>'+esc(endpoint(r)+' · '+r.issue)+'<br><span class="small muted">Manifest: '+esc(r.originalAddress||'Not provided')+'<br>Proposed: '+esc(r.proposedAddress||'Not yet known')+'</span>'+(r.delayMinutes!==undefined?'<br><span class="small">Additional time lost: '+r.delayMinutes+' min</span>':'')+(r.gps?'<br><span class="small">GPS: '+esc(gpsText(r.gps))+'</span><br><a href="'+esc(mapLink(r.gps))+'" target="_blank" rel="noopener noreferrer">View recorded location</a>':'')+'</div>').join('')||'<p class="muted">No address issues for this selection.</p>';
       $('addressReportText').value=report(rows);
       for(const id of ['shareAddressReport','copyAddressReport','csvAddressReport','txtAddressReport'])$(id).disabled=!rows.length||!!loadError;
     };

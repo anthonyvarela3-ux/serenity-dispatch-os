@@ -26,7 +26,25 @@ function boot(saved={}){
  return {ids,run,context,saved,downloads,copies,shares,network,holdTimers,storageFailure:value=>failStorage=value};
 }
 (async()=>{
- const quick=boot();
+ const delay=boot();
+ delay.run("state=seed();state.trips[0].status=5;state.selected=state.trips[0].id;render()");
+ const beforeDelay=delay.run('JSON.stringify(state)');
+ delay.ids.reportAddress.onclick();
+ assert.equal(delay.ids.addressSide.value,'dropoff','Normal tap defaults to drop-off upon arrival');
+ delay.ids.addressIssue.value='Incorrect map pin';delay.ids.addressDelay.value='15';delay.ids.addressNotes.value='Actual entrance is at the east gate.';
+ delay.ids.saveAddressReport.onclick();
+ assert.equal(delay.run('addressReportController.snapshot()[0].delayMinutes'),15);
+ assert.equal(delay.run('JSON.stringify(state)'),beforeDelay);
+ const savedDelay=delay.run('JSON.stringify(addressReportController.snapshot())');
+ assert.equal(boot(delay.saved).run('JSON.stringify(addressReportController.snapshot())'),savedDelay);
+ delay.ids.addressReportLog.onclick();
+ assert.match(delay.ids.addressLogRows.innerHTML,/Additional time lost: 15 min/);
+ delay.ids.csvAddressReport.onclick();assert.match(delay.downloads[0].body,/Additional time lost/);
+ delay.run('closeModal()');delay.ids.reportAddress.onclick();delay.ids.addressIssue.value='Incorrect map pin';delay.ids.addressDelay.value='-5';
+ delay.ids.saveAddressReport.onclick();assert.match(delay.ids.addressSaveError.textContent,/whole number/);
+ assert.equal(delay.run('addressReportController.snapshot().length'),1);
+ console.log('Location reporting passes automatic drop-off selection, 15-minute delay storage, reload, CSV, validation and unchanged timing state.');
+  const quick=boot();
  quick.run("state=seed();state.trips[0].status=4;state.selected=state.trips[0].id;render()");
  quick.ids.reportAddress.pointerdown({pointerType:'touch',clientX:20,clientY:20});
  quick.holdTimers.at(-1).fn();

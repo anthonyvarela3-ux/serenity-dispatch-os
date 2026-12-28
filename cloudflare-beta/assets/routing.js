@@ -110,7 +110,7 @@
     if(t.status===1&&current)return {from:current,remaining:true};
     if(origin){
       const pickup=origin.endsWith(':pickup'),id=pickup?origin.slice(0,-7):origin;
-      const previous=state.trips.find(p=>p.id===id);
+      const previous=state.trips.find(p=>p.id===id)||(Array.isArray(state.cancellationArchive)?state.cancellationArchive.find(p=>p.id===id):null);
       return {from:previous?.[pickup?'pickupArea':'dropArea'],remaining:false};
     }
     return {from:morningStartAddress(),remaining:false};
