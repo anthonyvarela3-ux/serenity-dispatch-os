@@ -1694,6 +1694,43 @@ run(`
 assert.match(routeOptionsFor('F-003'),/If driving straight through<small>Waiting on an earlier ETA/);
 console.log('Dispatch shows the straight-through pickup time and minutes early on demand, alongside the Scheduled pickup box, includes each preceding run and boarding, updates with the clock, and handles uncertain timing or order.');
 
+// Fictional schedule: a 40-minute earlier confirmed pickup prevents a later delay.
+{
+  run(`state=simulationDay();state.clock=720;state.forecastClock=720;state.trips=state.trips.slice(0,3);
+    state.trips.forEach((t,i)=>Object.assign(t,{who:'Fictional '+(i+1),scheduled:[750,840,870][i],scheduledDrop:null,drive:[10,26,15][i],reposition:[5,15,25][i],combinedApproach:null,pickupArea:'Public pickup '+i+', Bay Shore, NY',dropArea:'Public park '+i+', Islip, NY',status:0,actual:{},outcome:null}));
+    state.selected=state.trips[1].id;render()`);
+  const before=run('JSON.stringify(state)');
+  const normal=run('aupScenario(state.trips[1],"scheduled")[state.trips[2].id].pickup');
+  const agreed=run('aupScenario(state.trips[1],"agreed",800)[state.trips[2].id].pickup');
+  const immediate=run('aupScenario(state.trips[1],"immediate")[state.trips[2].id].pickup');
+  assert.ok(normal>870 && agreed<=860 && immediate<=860,JSON.stringify({normal,agreed,immediate}));
+  check('JSON.stringify(state)',before);
+  run('openAlternativeRoute(state.trips[1])');
+  assert.match(ids.modalRoot.innerHTML,/Office schedule/);
+  assert.match(ids.modalRoot.innerHTML,/Earliest possible/);
+  ids.aupTime.value='13:20';ids.aupTime.input();
+  assert.match(ids.aupComparison.innerHTML,/AUP 1:20 PM/);
+  assert.match(ids.aupComparison.innerHTML,/Projected home/);
+  check('JSON.stringify(state)',before);
+  ids.aupApply.onclick();
+  check('state.trips[1].scheduled',840);
+  check('effectivePickup(state.trips[1])',800);
+  check('project()[state.trips[1].id].pickup',790);
+  check('project()[state.trips[2].id].pickup',agreed);
+  assert.ok(run('project()[state.trips[1].id].drop')>=826,'Never depart before customer agreed time');
+  assert.match(ids.roster.innerHTML,/Agreed pickup \(AUP\) <strong>1:20 PM/);
+  check('Object.keys(state.trips[1].actual).length',0);
+  run('state=loadRouteScenario(JSON.parse(JSON.stringify(state)));render()');
+  check('effectivePickup(state.trips[1])',800);
+  run('openAlternativeRoute(state.trips[1])');
+  ids.aupClear.onclick();check('effectivePickup(state.trips[1])',840);
+  tap('undo');check('effectivePickup(state.trips[1])',800);
+  run('savePickupAgreement(state.trips[1],null)');check('effectivePickup(state.trips[1])',840);
+  run('state.trips[1].status=4');
+  check('savePickupAgreement(state.trips[1],800)',false);
+}
+console.log('AUP compares original, agreed and earliest selected pickup; later arrivals, gap, home, persistence, original office time, confirmation, clear, Undo and active-run safeguards pass.');
+
 (async()=>{
   run('state=simulationDay();Object.assign(state.trips[0],{who:"Alex",phone:"+16315550123",messageLanguage:"es"});state.selected="F-001";render();');
   tap('macroCurb');
