@@ -151,3 +151,28 @@ assert.equal(M.clippedHeaderDuplicates({...phantomDay,trips:[savedHeader,{...sav
 assert.equal(M.clippedHeaderDuplicates({...phantomDay,trips:[savedHeader,savedNamed,{...savedNamed,id:'F-003',riderName:'OTHER SAMPLE'}]},'2099-12-20').length,0);
 assert.equal(M.clippedHeaderDuplicates({...phantomDay,trips:[savedHeader,{...savedNamed,dropArea:'Different street'}]},'2099-12-20').length,0);
 console.log('Saved clipped-header duplicate review is exact, future-day only, guarded against ambiguity, progress or saved notes.');
+
+// Status text is a separate field, never part of the rider name.
+const labelSample={riderName:"ÁLEX O’NEILL-SMITH JR. Pending",who:'Álex',scheduled:495,scheduledDrop:570,pickupArea:rows[0].pickupArea,dropArea:rows[0].dropArea};
+for(const tag of ['Pending','PENDING','Arrived at Pickup','En Route to Drop-Off','On Board','Completed','Canceled by Office','Today','Tomorro','· Pending','– Pending','Pending Ambulatory']){
+  assert.equal(M.cleanRiderName("ÁLEX O’NEILL-SMITH JR. "+tag),"ÁLEX O’NEILL-SMITH JR.",tag);
+}
+for(const name of ["Mary Ann O’Neill-Smith","John Q. Public Jr.","Jane Doe III","Lee Return","Pending Smith","K.L.","DE LA CRUZ"])assert.equal(M.cleanRiderName(name),name);
+assert.equal(M.cleanRiderName('Arrived at Pickup'),'');
+assert.equal(M.cleanRiderName('Pending'),'');
+const parsedLabel=M.parse(text.replace('TAYLOR EXAMPLE Tomorrow','TAYLOR EXAMPLE Pending'));
+assert.equal(parsedLabel.rows[0].riderName,'TAYLOR EXAMPLE');
+assert.equal(parsedLabel.rows[0].who,'Taylor');
+assert.equal(parsedLabel.rows[2].kind,'Return');
+assert.equal(M.newTrip(labelSample,'F-099').riderName,"ÁLEX O’NEILL-SMITH JR.");
+assert.equal(M.deduplicate([{...rows[0],riderName:'TAYLOR EXAMPLE Pending'},rows[0]]).length,1);
+assert.equal(M.match({...rows[0],riderName:'TAYLOR EXAMPLE Pending'},trips).id,'F-001');
+assert.ok(M.validate({...rows[0],riderName:'Pending'}).includes('rider name'));
+const oldTrip={...M.newTrip(labelSample,'F-099'),riderName:labelSample.riderName,status:2,actual:{'Arrived at Pickup':497},phone:'+15555550123',riderReference:'TEST-RIDER',notes:'Existing note',customerDetails:{riderName:'álex o’neill-smith jr. pending',name:labelSample.riderName,reference:'TEST-RIDER',phone:'+15555550123'}};
+const expected=JSON.parse(JSON.stringify(oldTrip));
+expected.riderName="ÁLEX O’NEILL-SMITH JR.";expected.customerDetails.riderName='álex o’neill-smith jr.';expected.customerDetails.name=expected.riderName;
+assert.deepEqual(M.cleanSavedTripName(oldTrip),expected);
+assert.deepEqual(M.cleanSavedTripName(oldTrip),expected,'Migration is idempotent');
+const unrelated={...expected,riderName:labelSample.riderName,customerDetails:{riderName:'different rider',phone:'+15555550123'}};
+M.cleanSavedTripName(unrelated);assert.equal(unrelated.customerDetails.riderName,'different rider');
+console.log('Rider names drop OCR badges at intake and saved-state load; initials, punctuation, suffixes, contact links and actual ride progress are preserved.');
