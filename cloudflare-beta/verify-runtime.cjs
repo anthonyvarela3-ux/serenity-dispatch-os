@@ -14,6 +14,8 @@ if(!globalThis.crypto)globalThis.crypto=require('node:crypto').webcrypto;
  const stored=new Map();
  const tx={get:async k=>stored.get(k),put:async(k,v)=>stored.set(k,structuredClone(v))};
  const counter=new RoutingBudget({storage:{transaction:fn=>fn(tx)}});
+ const fuelStored=new Map();
+ const fuelCounter=new RoutingBudget({storage:{transaction:fn=>fn({get:async k=>fuelStored.get(k),put:async(k,v)=>fuelStored.set(k,structuredClone(v))})}});
  const requests=[];
  let mode='success',providerError;
  const originalFetch=globalThis.fetch;
@@ -28,7 +30,7 @@ if(!globalThis.crypto)globalThis.crypto=require('node:crypto').webcrypto;
  };
  try {
    let assetRequest;
-   const env={GOOGLE_MAPS_API_KEY:'fictional-private-test-value',ROUTING_BUDGET:{getByName:name=>{assert.equal(name,'single-driver-routing-budget-v1');return counter;}},
+   const env={GOOGLE_MAPS_API_KEY:'fictional-private-test-value',ROUTING_BUDGET:{getByName:name=>{if(name==='single-driver-fuel-budget-v1')return fuelCounter;assert.equal(name,'single-driver-routing-budget-v1');return counter;}},
      ASSETS:{fetch:async req=>{assetRequest=req;return new Response('existing application');}}};
    const base='https://test.invalid', req=(path,body,cookie,origin=base)=>new Request(base+path,{
      method:body===undefined?'GET':'POST',headers:{Origin:origin,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},
@@ -122,20 +124,33 @@ if(!globalThis.crypto)globalThis.crypto=require('node:crypto').webcrypto;
    stored.set('counts',{...counts,date:'1900-01-01',used:150});
    assert.equal((await(await worker.fetch(req('/api/routes',valid,cookie),env)).json()).usage.used,1);
    assert.deepEqual([...stored.keys()],['counts'],'Only counters are retained, not route addresses or provider content');
-   const fuelEnv={...env,GOOGLE_PLACES_API_KEY:'fictional-places-key',ROUTING_BUDGET:null};
+   const fuelEnv={...env,GOOGLE_PLACES_API_KEY:'fictional-places-key'};
    const fuelLocation={latitude:40.7,longitude:-73.2};
    const fuelStart=requests.length;
    assert.equal((await worker.fetch(req('/api/fuel',fuelLocation),fuelEnv)).status,401);
    assert.equal((await worker.fetch(req('/api/fuel',fuelLocation,cookie,'https://elsewhere.invalid'),fuelEnv)).status,403);
    assert.equal(requests.length,fuelStart,'Fuel still requires an authenticated same-origin request');
-   for(let attempt=0;attempt<8;attempt++){
-     const fuel=await worker.fetch(req('/api/fuel',fuelLocation,cookie),fuelEnv);
-     assert.equal(fuel.status,200);
-     assert.deepEqual((await fuel.json()).stations,[]);
-   }
-   assert.equal(requests.length-fuelStart,8);
-   assert.ok(requests.slice(fuelStart).every(call=>call.url==='https://places.googleapis.com/v1/places:searchNearby'));
-   assert.equal(stored.get('counts').used,1,'Repeated fuel searches do not use the ETA budget');
+   assert.equal((await worker.fetch(req('/api/fuel',fuelLocation,cookie),{...fuelEnv,ROUTING_BUDGET:null})).status,503);
+   assert.equal((await worker.fetch(req('/api/fuel',{latitude:100,longitude:0},cookie),fuelEnv)).status,400);
+   assert.equal((await(await worker.fetch(req('/api/fuel/status',undefined,cookie),env)).json()).configured,false);
+   const fuelStatus=async()=>(await(await worker.fetch(req('/api/fuel/status',undefined,cookie),fuelEnv)).json());
+   assert.equal((await fuelStatus()).usage.remaining,6);
+   assert.equal(requests.length,fuelStart,'Availability and usage check is free');
+   const fuel=await worker.fetch(req('/api/fuel',{...fuelLocation,passengerName:'do not forward'},cookie),fuelEnv);
+   assert.equal(fuel.status,200);
+   const fuelData=await fuel.json();assert.deepEqual(fuelData.stations,[]);assert.equal(fuelData.usage.used,1);
+   assert.equal(requests.length-fuelStart,1);
+   assert.equal(requests.at(-1).url,'https://places.googleapis.com/v1/places:searchNearby');
+   assert.ok(!requests.at(-1).options.body.includes('do not forward'));
+   assert.equal((await(await worker.fetch(req('/api/fuel',fuelLocation,cookie),fuelEnv)).json()).error,'FUEL_RATE_LIMIT');
+   const fuelCounts=fuelStored.get('counts');
+   fuelStored.set('counts',{...fuelCounts,used:5,minuteUsed:0});
+   assert.equal((await worker.fetch(req('/api/fuel',fuelLocation,cookie),fuelEnv)).status,200);
+   assert.equal((await(await worker.fetch(req('/api/fuel',fuelLocation,cookie),fuelEnv)).json()).error,'FUEL_DAILY_LIMIT');
+   assert.equal((await fuelStatus()).usage.remaining,0);
+   assert.equal(requests.length-fuelStart,2,'Fuel caps reject without contacting Google');
+   assert.equal(stored.get('counts').used,1,'Fuel searches do not use the ETA budget');
+   assert.deepEqual([...fuelStored.keys()],['counts'],'No fuel location data is retained by the budget');
    assert.equal((await worker.fetch(req('/api/missing'),env)).status,404);
    assert.equal((await worker.fetch(new Request(base+'/api/health',{method:'HEAD'}),env)).status,200);
    console.log('Protected Google routing passes session, origin, key privacy, address-only payload, future departure, provider failure/fallback, safe provider diagnostics, persistent daily and minute limits, secret rotation and static-asset tests.');
