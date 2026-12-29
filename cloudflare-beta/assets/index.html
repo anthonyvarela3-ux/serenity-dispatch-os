@@ -687,6 +687,20 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 :root[data-text-size] #dispatch .trip .ride-timing tbody td strong,
 :root[data-text-size] #dispatch .run-facts strong,
 :root[data-text-size] #dispatch .run-identity .dispatch-rider-name{white-space:normal;overflow-wrap:break-word}
+#gasDialog{width:min(92vw,42rem);max-height:85dvh;overflow:auto;color:var(--text);background:var(--surface)}
+#gasDialog::backdrop{background:rgba(0,0,0,.56)}
+#gasDialog .gas-head,#gasDialog .gas-actions{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+#gasDialog .gas-head{justify-content:space-between}
+#gasDialog h2{margin:0}
+#gasDialog .btn,#gasDialog select{min-height:44px}
+#gasDialog select{font:inherit;max-width:100%;padding:.35rem;color:var(--text);background:var(--surface)}
+#gasStations{list-style:none;padding:0;margin:.6rem 0}
+#gasStations li{border-top:1px solid var(--border);padding:.8rem 0;display:grid;grid-template-columns:1fr auto;gap:.35rem .5rem;align-items:center}
+#gasStations li .gas-details{grid-column:1/-1}
+#gasStations li .btn{justify-self:end;grid-column:2}
+#gasStations li .gas-price{font-weight:800;font-size:1.2em;grid-column:2;grid-row:1}
+#gasDialog .gas-actions a{text-decoration:none;display:inline-flex;align-items:center}
+@media(max-width:440px){#gasStations li{grid-template-columns:1fr}#gasStations li .btn,#gasStations li .gas-price{grid-column:1;grid-row:auto;justify-self:start}}
 </style></head><body><div class="shell"><header class="top"><div><div class="brand">ADS <span class="brand-name">ANTHONY’S DISPATCH SYSTEM</span></div><div class="sub">Cloudflare Demo 003 · Pickup-anchored planning · Public-landmark simulation · NO REAL PATIENT DATA</div>
 <div class="manifest-service-day" aria-live="polite">
   <span class="small muted" id="manifestDateLabel" hidden>Manifest date</span>
@@ -705,7 +719,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
     <span id="textSizeValue" role="status">Text size 100%</span>
     <button class="btn" id="textSizeDown" type="button" aria-label="Decrease text size by 10 percentage points">A−</button>
     <button class="btn" id="textSizeUp" type="button" aria-label="Increase text size by 10 percentage points">A+</button>
-  </div><button class="btn" id="driverToolsToggle" type="button" aria-expanded="false" aria-controls="driverToolsPanel">Tools ⋯</button></div><div id="driverToolsPanel" class="driver-tools-panel" hidden><button class="btn" id="themeToggle" type="button">☾ Night</button><button class="btn" id="openAskDispatch">Ask Dispatch</button><a id="findGas" class="btn" href="https://www.gasbuddy.com/" target="_blank" rel="noopener noreferrer" aria-label="Find Gas on GasBuddy (opens in a new tab)">Find Gas</a><div class="eta-toolbar" aria-label="Traffic estimates"><button class="btn primary" id="updateEtas" title="Use available device location and refresh all remaining routes">Update ETAs</button><span id="etaFreshness" role="status">Traffic last updated: —</span>
+  </div><button class="btn" id="driverToolsToggle" type="button" aria-expanded="false" aria-controls="driverToolsPanel">Tools ⋯</button></div><div id="driverToolsPanel" class="driver-tools-panel" hidden><button class="btn" id="themeToggle" type="button">☾ Night</button><button class="btn" id="openAskDispatch">Ask Dispatch</button><button id="findGas" class="btn" type="button" aria-haspopup="dialog">Find Gas</button><div class="eta-toolbar" aria-label="Traffic estimates"><button class="btn primary" id="updateEtas" title="Use available device location and refresh all remaining routes">Update ETAs</button><span id="etaFreshness" role="status">Traffic last updated: —</span>
   
 </div><div id="routingBrief" class="micro muted" role="status" style="margin:8px 0">Saved travel estimates · Google routing not active</div>
 <div class="toolbar" id="workSessionActions">
@@ -790,6 +804,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 <div class="foot">TEST BUILD 003 · GOOGLE ROUTING BETA · Weather needs a connection; trip controls work independently · Browser-local save may be cleared by iPad/browser settings · Do not enter real patient details · To open via iPad Chrome, use an interactive browser view rather than Files Quick Look.</div></div>
 <div id="modalRoot" hidden></div><div id="contextMenu" class="context hidden"></div>
 <script src="/driving-outlook-data.js?v=1"></script>
+<script src="/manifest-core.js?v=rider-name-1"></script>
 <script>
 'use strict';
 const STORE='serenity2_cloudflare_demo003_safe_v1';
@@ -808,6 +823,7 @@ function loadRouteScenario(day){
   const fictionalInitials={'Test A':'K.L.','Test B':'R.T.','Test C':'P.C.'};
   for(const trip of day.trips){
     trip.who=fictionalInitials[trip.who]??trip.who;
+    globalThis.ManifestImport?.cleanSavedTripName(trip);
     if(!Object.hasOwn(trip,'fare')&&Object.hasOwn(trip,'revenue'))trip.fare=trip.revenue;
   }
   if(day.routeChainVersion)return day;
@@ -3297,7 +3313,7 @@ document.addEventListener('visibilitychange',()=>{
   refreshLiveClock();
 });
 setInterval(refreshLiveClock,15000);
-</script><script src="/routing.js?v=office-cancellation-1"></script><script src="/manifest-core.js?v=office-cancellation-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=office-cancellation-1"></script><script src="/contact-roster.js?v=phone-types-1"></script><script src="/pickup-reminder.js?v=plan-order-1"></script><script src="/address-reports.js?v=single-run-location-1-quick-issue-1"></script><script src="/payroll-hours.js?v=1"></script><script type="module" src="/work-activity.js?v=ride-status-1"></script><script src="/work-activity-recovery.js?v=office-cancellation-1"></script>
+</script><script src="/routing.js?v=office-cancellation-1"></script><script src="/manifest-demo.js?v=1"></script><script src="/manifest-import.js?v=rider-name-1"></script><script src="/contact-roster.js?v=rider-name-1"></script><script src="/pickup-reminder.js?v=plan-order-1"></script><script src="/address-reports.js?v=single-run-location-1-quick-issue-1"></script><script src="/payroll-hours.js?v=1"></script><script type="module" src="/work-activity.js?v=ride-status-1"></script><script src="/work-activity-recovery.js?v=office-cancellation-1"></script>
 <dialog id="askDispatch" class="panel" aria-labelledby="askDispatchTitle" style="width:min(92vw,38rem);max-height:85vh;color:inherit">
 <form id="askDispatchForm">
 <h2 id="askDispatchTitle">Ask Dispatch</h2>
@@ -3490,5 +3506,14 @@ setInterval(refreshLiveClock,15000);
     output.textContent = answer(input.value);
   });
 })();
-</script></body></html>
+</script>
+<dialog id="gasDialog" class="panel" aria-labelledby="gasTitle">
+  <div class="gas-head"><h2 id="gasTitle">Find Gas</h2><form method="dialog"><button class="btn" type="submit">Close</button></form></div>
+  <p id="gasStatus" role="status" aria-live="polite"></p>
+  <div class="gas-actions"><label for="gasGrade">Fuel</label><select id="gasGrade"><option value="REGULAR_UNLEADED">Regular</option><option value="MIDGRADE">Midgrade</option><option value="PREMIUM">Premium</option><option value="DIESEL">Diesel</option></select><button class="btn" type="button" id="gasRefresh">Refresh prices</button></div>
+  <section id="gasResults" hidden><p id="gasRange"></p><ul id="gasStations"></ul><p class="small muted" id="gasSource"></p></section>
+  <div class="gas-actions"><a class="btn" id="gasSearchNearby" href="https://www.google.com/maps/search/?api=1&amp;query=gas%20stations" target="_blank" rel="noopener noreferrer">Nearby stations on Maps</a><a class="btn" id="gasSearchPrices" href="https://www.google.com/search?q=regular+gas+prices+near+me" target="_blank" rel="noopener noreferrer">Search nearby prices</a></div>
+  <p class="small muted" id="gasBudget">Fuel lookup does not use ADS routing requests. Reported prices may change.</p>
+</dialog>
+<script src="/find-gas.js?v=one-tap-1"></script></body></html>
 
