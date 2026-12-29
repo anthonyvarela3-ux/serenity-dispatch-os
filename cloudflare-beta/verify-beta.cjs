@@ -2,8 +2,10 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const html = fs.readFileSync('assets/index.html','utf8');
-assert.match(html, /<a id="findGas"[^>]+href="https:\/\/www\.gasbuddy\.com\/" target="_blank" rel="noopener noreferrer"[^>]*>Find Gas<\/a>/);
-assert.doesNotMatch(html, /id="gasDialog"|src="\/find-gas\.js/);
+assert.match(html, /<button id="findGas"[^>]*>Find Gas<\/button>/);
+assert.match(html, /<dialog id="gasDialog"/);
+assert.match(html, /src="\/find-gas\.js\?v=one-tap-1"/);
+assert.doesNotMatch(html, /id="findGas"[^>]*href=/);
 const [markup, script] = html.split('<script>');
 // Completed records remain legible at a glance in day, dusk and night themes.
 const closedBase=markup.match(/\.trip\.done \{([^{}]*--closed-run-bg[^{}]*)\}/)?.[1];
@@ -63,8 +65,21 @@ const context = vm.createContext({
 });
 const run = s=>vm.runInContext(s,context);
 run(fs.readFileSync('assets/driving-outlook-data.js','utf8'));
+context.ManifestImport=require('./assets/manifest-core.js');
 run(script.split('</script>')[0]);
 const check=(s,result)=>assert.equal(run(s),result);
+{
+  const before=run('JSON.stringify(state)');
+  run("state.trips[0].riderName='TAYLOR EXAMPLE Pending';state.trips[0].status=2;state.trips[0].actual={'Arrived at Pickup':497};state.trips[0].phone='+15555550123';state=loadRouteScenario(state);render()");
+  assert.match(ids.customerMain.innerHTML,/<strong class="rider-big-name">TAYLOR EXAMPLE<\/strong>/);
+  assert.match(ids.customerMain.innerHTML,/Arrived at Pickup/);
+  check('state.trips[0].status',2);
+  check("state.trips[0].actual['Arrived at Pickup']",497);
+  check('state.trips[0].phone','+15555550123');
+  context.nameTestBefore=before;
+  run("state=JSON.parse(nameTestBefore);render()");
+}
+
 check('selectedTab','customer');
 run("selectedTab='dispatch';render()");
 check('usesDeviceTime()',true);
@@ -1805,6 +1820,7 @@ console.log('Dispatch shows the straight-through pickup time and minutes early o
   console.log('Weather verifies New York period grouping, temperature conversion, rain/wind/fog cautions, source refresh, throttling, separate cache, offline/stale labels, partial alert failure and preservation of trip state and unsaved notes/settings.');
 
   require('node:child_process').execFileSync(process.execPath, ['verify-runtime.cjs'], { stdio: 'inherit' });
+  require('node:child_process').execFileSync(process.execPath, ['verify-fuel.cjs'], { stdio: 'inherit' });
   require('node:child_process').execFileSync(process.execPath, ['verify-routing.cjs'], { stdio: 'inherit' });
   require('node:child_process').execFileSync(process.execPath, ['verify-manifest.cjs'], { stdio: 'inherit' });
   require('node:child_process').execFileSync(process.execPath, ['verify-manifest-ui.cjs'], { stdio: 'inherit' });
