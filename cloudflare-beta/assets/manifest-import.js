@@ -134,7 +134,7 @@
         let obj;
         try{obj=JSON.parse(text);}catch{throw Error('Choose a ADS manifest JSON backup.');}
         if(obj?.format!=='serenity-001'||!Array.isArray(obj.data?.trips)||obj.data.trips.length>100)throw Error('Choose a ADS manifest JSON backup.');
-        draft=M.deduplicate(obj.data.trips.map(t=>({riderName:String(t.riderName||t.who||''),who:String(t.who||''),scheduled:t.scheduled,
+        draft=M.deduplicate(obj.data.trips.map(t=>({riderName:M.cleanRiderName(t.riderName||t.who||''),who:M.cleanRiderName(t.who||''),scheduled:t.scheduled,
           riderReference:validRiderReference(t.riderReference)?t.riderReference:'',
           manifestPhone:messagePhone(t.manifestPhone||t.phone),notes:typeof t.notes==='string'?t.notes.slice(0,2000):'',
           scheduledDrop:t.scheduledDrop??null,pickupArea:String(t.pickupArea||''),dropArea:String(t.dropArea||''),
@@ -272,8 +272,8 @@
       '',
       '<button class="btn primary" id="applyManifest">'+(mode==='add'?'Add One Run':mode==='merge'?'Apply Manifest Changes':'Start New Day')+'</button><button class="btn" id="closeModal">Cancel</button>');
     function contactRow(row,index){
-      const name=$('mrName'+index).value.trim();
-      const sameAs=value=>String(value||'').trim().replace(/\s+/g,' ').toLowerCase()===name.replace(/\s+/g,' ').toLowerCase();
+      const name=M.cleanRiderName($('mrName'+index).value);
+      const sameAs=value=>M.cleanRiderName(value).toLowerCase()===name.toLowerCase();
       const riderReference=sameAs(row.riderName||row.who)?row.riderReference:undefined;
       const existing=state.trips.find(t=>t.id===$('mrTarget'+index).value);
       return existing&&sameAs(existing.riderName||existing.who)?{...existing,riderName:name}:{riderName:name,riderReference};
@@ -289,7 +289,7 @@
       if(!suggested)return;
       $('mrConfirm'+i).onclick=()=>{
         const current=suggestionRows.map((row,index)=>!Number.isInteger(row.scheduled)||$('mrTarget'+index).value!=='new'?{}:{
-          riderName:$('mrName'+index).value.trim(),scheduled:fromTime($('mrPickup'+index).value),
+          riderName:M.cleanRiderName($('mrName'+index).value),scheduled:fromTime($('mrPickup'+index).value),
           pickupArea:$('mrFrom'+index).value,dropArea:$('mrTo'+index).value,
         });
         const checked=M.suggestReturnRider(current,i);
@@ -379,8 +379,8 @@
       if(replace&&(mode!=='merge'||serviceDate!==state.serviceDate||!M.canReplaceUnstarted(state,localServiceDate())))throw Error('This manifest is no longer eligible for replacement.');
       const records=draft.some(row=>row._historicalDrop)?historyRecords():[];
       const entries=draft.map((saved,i)=>{
-        const riderName=$('mrName'+i).value.trim();
-        const contactUnchanged=riderName===(saved.riderName||saved.who||'').trim();
+        const riderName=M.cleanRiderName($('mrName'+i).value);
+        const contactUnchanged=riderName===M.cleanRiderName(saved.riderName||saved.who||'');
         let target=$('mrTarget'+i).value;
         if(replace&&target!=='skip'&&!saved._overlap)target='new';
         const row={riderName,who:riderName.split(/\s+/)[0],
