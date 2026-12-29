@@ -1705,6 +1705,20 @@ console.log('Dispatch shows the straight-through pickup time and minutes early o
   const immediate=run('aupScenario(state.trips[1],"immediate")[state.trips[2].id].pickup');
   assert.ok(normal>870 && agreed<=860 && immediate<=860,JSON.stringify({normal,agreed,immediate}));
   check('JSON.stringify(state)',before);
+  check('earlyPickupOpportunity(state.trips[2],project()).prior.id','F-002');
+  check('earlyPickupOpportunity(state.trips[2],project()).newDelay',0);
+  assert.match(ids.pickupOutlook.innerHTML,/Possible early-pickup opportunity/);
+  assert.match(ids.pickupOutlook.innerHTML,/data-review-aup="F-002"/);
+  assert.match(ids.pickupOutlook.innerHTML,/Confirm readiness with rider/);
+  // Expired, small, or uncertain gaps must not create a suggestion.
+  run('state.clock=770;state.forecastClock=770;render()');
+  check('earlyPickupOpportunity(state.trips[2],project())',null);
+  run('state=JSON.parse('+JSON.stringify(before)+');render()');
+  const originalPlan=run('project()');
+  context.unresolvedAupPlan=originalPlan;
+  run('unresolvedAupPlan[state.trips[2].id].waitingForEta=true');
+  check('earlyPickupOpportunity(state.trips[2],unresolvedAupPlan)',null);
+  check('JSON.stringify(state)',before);
   run('openAlternativeRoute(state.trips[1])');
   assert.match(ids.modalRoot.innerHTML,/Office schedule/);
   assert.match(ids.modalRoot.innerHTML,/Earliest possible/);
@@ -1717,6 +1731,8 @@ console.log('Dispatch shows the straight-through pickup time and minutes early o
   check('effectivePickup(state.trips[1])',800);
   check('project()[state.trips[1].id].pickup',790);
   check('project()[state.trips[2].id].pickup',agreed);
+  check('earlyPickupOpportunity(state.trips[2],project())',null);
+  assert.doesNotMatch(ids.pickupOutlook.innerHTML,/Possible early-pickup opportunity/);
   assert.ok(run('project()[state.trips[1].id].drop')>=826,'Never depart before customer agreed time');
   assert.match(ids.roster.innerHTML,/Agreed pickup \(AUP\) <strong>1:20 PM/);
   check('Object.keys(state.trips[1].actual).length',0);
