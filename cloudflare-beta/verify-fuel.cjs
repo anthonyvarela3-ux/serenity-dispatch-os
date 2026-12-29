@@ -22,11 +22,12 @@ function setup({configured=true,unlocked=true,location=true,remaining=5,minuteRe
  }
  const elements=Object.fromEntries(ids.map(id=>[id,new Element()]));
  elements.gasGrade.value='REGULAR_UNLEADED';
- const requests=[];let gps=0;
+ const requests=[];let gps=0; const checkedAt=Date.parse('2026-12-29T12:00:00Z');
+ let nextStatus={configured,unlocked,usage:{...usage,remaining,minuteRemaining}}, nextError=error;
  const context={document:{getElementById:id=>elements[id],createElement:tag=>new Element(tag)},navigator:{geolocation:{getCurrentPosition:(ok,fail)=>{gps++;location?ok({coords:{latitude:40.7,longitude:-73.2}}):fail();}}},AbortController,Intl,Date,URL,encodeURIComponent,
-  fetch:async(path,options)=>{requests.push({path,options});return path.endsWith('/status')?{ok:true,json:async()=>({configured,unlocked,usage:{...usage,remaining,minuteRemaining}})}:{ok:!error,json:async()=>error?{error}:{stations:fixture,attributions:[],usage}}}};
+  fetch:async(path,options)=>{requests.push({path,options});return path.endsWith('/status')?{ok:true,json:async()=>(nextStatus)}:{ok:!nextError,json:async()=>nextError?{error:nextError}:{stations:fixture,attributions:[],usage,checkedAt}}}};
  vm.runInNewContext(source,context);
- return {elements,requests,gps:()=>gps};
+ return {elements,requests,gps:()=>gps,setStatus:status=>{nextStatus=status;},setError:error=>{nextError=error;}};
 }
 (async()=>{
  const {elements:e,requests,gps}=setup();
@@ -39,6 +40,8 @@ function setup({configured=true,unlocked=true,location=true,remaining=5,minuteRe
  assert.equal(entry.tagName,'a');
  assert.match(entry.children[0].textContent,/Lowest fictional station/);
  assert.equal(entry.children[1].textContent,'$2.99/gal');
+ assert.match(entry.children[1].className,/gas-price-reported/);
+ assert.match(e.gasSource.textContent,/Last lookup: Dec 29, 7:00 AM ET/);
  assert.equal(entry.children[3].textContent,'Directions →');
  assert.match(entry.attributes['aria-label'],/Lowest fictional station.*Open driving directions/);
  const url=new URL(entry.href);
@@ -72,5 +75,26 @@ function setup({configured=true,unlocked=true,location=true,remaining=5,minuteRe
    assert.equal(t.elements.gasResults.hidden,true);
    assert.match(t.elements.gasSearchPrices.href,/gas%20prices%20near%20me/);
  }
- console.log('Find Gas passes one-tap local results, price ranking, missing prices, whole-entry exact-destination driving navigation, unavailable destinations, grade selection without additional requests, and no-typing fallback tests.');
+ // A blocked refresh after a successful lookup must not wipe out the
+ // currently rendered prices, exact directions, or their timestamps.
+ for(const [label,update] of [
+   ['minute limit',t=>t.setStatus({configured:true,unlocked:true,usage:{...usage,minuteRemaining:0}})],
+   ['daily limit',t=>t.setStatus({configured:true,unlocked:true,usage:{...usage,remaining:0}})],
+   ['lock expired',t=>t.setStatus({configured:true,unlocked:false,usage:null})],
+   ['provider rejected',t=>t.setError('FUEL_PROVIDER_REJECTED')]
+ ]){
+   const t=setup();const el=t.elements;
+   el.findGas.events.click();await settle();
+   const before=el.gasStations.children[0], source=el.gasSource.textContent;
+   update(t);el.gasRefresh.events.click();await settle();
+   assert.equal(el.gasResults.hidden,false,label);
+   assert.equal(el.gasStations.children[0],before,label);
+   assert.equal(before.children[0].children[1].textContent,'$2.99/gal',label);
+   assert.match(before.children[0].href,/dir_action=navigate/,label);
+   assert.equal(el.gasSource.textContent,source,label);
+   assert.match(el.gasStatus.textContent,/Prices not refreshed. Showing last results from Dec 29, 7:00 AM ET/,label);
+   assert.equal(t.requests.length,label==='provider rejected'?4:3,label+' avoids extra paid lookup');
+   el.gasDialog.close();assert.equal(el.gasStations.children.length,0,'No price cache after close');
+ }
+ console.log('Find Gas passes one-tap local results, price ranking, missing prices, whole-entry exact-destination driving navigation, unavailable destinations, grade selection without additional requests, no-typing fallbacks, and preservation of prices and map links during failed refreshes.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
