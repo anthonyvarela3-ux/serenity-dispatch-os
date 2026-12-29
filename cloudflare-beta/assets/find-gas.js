@@ -26,6 +26,19 @@
     const value = station.prices?.[grade.value];
     return Number.isFinite(value?.amount) && value.amount > 0 ? value : null;
   }
+  function navigationUrl(value) {
+    if (typeof value !== 'string') return null;
+    try {
+      const url = new URL(value);
+      if (url.origin !== 'https://www.google.com' || url.pathname !== '/maps/dir/' ||
+          url.searchParams.get('api') !== '1' || !url.searchParams.get('destination')?.trim()) return null;
+      url.searchParams.delete('origin');
+      url.searchParams.delete('origin_place_id');
+      url.searchParams.set('travelmode', 'driving');
+      url.searchParams.set('dir_action', 'navigate');
+      return url.href;
+    } catch { return null; }
+  }
   function showResults() {
     if (!data) return;
     const stations = [...data.stations].sort((a,b) => (price(a)?.amount ?? Infinity) - (price(b)?.amount ?? Infinity) || a.miles-b.miles);
@@ -38,16 +51,24 @@
       const row = document.createElement('li'), title = document.createElement('strong'), amount = document.createElement('span');
       title.textContent = station.name + ' · ' + station.miles.toFixed(1) + ' mi (straight-line)';
       amount.className = 'gas-price'; amount.textContent = price(station) ? dollars.format(price(station).amount) + '/gal' : 'Price unavailable';
-      const detail = document.createElement('div'); detail.className = 'gas-details small muted';
+      const detail = document.createElement('span'); detail.className = 'gas-details small muted';
       const report = price(station)?.updatedAt;
       const reportTime = report && Number.isFinite(Date.parse(report)) ? new Date(report).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) + ' ET' : 'report time unavailable';
       detail.textContent = [station.address, price(station) ? 'Reported: ' + reportTime : ''].filter(Boolean).join(' · ');
-      row.append(title, amount, detail);
-      if (typeof station.directions === 'string' && station.directions.startsWith('https://www.google.com/maps/dir/?')) {
-        const link = document.createElement('a'); link.className = 'btn'; link.href=station.directions;
-        link.target='_blank'; link.rel='noopener noreferrer'; link.textContent='Directions';
-        row.append(link);
+      const href = navigationUrl(station.directions);
+      const entry = document.createElement(href ? 'a' : 'div');
+      entry.className = 'gas-station-link';
+      const go = document.createElement('span'); go.className = 'gas-go';
+      if (href) {
+        entry.href = href; entry.target = '_blank'; entry.rel = 'noopener noreferrer';
+        entry.setAttribute('aria-label', [station.name, amount.textContent, detail.textContent, 'Open driving directions'].filter(Boolean).join('. '));
+        go.textContent = 'Directions →';
+      } else {
+        entry.className += ' gas-station-unavailable';
+        go.textContent = 'Directions unavailable';
       }
+      entry.append(title, amount, detail, go);
+      row.append(entry);
       list.append(row);
     }
     $('gasSource').textContent = ['Google Maps', ...(Array.isArray(data.attributions) ? data.attributions : [])].join(' · ') + ' · Prices can change at the pump.';
@@ -91,7 +112,7 @@
       if (!response.ok) throw new Error(messages[payload.error] || 'Fuel prices are unavailable. Open nearby results below.');
       if (!Array.isArray(payload.stations)) throw new Error('Fuel prices are unavailable. Open nearby results below.');
       data=payload;
-      status.textContent=payload.stations.length ? 'Stations within 10 miles · Ranked by reported price' : 'No nearby stations returned. Try the nearby results below.';
+      status.textContent=payload.stations.length ? 'Stations within 10 miles · Ranked by reported price · Tap a station to open directions when parked' : 'No nearby stations returned. Try the nearby results below.';
       showResults();
     } catch (error) {
       if (ensureOpen()) status.textContent=error instanceof TypeError ? 'The fuel service could not be reached. Open nearby results below.' : error.message;

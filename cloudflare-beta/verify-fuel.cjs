@@ -2,15 +2,18 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const source=fs.readFileSync('assets/find-gas.js','utf8');
 const ids=['gasDialog','findGas','gasStatus','gasResults','gasGrade','gasRefresh','gasStations','gasSearchPrices','gasSearchNearby','gasBudget','gasRange','gasSource'];
 const fixture = [
-  {name:'Nearest fictional station',miles:0.4,prices:{REGULAR_UNLEADED:{amount:3.59},DIESEL:{amount:4.19}}},
-  {name:'No price fictional station',miles:0.8,prices:{}},
-  {name:'Lowest fictional station',miles:5.5,prices:{REGULAR_UNLEADED:{amount:2.99,updatedAt:'2026-12-29T12:00:00Z'}},directions:'https://www.google.com/maps/dir/?api=1&destination=Test'},
+  {name:'Nearest fictional station',miles:0.4,prices:{REGULAR_UNLEADED:{amount:3.59},DIESEL:{amount:4.19}},directions:'https://www.google.com/maps/dir/?api=1&destination=Nearest+Test&destination_place_id=nearest-test'},
+  {name:'No price fictional station',miles:0.8,prices:{},directions:'https://www.google.com/maps/dir/?api=1&destination=No+Price+Test'},
+  {name:'Invalid fictional station',miles:1.2,prices:{},directions:'https://www.google.com/maps/search/?api=1&query=Wrong'},
+  {name:'Missing destination fictional station',miles:1.3,prices:{},directions:'https://www.google.com/maps/dir/?api=1'},
+  {name:'Lowest fictional station',miles:5.5,prices:{REGULAR_UNLEADED:{amount:2.99,updatedAt:'2026-12-29T12:00:00Z'}},directions:'https://www.google.com/maps/dir/?api=1&destination=Test&destination_place_id=exact-test&origin=Old+Origin'},
 ];
 const usage={remaining:5,limit:6,minuteRemaining:1};
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function setup({configured=true,unlocked=true,location=true,remaining=5,minuteRemaining=1,error=null}={}){
  class Element{
-   constructor(){this.children=[];this.events={};}
+   constructor(tagName=''){this.tagName=tagName;this.children=[];this.events={};this.attributes={};}
+   setAttribute(k,v){this.attributes[k]=v;}
    addEventListener(k,fn){this.events[k]=fn;}
    append(...nodes){this.children.push(...nodes);}
    replaceChildren(){this.children=[];}
@@ -20,7 +23,7 @@ function setup({configured=true,unlocked=true,location=true,remaining=5,minuteRe
  const elements=Object.fromEntries(ids.map(id=>[id,new Element()]));
  elements.gasGrade.value='REGULAR_UNLEADED';
  const requests=[];let gps=0;
- const context={document:{getElementById:id=>elements[id],createElement:()=>new Element()},navigator:{geolocation:{getCurrentPosition:(ok,fail)=>{gps++;location?ok({coords:{latitude:40.7,longitude:-73.2}}):fail();}}},AbortController,Intl,Date,encodeURIComponent,
+ const context={document:{getElementById:id=>elements[id],createElement:tag=>new Element(tag)},navigator:{geolocation:{getCurrentPosition:(ok,fail)=>{gps++;location?ok({coords:{latitude:40.7,longitude:-73.2}}):fail();}}},AbortController,Intl,Date,URL,encodeURIComponent,
   fetch:async(path,options)=>{requests.push({path,options});return path.endsWith('/status')?{ok:true,json:async()=>({configured,unlocked,usage:{...usage,remaining,minuteRemaining}})}:{ok:!error,json:async()=>error?{error}:{stations:fixture,attributions:[],usage}}}};
  vm.runInNewContext(source,context);
  return {elements,requests,gps:()=>gps};
@@ -30,14 +33,35 @@ function setup({configured=true,unlocked=true,location=true,remaining=5,minuteRe
  e.findGas.events.click();await settle();
  assert.equal(e.gasDialog.open,true);assert.equal(gps(),1);assert.deepEqual(requests.map(x=>x.path),['/api/fuel/status','/api/fuel']);
  assert.deepEqual(JSON.parse(requests[1].options.body),{latitude:40.7,longitude:-73.2});
- assert.equal(e.gasStations.children.length,3);
- assert.match(e.gasStations.children[0].children[0].textContent,/Lowest fictional station/);
- assert.equal(e.gasStations.children[0].children[1].textContent,'$2.99/gal');
- assert.equal(e.gasStations.children[0].children[3].href,fixture[2].directions);
- assert.equal(e.gasStations.children[2].children[1].textContent,'Price unavailable');
- assert.match(e.gasRange.textContent,/among 3 returned stations/);
+ assert.equal(e.gasStations.children.length,5);
+ const entry=e.gasStations.children[0].children[0];
+ assert.equal(e.gasStations.children[0].children.length,1,'One action wraps the entire station');
+ assert.equal(entry.tagName,'a');
+ assert.match(entry.children[0].textContent,/Lowest fictional station/);
+ assert.equal(entry.children[1].textContent,'$2.99/gal');
+ assert.equal(entry.children[3].textContent,'Directions →');
+ assert.match(entry.attributes['aria-label'],/Lowest fictional station.*Open driving directions/);
+ const url=new URL(entry.href);
+ assert.equal(url.origin,'https://www.google.com');
+ assert.equal(url.pathname,'/maps/dir/');
+ assert.equal(url.searchParams.get('destination'),'Test');
+ assert.equal(url.searchParams.get('destination_place_id'),'exact-test');
+ assert.equal(url.searchParams.get('dir_action'),'navigate');
+ assert.equal(url.searchParams.get('travelmode'),'driving');
+ assert.equal(url.searchParams.has('origin'),false,'Uses the device location');
+ assert.equal(entry.target,'_blank');assert.equal(entry.rel,'noopener noreferrer');
+ assert.equal(entry.children.some(node=>node.tagName==='a'),false,'No nested links');
+ assert.equal(e.gasStations.children[1].children[0].tagName,'a');
+ assert.equal(e.gasStations.children[2].children[0].tagName,'a','An unpriced station is still navigable');
+ assert.equal(e.gasStations.children[2].children[0].children[1].textContent,'Price unavailable');
+ for(const row of e.gasStations.children.slice(3)){
+   assert.equal(row.children[0].tagName,'div');assert.equal(row.children[0].href,undefined);
+   assert.equal(row.children[0].children[3].textContent,'Directions unavailable');
+ }
+ assert.match(e.gasRange.textContent,/among 5 returned stations/);
+ assert.match(e.gasStatus.textContent,/Tap a station to open directions/);
  e.gasGrade.value='DIESEL';e.gasGrade.events.change();
- assert.match(e.gasStations.children[0].children[0].textContent,/Nearest fictional/);assert.equal(requests.length,2,'Changing grade does not contact Google');
+ assert.match(e.gasStations.children[0].children[0].children[0].textContent,/Nearest fictional/);assert.equal(requests.length,2,'Changing grade does not contact Google');
  assert.match(e.gasSearchPrices.href,/diesel%20prices%20near%20me/);
  e.gasDialog.close();assert.equal(e.gasResults.hidden,true);
  for(const scenario of [{configured:false},{unlocked:false},{remaining:0},{minuteRemaining:0},{location:false},{error:'FUEL_PROVIDER_REJECTED'}]){
@@ -48,5 +72,5 @@ function setup({configured=true,unlocked=true,location=true,remaining=5,minuteRe
    assert.equal(t.elements.gasResults.hidden,true);
    assert.match(t.elements.gasSearchPrices.href,/gas%20prices%20near%20me/);
  }
- console.log('Find Gas passes one-tap local results, price ranking, missing prices, directions, grade selection without additional requests, and no-typing fallback tests.');
+ console.log('Find Gas passes one-tap local results, price ranking, missing prices, whole-entry exact-destination driving navigation, unavailable destinations, grade selection without additional requests, and no-typing fallback tests.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

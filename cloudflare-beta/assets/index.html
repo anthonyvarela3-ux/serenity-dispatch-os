@@ -695,12 +695,17 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 #gasDialog .btn,#gasDialog select{min-height:44px}
 #gasDialog select{font:inherit;max-width:100%;padding:.35rem;color:var(--text);background:var(--surface)}
 #gasStations{list-style:none;padding:0;margin:.6rem 0}
-#gasStations li{border-top:1px solid var(--border);padding:.8rem 0;display:grid;grid-template-columns:1fr auto;gap:.35rem .5rem;align-items:center}
+#gasStations li{margin:.55rem 0}
+#gasStations .gas-station-link{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem .65rem;align-items:center;min-height:60px;border:1px solid var(--border);border-radius:.7rem;padding:.8rem;color:inherit;text-decoration:none;background:var(--inset);touch-action:manipulation}
+#gasStations a.gas-station-link:hover,#gasStations a.gas-station-link:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+#gasStations a.gas-station-link:active{outline:3px solid var(--accent)}
 #gasStations li .gas-details{grid-column:1/-1}
-#gasStations li .btn{justify-self:end;grid-column:2}
+#gasStations li .gas-go{justify-self:end;grid-column:2;font-weight:800}
+#gasStations a .gas-go{color:var(--accent);text-decoration:underline}
+#gasStations .gas-station-unavailable .gas-go{font-weight:400}
 #gasStations li .gas-price{font-weight:800;font-size:1.2em;grid-column:2;grid-row:1}
 #gasDialog .gas-actions a{text-decoration:none;display:inline-flex;align-items:center}
-@media(max-width:440px){#gasStations li{grid-template-columns:1fr}#gasStations li .btn,#gasStations li .gas-price{grid-column:1;grid-row:auto;justify-self:start}}
+@media(max-width:440px){#gasStations .gas-station-link{grid-template-columns:1fr}#gasStations li .gas-go,#gasStations li .gas-price{grid-column:1;grid-row:auto;justify-self:start}}
 </style></head><body><div class="shell"><header class="top"><div><div class="brand">ADS <span class="brand-name">ANTHONY’S DISPATCH SYSTEM</span></div><div class="sub">Cloudflare Demo 003 · Pickup-anchored planning · Public-landmark simulation · NO REAL PATIENT DATA</div>
 <div class="manifest-service-day" aria-live="polite">
   <span class="small muted" id="manifestDateLabel" hidden>Manifest date</span>
@@ -3515,5 +3520,5 @@ setInterval(refreshLiveClock,15000);
   <div class="gas-actions"><a class="btn" id="gasSearchNearby" href="https://www.google.com/maps/search/?api=1&amp;query=gas%20stations" target="_blank" rel="noopener noreferrer">Nearby stations on Maps</a><a class="btn" id="gasSearchPrices" href="https://www.google.com/search?q=regular+gas+prices+near+me" target="_blank" rel="noopener noreferrer">Search nearby prices</a></div>
   <p class="small muted" id="gasBudget">Fuel lookup does not use ADS routing requests. Reported prices may change.</p>
 </dialog>
-<script src="/find-gas.js?v=one-tap-1"></script></body></html>
+<script src="/find-gas.js?v=station-tap-2"></script></body></html>
 
