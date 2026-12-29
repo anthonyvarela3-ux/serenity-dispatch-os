@@ -39,6 +39,10 @@
       return url.href;
     } catch { return null; }
   }
+  function lookupTime(timestamp) {
+    return Number.isFinite(timestamp) ? new Date(timestamp).toLocaleString('en-US',
+      {timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) + ' ET' : 'time unavailable';
+  }
   function showResults() {
     if (!data) return;
     const stations = [...data.stations].sort((a,b) => (price(a)?.amount ?? Infinity) - (price(b)?.amount ?? Infinity) || a.miles-b.miles);
@@ -50,7 +54,8 @@
     for (const station of stations) {
       const row = document.createElement('li'), title = document.createElement('strong'), amount = document.createElement('span');
       title.textContent = station.name + ' · ' + station.miles.toFixed(1) + ' mi (straight-line)';
-      amount.className = 'gas-price'; amount.textContent = price(station) ? dollars.format(price(station).amount) + '/gal' : 'Price unavailable';
+      amount.className = 'gas-price' + (price(station) ? ' gas-price-reported' : ' gas-price-unavailable');
+      amount.textContent = price(station) ? dollars.format(price(station).amount) + '/gal' : 'Price unavailable';
       const detail = document.createElement('span'); detail.className = 'gas-details small muted';
       const report = price(station)?.updatedAt;
       const reportTime = report && Number.isFinite(Date.parse(report)) ? new Date(report).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) + ' ET' : 'report time unavailable';
@@ -71,7 +76,7 @@
       row.append(entry);
       list.append(row);
     }
-    $('gasSource').textContent = ['Google Maps', ...(Array.isArray(data.attributions) ? data.attributions : [])].join(' · ') + ' · Prices can change at the pump.';
+    $('gasSource').textContent = ['Google Maps', ...(Array.isArray(data.attributions) ? data.attributions : [])].join(' · ') + ' · Last lookup: ' + lookupTime(data.checkedAt) + '. Prices can change at the pump.';
     results.hidden = false;
   }
   function getLocation() {
@@ -85,9 +90,11 @@
   async function find() {
     if (lookup) return;
     const request = new AbortController(); lookup=request;
-    refresh.disabled=true; data=undefined; results.hidden=true; list.replaceChildren();
-    status.textContent='Checking fuel service…';
-    showUsage(null);
+    refresh.disabled=true;
+    // A refresh is not a new view: don't erase displayed results unless a new
+    // successful response replaces them. Keep only this open dialog's results.
+    if (!data) { results.hidden=true; list.replaceChildren(); showUsage(null); }
+    status.textContent=data ? 'Checking for newer prices… Current results remain visible.' : 'Checking fuel service…';
     const ensureOpen = () => !request.signal.aborted;
     try {
       const ready = await fetch('/api/fuel/status',{signal:request.signal,cache:'no-store'});
@@ -111,11 +118,15 @@
       showUsage(payload.usage || (Number.isFinite(payload.remaining) ? payload : null));
       if (!response.ok) throw new Error(messages[payload.error] || 'Fuel prices are unavailable. Open nearby results below.');
       if (!Array.isArray(payload.stations)) throw new Error('Fuel prices are unavailable. Open nearby results below.');
-      data=payload;
+      data={...payload,checkedAt:Number.isFinite(payload.checkedAt) ? payload.checkedAt : Date.now()};
       status.textContent=payload.stations.length ? 'Stations within 10 miles · Ranked by reported price · Tap a station to open directions when parked' : 'No nearby stations returned. Try the nearby results below.';
       showResults();
     } catch (error) {
-      if (ensureOpen()) status.textContent=error instanceof TypeError ? 'The fuel service could not be reached. Open nearby results below.' : error.message;
+      if (ensureOpen()) {
+        const message=error instanceof TypeError ? 'The fuel service could not be reached. Open nearby results below.' : error.message;
+        status.textContent=data ? 'Prices not refreshed. Showing last results from ' + lookupTime(data.checkedAt) + '. ' + message : message;
+        if (data) results.hidden=false;
+      }
     } finally {
       if (lookup === request) {lookup=undefined;refresh.disabled=false;}
     }

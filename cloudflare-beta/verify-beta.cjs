@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const html = fs.readFileSync('assets/index.html','utf8');
 assert.match(html, /<button id="findGas"[^>]*>Find Gas<\/button>/);
 assert.match(html, /<dialog id="gasDialog"/);
-assert.match(html, /src="\/find-gas\.js\?v=station-tap-2"/);
+assert.match(html, /src="\/find-gas\.js\?v=price-preserve-3"/);
 assert.doesNotMatch(html, /id="findGas"[^>]*href=/);
 const [markup, script] = html.split('<script>');
 // Completed records remain legible at a glance in day, dusk and night themes.
