@@ -1,174 +1,113 @@
 (() => {
-  const byId = id => document.getElementById(id);
-  const dialog = byId('gasDialog');
-  const status = byId('gasStatus');
-  const results = byId('gasResults');
-  const grade = byId('gasGrade');
-  const refresh = byId('gasRefresh');
-  const demo = document.body.hasAttribute('data-driver-demo');
-  const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-  const fuelSearchTerms = { REGULAR_UNLEADED: 'regular gas', MIDGRADE: 'midgrade gas', PREMIUM: 'premium gas', DIESEL: 'diesel' };
-  let data;
-  let lookup;
-
-  function updateSearchLinks() {
-    const nearby = byId('gasSearchNearby');
-    const cheapest = byId('gasSearchCheapest');
-    if (!nearby || !cheapest) return;
-    const fuel = fuelSearchTerms[grade.value];
-    const search = query => 'https://www.google.com/search?' + new URLSearchParams({ q: query });
-    nearby.href = search(`${fuel} prices near me`);
-    cheapest.href = search(`cheapest ${fuel} within 10 miles of me`);
+  const $ = id => document.getElementById(id);
+  const dialog = $('gasDialog'), open = $('findGas'), status = $('gasStatus'),
+    results = $('gasResults'), grade = $('gasGrade'), refresh = $('gasRefresh'), list = $('gasStations');
+  if (!open || !dialog) return;
+  const dollars = new Intl.NumberFormat('en-US', {style:'currency',currency:'USD'});
+  const terms = {REGULAR_UNLEADED:'regular gas', MIDGRADE:'midgrade gas', PREMIUM:'premium gas', DIESEL:'diesel'};
+  const messages = {
+    FUEL_NOT_CONFIGURED:'In-ADS fuel prices are not connected yet. Open the nearby results below; no search form required.',
+    ROUTING_LOCKED:'The saved ADS routing session is disconnected. Nearby results below still work.',
+    FUEL_RATE_LIMIT:'One fuel lookup per minute. Wait a minute before refreshing, or open nearby results below.',
+    FUEL_DAILY_LIMIT:'Today’s six fuel lookups have been used. Nearby Maps and Search remain available.',
+    FUEL_PROVIDER_REJECTED:'The fuel-price provider rejected the lookup. Use the nearby results below; no search form required.',
+    FUEL_PROVIDER_UNAVAILABLE:'The fuel-price provider is unavailable. Use nearby results below.'
+  };
+  let data, lookup;
+  function links() {
+    $('gasSearchPrices').href = 'https://www.google.com/search?q=' + encodeURIComponent((terms[grade.value] || 'regular gas') + ' prices near me');
   }
-
-  function showPrices() {
+  function showUsage(usage) {
+    $('gasBudget').textContent = usage && Number.isFinite(usage.remaining)
+      ? 'Fuel lookups left today: ' + usage.remaining + ' / ' + usage.limit + ' · Separate from ADS routing requests.'
+      : 'Fuel lookup does not use ADS routing requests.';
+  }
+  function price(station) {
+    const value = station.prices?.[grade.value];
+    return Number.isFinite(value?.amount) && value.amount > 0 ? value : null;
+  }
+  function showResults() {
     if (!data) return;
-    const { stations, attributions = [] } = data;
-    const reported = stations.map(station => ({ station, amount: station.prices[grade.value]?.amount }))
-      .filter(entry => Number.isFinite(entry.amount)).sort((a, b) => a.amount - b.amount);
-    const lowest = reported[0];
-    byId('gasRange').textContent = lowest
-      ? `Lowest reported within 10 mi: ${dollars.format(lowest.amount)}/gal at ${lowest.station.name} (${lowest.station.miles.toFixed(1)} mi). High: ${dollars.format(reported.at(-1).amount)}/gal. Prices reported for ${reported.length} of ${stations.length} stations checked.`
-      : 'Google Places returned no prices for this grade. Check Google Search for more prices.';
-    const list = byId('gasStations');
+    const stations = [...data.stations].sort((a,b) => (price(a)?.amount ?? Infinity) - (price(b)?.amount ?? Infinity) || a.miles-b.miles);
+    const priced = stations.filter(price);
+    $('gasRange').textContent = priced.length
+      ? 'Lowest reported among ' + stations.length + ' returned stations: ' + dollars.format(price(priced[0]).amount) + '/gal at ' + priced[0].name + '. Prices available for ' + priced.length + '.'
+      : 'No reported prices for this fuel grade. Station locations are shown below when available.';
     list.replaceChildren();
-    for (const station of stations.slice(0, 5)) {
-      const row = document.createElement('li');
-      row.style.marginBlockEnd = '0.75rem';
-      const title = document.createElement('strong');
-      title.textContent = `${station.name} · ${station.miles.toFixed(1)} mi`;
-      const detail = document.createElement('div');
-      const price = station.prices[grade.value];
-      const when = price?.updatedAt ? new Date(price.updatedAt).toLocaleString() : 'report time unavailable';
-      detail.textContent = price ? `${dollars.format(price.amount)}/gal · ${when}` : 'Price unavailable';
-      const address = document.createElement('div');
-      address.className = 'small muted';
-      address.textContent = station.address || '';
-      row.append(title, detail, address);
-      if (station.directions) {
-        const link = document.createElement('a');
-        link.href = station.directions;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.textContent = 'Directions';
+    for (const station of stations) {
+      const row = document.createElement('li'), title = document.createElement('strong'), amount = document.createElement('span');
+      title.textContent = station.name + ' · ' + station.miles.toFixed(1) + ' mi (straight-line)';
+      amount.className = 'gas-price'; amount.textContent = price(station) ? dollars.format(price(station).amount) + '/gal' : 'Price unavailable';
+      const detail = document.createElement('div'); detail.className = 'gas-details small muted';
+      const report = price(station)?.updatedAt;
+      const reportTime = report && Number.isFinite(Date.parse(report)) ? new Date(report).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) + ' ET' : 'report time unavailable';
+      detail.textContent = [station.address, price(station) ? 'Reported: ' + reportTime : ''].filter(Boolean).join(' · ');
+      row.append(title, amount, detail);
+      if (typeof station.directions === 'string' && station.directions.startsWith('https://www.google.com/maps/dir/?')) {
+        const link = document.createElement('a'); link.className = 'btn'; link.href=station.directions;
+        link.target='_blank'; link.rel='noopener noreferrer'; link.textContent='Directions';
         row.append(link);
       }
       list.append(row);
     }
-    byId('gasSource').textContent = demo ? '' : ['Google Maps', ...attributions].join(' · ');
+    $('gasSource').textContent = ['Google Maps', ...(Array.isArray(data.attributions) ? data.attributions : [])].join(' · ') + ' · Prices can change at the pump.';
     results.hidden = false;
   }
-
   function getLocation() {
-    return new Promise((resolve, reject) => {
-      if (!navigator.geolocation) {
-        reject(new Error('Location is unavailable on this device.'));
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(({ coords }) => resolve({
-        latitude: coords.latitude, longitude: coords.longitude,
-      }), () => reject(new Error('Allow location in your browser and tap Refresh prices.')),
-      { enableHighAccuracy: true, maximumAge: 30000, timeout: 12000 });
+    return new Promise((resolve,reject) => {
+      if (!navigator.geolocation) return reject(new Error('Location is unavailable. Open nearby results below.'));
+      navigator.geolocation.getCurrentPosition(({coords}) => resolve({latitude:coords.latitude,longitude:coords.longitude}),
+        () => reject(new Error('Location was not available. Open nearby results below or allow location and refresh.')),
+        {enableHighAccuracy:false,maximumAge:30000,timeout:10000});
     });
   }
-
-  function sampleResults() {
-    const updatedAt = new Date(Date.now() - 35 * 60000).toISOString();
-    const prices = amounts => Object.fromEntries(['REGULAR_UNLEADED', 'MIDGRADE', 'PREMIUM', 'DIESEL']
-      .map((key, i) => [key, amounts[i] ? { amount: amounts[i], updatedAt } : null]));
-    return { stations: [
-      { name: 'Sample Station A', miles: 0.7, prices: prices([3.19, 3.49, 3.79, 3.85]) },
-      { name: 'Sample Station B', miles: 1.2, prices: prices([3.09, 3.39, 3.69]) },
-      { name: 'Sample Station C', miles: 1.6, prices: prices([]) },
-      { name: 'Sample Station D', miles: 2.3, prices: prices([3.29, 3.59, 3.89, 4.01]) },
-      { name: 'Sample Station E', miles: 3.0, prices: prices([3.15, 3.45, 3.75, 3.89]) },
-      { name: 'Sample Station F', miles: 5.4, prices: prices([2.99, 3.29, 3.59]) },
-      { name: 'Sample Station G', miles: 7.8, prices: prices([3.39, 3.69, 3.99, 4.09]) },
-    ] };
-  }
-
   async function find() {
     if (lookup) return;
-    data = undefined;
-    results.hidden = true;
-    byId('gasStations').replaceChildren();
-    if (demo) {
-      data = sampleResults();
-      status.textContent = 'Demo only · fictional stations and prices';
-      showPrices();
-      return;
-    }
-    const request = new AbortController();
-    lookup = request;
-    refresh.disabled = true;
-    status.textContent = 'Getting your location…';
+    const request = new AbortController(); lookup=request;
+    refresh.disabled=true; data=undefined; results.hidden=true; list.replaceChildren();
+    status.textContent='Checking fuel service…';
+    showUsage(null);
+    const ensureOpen = () => !request.signal.aborted;
     try {
-      const location = await getLocation();
-      if (request.signal.aborted) return;
-      status.textContent = 'Checking nearby stations…';
-      const response = await fetch('/api/fuel', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(location), signal: request.signal,
-      });
-      const payload = await response.json();
-      if (request.signal.aborted) return;
-      if (!response.ok) {
-        if (payload.error === 'FUEL_PROVIDER_REJECTED') {
-          const reason = payload.diagnostic?.reason;
-          const explanations = {
-            API_KEY_INVALID: 'Google did not accept the saved Places key. Check the value in the Cloudflare production secret.',
-            API_KEY_EXPIRED: 'The saved Places key has expired.',
-            API_KEY_NOT_FOUND: 'Google could not find the saved Places key.',
-            SERVICE_DISABLED: 'Enable Places API (New) in the project that owns the saved key.',
-            API_KEY_SERVICE_BLOCKED: 'Allow Places API (New) in the saved key’s API restrictions.',
-            API_KEY_IP_ADDRESS_BLOCKED: 'The saved key’s IP restrictions blocked the Cloudflare Worker.',
-            API_KEY_HTTP_REFERRER_BLOCKED: 'The saved key’s website restriction blocked the server request.',
-            BILLING_DISABLED: 'Check billing for the Google Cloud project that owns the Places key.',
-          };
-          const detail = reason || payload.diagnostic?.status || 'HTTP ' + payload.upstreamStatus;
-          throw new Error(`${explanations[reason] || 'Google Places returned an error.'} (${detail})`);
-        }
-        const messages = {
-          FUEL_NOT_CONFIGURED: 'Live fuel prices are awaiting Google Places setup.',
-          ROUTING_LOCKED: 'Connect Google Routing in Settings, then try Find Gas again.',
-          FUEL_RATE_LIMIT: 'Wait a minute, then try again.',
-          FUEL_DAILY_LIMIT: 'Today’s fuel-search limit has been reached.',
-          FUEL_PROVIDER_UNAVAILABLE: 'ADS could not complete the fuel lookup. Try again later.',
-        };
-        throw new Error(messages[payload.error] || 'Fuel prices are temporarily unavailable. Try again later.');
-      }
-      data = payload;
-      status.textContent = data.stations.length
-        ? `Checked ${new Date(data.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · Prices may change at the pump.`
-        : 'No stations returned within 10 miles.';
-      showPrices();
+      const ready = await fetch('/api/fuel/status',{signal:request.signal,cache:'no-store'});
+      if (!ensureOpen()) return;
+      if (!ready.ok) throw new Error('Fuel service unavailable. Open nearby results below.');
+      const availability=await ready.json();
+      if (!ensureOpen()) return;
+      showUsage(availability.usage);
+      if (!availability.configured) throw new Error(messages.FUEL_NOT_CONFIGURED);
+      if (!availability.unlocked) throw new Error(messages.ROUTING_LOCKED);
+      if (!availability.usage) throw new Error(messages.FUEL_NOT_CONFIGURED);
+      if (availability.usage.remaining === 0) throw new Error(messages.FUEL_DAILY_LIMIT);
+      if (availability.usage.minuteRemaining === 0) throw new Error(messages.FUEL_RATE_LIMIT);
+      status.textContent='Finding your location…';
+      const location=await getLocation();
+      if (!ensureOpen()) return;
+      status.textContent='Finding nearby stations and reported prices…';
+      const response=await fetch('/api/fuel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(location),signal:request.signal});
+      const payload=await response.json();
+      if (!ensureOpen()) return;
+      showUsage(payload.usage || (Number.isFinite(payload.remaining) ? payload : null));
+      if (!response.ok) throw new Error(messages[payload.error] || 'Fuel prices are unavailable. Open nearby results below.');
+      if (!Array.isArray(payload.stations)) throw new Error('Fuel prices are unavailable. Open nearby results below.');
+      data=payload;
+      status.textContent=payload.stations.length ? 'Stations within 10 miles · Ranked by reported price' : 'No nearby stations returned. Try the nearby results below.';
+      showResults();
     } catch (error) {
-      if (!request.signal.aborted) status.textContent = error instanceof TypeError
-        ? 'Fuel prices are temporarily unavailable. Try again later.' : error.message;
+      if (ensureOpen()) status.textContent=error instanceof TypeError ? 'The fuel service could not be reached. Open nearby results below.' : error.message;
     } finally {
-      if (lookup === request) {
-        lookup = undefined;
-        refresh.disabled = false;
-      }
+      if (lookup === request) {lookup=undefined;refresh.disabled=false;}
     }
   }
-
-  byId('findGas').addEventListener('click', () => {
+  links();
+  open.addEventListener('click', () => {
+    if (dialog.open) return;
     dialog.showModal();
     void find();
   });
-  refresh.addEventListener('click', find);
-  updateSearchLinks();
-  grade.addEventListener('change', () => {
-    updateSearchLinks();
-    showPrices();
-  });
-  dialog.addEventListener('close', () => {
-    lookup?.abort();
-    lookup = undefined;
-    refresh.disabled = false;
-    data = undefined;
-    results.hidden = true;
-    byId('gasStations').replaceChildren();
+  refresh.addEventListener('click',find);
+  grade.addEventListener('change',() => {links();showResults();});
+  dialog.addEventListener('close',() => {
+    lookup?.abort();lookup=undefined;data=undefined;refresh.disabled=false;results.hidden=true;list.replaceChildren();
   });
 })();
