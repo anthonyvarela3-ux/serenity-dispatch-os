@@ -33,12 +33,13 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  ids.manualOneRun.onclick();
  assert.match(ids.modalRoot.innerHTML,/Review Added Run/);
  assert.doesNotMatch(ids.modalRoot.innerHTML,/Replace Unstarted Manifest/);
- ids.mrName0.value='Casey Test';ids.mrPickup0.value='11:30';ids.mrDrop0.value='12:00';
+ ids.mrName0.value='Casey Test Pending';ids.mrPickup0.value='11:30';ids.mrDrop0.value='12:00';
  ids.mrFrom0.value='Public Library, Gamma, NY 11703';ids.mrTo0.value='Public Station, Delta, NY 11704';
  assert.equal(run('JSON.stringify(state)'),original);
  ids.applyManifest.onclick();
  assert.equal(run('state.trips.length'),3);
  assert.equal(run('state.trips[2].scheduled'),690);
+ assert.equal(run('state.trips[2].riderName'),'Casey Test');
  assert.equal(run('state.trips[2].status'),0);
  assert.equal(run('JSON.stringify(state.trips[0])'),JSON.stringify(JSON.parse(original).trips[0]));
  assert.equal(run('JSON.stringify(state.shift)'),JSON.stringify(JSON.parse(original).shift));
@@ -59,9 +60,10 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.match(ids.modalRoot.innerHTML,/exactly one|Choose one run/);
  assert.equal(run('JSON.stringify(state)'),original);
  ids.retryManifest.onclick();
- readText='CASEY TEST\nPU: 11:30 AM\nPublic Library, Gamma, NY 11703\nDO: 12:00 PM\nPublic Station, Delta, NY 11704';
+ readText='CASEY TEST Pending\nPU: 11:30 AM\nPublic Library, Gamma, NY 11703\nDO: 12:00 PM\nPublic Station, Delta, NY 11704';
  await ids.manifestFiles.onchange({target:{files:[{name:'one.png',type:'image/png',size:1000}],value:'one.png'}});
  assert.match(ids.modalRoot.innerHTML,/Review Added Run/);
+ assert.equal(ids.mrName0.value,'CASEY TEST');
  assert.equal(ids.mrTarget0.value,'new');ids.applyManifest.onclick();
  assert.equal(run('state.trips.length'),3);assert.equal(refreshes,1);
  run('undo()');assert.equal(run('JSON.stringify(state)'),original);

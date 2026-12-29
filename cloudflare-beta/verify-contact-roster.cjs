@@ -15,7 +15,7 @@ test('the local roster matches by reference and protects saved verification', as
   let exported='';
   let denyWrite=false;
   const context=vm.createContext({
-    STORE:'test',contactRoster:null,$:id=>nodes[id],render(){},addressReportController:null,
+    STORE:'test',ManifestImport:manifest,contactRoster:null,$:id=>nodes[id],render(){},addressReportController:null,
     download(_name,body){exported=body;},
     crypto,change(_label,update){update();},
     modal(title,body){dialog={title,body};},closeModal(){dialog=null;},toast(message){feedback=message;},

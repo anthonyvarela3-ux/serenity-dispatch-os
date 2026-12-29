@@ -51,10 +51,11 @@ export class RoutingBudget {
   async fetch(request) {
     const path = new URL(request.url).pathname;
     if (path === '/activity/read' || path === '/activity/write' || path === '/activity/recover') return storeWorkActivity(request, this.ctx.storage);
-    const consume = path === '/consume';
+    const fuel = path.startsWith('/fuel/');
+    const consume = path === '/consume' || path === '/fuel/consume';
     const now = Date.now();
-    const limit = 150;
-    const minuteLimit = 20;
+    const limit = fuel ? 6 : 150;
+    const minuteLimit = fuel ? 1 : 20;
     const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
     const minute = Math.floor(now / 60000);
     const result = await this.ctx.storage.transaction(async tx => {
@@ -64,8 +65,8 @@ export class RoutingBudget {
       const usage = () => ({ date, used: counts.used, limit, remaining: limit - counts.used,
         minuteUsed: counts.minuteUsed, minuteLimit, minuteRemaining: minuteLimit - counts.minuteUsed,
         minuteResetAt: (minute + 1) * 60000 });
-      if (consume && counts.used >= limit) return { error: 'DAILY_ROUTE_LIMIT', ...usage() };
-      if (consume && counts.minuteUsed >= minuteLimit) return { error: 'ROUTE_RATE_LIMIT', ...usage() };
+      if (consume && counts.used >= limit) return { error: fuel ? 'FUEL_DAILY_LIMIT' : 'DAILY_ROUTE_LIMIT', ...usage() };
+      if (consume && counts.minuteUsed >= minuteLimit) return { error: fuel ? 'FUEL_RATE_LIMIT' : 'ROUTE_RATE_LIMIT', ...usage() };
       if (consume) { counts.used++; counts.minuteUsed++; await tx.put('counts', counts); }
       return usage();
     });
@@ -76,6 +77,11 @@ async function budget(env, consume = false) {
   if (!env.ROUTING_BUDGET) return json({ error: 'BUDGET_NOT_CONFIGURED' }, 503);
   return env.ROUTING_BUDGET.getByName('single-driver-routing-budget-v1').fetch(
     new Request('https://budget.internal/' + (consume ? 'consume' : 'status'), { method: consume ? 'POST' : 'GET' }));
+}
+async function fuelBudget(env, consume = false) {
+  if (!env.ROUTING_BUDGET) return json({ error: 'FUEL_NOT_CONFIGURED' }, 503);
+  return env.ROUTING_BUDGET.getByName('single-driver-fuel-budget-v1').fetch(
+    new Request('https://budget.internal/fuel/' + (consume ? 'consume' : 'status'), { method: consume ? 'POST' : 'GET' }));
 }
 async function googleDiagnostic(response) {
   // Return only known codes and field names. Provider messages and metadata can
@@ -162,7 +168,7 @@ function fuelStation(place, center) {
 }
 async function nearbyFuel(request, env) {
   const apiKey = env.GOOGLE_PLACES_API_KEY?.trim();
-  if (!apiKey) return json({ error: 'FUEL_NOT_CONFIGURED' }, 503);
+  if (!apiKey || !env.ROUTING_BUDGET) return json({ error: 'FUEL_NOT_CONFIGURED' }, 503);
   if (!await authorized(request, env)) return json({ error: 'ROUTING_LOCKED' }, 401);
   let center;
   try {
@@ -170,6 +176,9 @@ async function nearbyFuel(request, env) {
     center = waypoint(body).location?.latLng;
     if (!center) throw new Error('INVALID_LOCATION');
   } catch { return json({ error: 'INVALID_LOCATION' }, 400); }
+  const allowance = await fuelBudget(env, true);
+  if (!allowance.ok) return allowance;
+  const usage = await allowance.json();
   try {
     const response = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
       method: 'POST', signal: AbortSignal.timeout(12000),
@@ -182,15 +191,15 @@ async function nearbyFuel(request, env) {
         locationRestriction: { circle: { center, radius: 10 * METERS_PER_MILE } }, regionCode: 'US' }),
     });
     if (!response.ok) return json({ error: 'FUEL_PROVIDER_REJECTED',
-      upstreamStatus: response.status, diagnostic: await googleDiagnostic(response) }, 502);
+      upstreamStatus: response.status, diagnostic: await googleDiagnostic(response), usage }, 502);
     const data = await response.json();
     const matched = (data.places ?? []).map(place => ({ place, station: fuelStation(place, center) }))
       .filter(match => match.station);
     const attributions = [...new Set(matched.flatMap(({ place }) =>
       (place.attributions ?? []).map(attribution => attribution.provider).filter(Boolean)))];
     const stations = matched.map(({ station }) => station).sort((a, b) => a.miles - b.miles);
-    return json({ stations, attributions, checkedAt: Date.now() });
-  } catch { return json({ error: 'FUEL_PROVIDER_UNAVAILABLE' }, 502); }
+    return json({ stations, attributions, checkedAt: Date.now(), usage });
+  } catch { return json({ error: 'FUEL_PROVIDER_UNAVAILABLE', usage }, 502); }
 }
 export default {
   async fetch(request, env) {
@@ -231,6 +240,13 @@ export default {
       if (request.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405, { Allow: 'POST' });
       if (!ownOrigin(request)) return json({ error: 'ORIGIN_DENIED' }, 403);
       return json({ unlocked: false }, 200, { 'Set-Cookie': sessionCookie('', 0) });
+    }
+    if (path === '/api/fuel/status' && request.method === 'GET') {
+      const configured = Boolean(env.GOOGLE_PLACES_API_KEY?.trim() && env.ROUTING_BUDGET);
+      const unlocked = await authorized(request, env);
+      let usage = null;
+      if (configured && unlocked) { const r = await fuelBudget(env); usage = r.ok ? await r.json() : null; }
+      return json({ configured, unlocked, usage });
     }
     if (path === '/api/fuel') {
       if (request.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405, { Allow: 'POST' });
