@@ -10,12 +10,10 @@ contactRoster=(()=>{
   const muteKey=key+'_review_mutes_v1';
   const phoneTypes=Object.entries({home:'Home',cell:'Cell',facility:'Facility'});
   const maxRosterSize=4*1024*1024;
-  const label=contact=>contact.fullName||contact.firstName+(contact.lastInitial?' '+contact.lastInitial+'.':'');
+  const label=contact=>rosterName(contact.fullName)||contact.firstName+(contact.lastInitial?' '+contact.lastInitial+'.':'');
   const nameKey=value=>String(value??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
   function rosterName(value){
-    const name=String(value??'').trim();
-    // RoutingBox OCR can append its mixed-case status badge to an uppercase name.
-    return name.replace(/^([A-Z][A-Z'’-]+(?:\s+[A-Z][A-Z'’-]+)+)\s+(?:Pending|Tomorrow|Tomorro|Today|Arrived at PU|Arrived at Pickup)$/u,'$1');
+    return ManifestImport.cleanRiderName(value);
   }
   function contactNameKey(value){
     const [name,afterComma]=nameKey(rosterName(value)).split(',',2).map(part=>part.trim());
