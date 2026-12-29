@@ -709,6 +709,9 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 #gasStations li .gas-price-unavailable{font-size:.92em;font-weight:600;color:var(--muted)}
 #gasDialog .gas-actions a{text-decoration:none;display:inline-flex;align-items:center}
 @media(max-width:540px){#gasStations .gas-station-link{grid-template-columns:minmax(0,1fr);grid-template-areas:"station" "price" "details" "directions"}#gasStations li .gas-go,#gasStations li .gas-price{justify-self:start;text-align:left}}
+</style><style>
+.aup-time{display:flex;align-items:center;justify-content:space-between;gap:.35rem;color:var(--accent);font-weight:800;margin:.35rem 0;padding:.35rem;border:1px solid currentColor;border-radius:.4rem}
+.aup-table-wrap{overflow-x:auto;max-width:100%;margin:.75rem 0}.aup-table{width:100%;border-collapse:collapse;font-size:.9rem}.aup-table th,.aup-table td{text-align:left;padding:.55rem .4rem;vertical-align:top;border-bottom:1px solid var(--border);min-width:6rem}.aup-table th:first-child{min-width:6rem}.aup-late{color:#b91c35;font-weight:900}:root[data-theme="night"] .aup-late{color:#ff9ba9}.aup-table small{font-size:.75rem}.route-option-btn{touch-action:manipulation}
 </style></head><body><div class="shell"><header class="top"><div><div class="brand">ADS <span class="brand-name">ANTHONY’S DISPATCH SYSTEM</span></div><div class="sub">Cloudflare Demo 003 · Pickup-anchored planning · Public-landmark simulation · NO REAL PATIENT DATA</div>
 <div class="manifest-service-day" aria-live="polite">
   <span class="small muted" id="manifestDateLabel" hidden>Manifest date</span>
@@ -812,7 +815,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 <div class="foot">TEST BUILD 003 · GOOGLE ROUTING BETA · Weather needs a connection; trip controls work independently · Browser-local save may be cleared by iPad/browser settings · Do not enter real patient details · To open via iPad Chrome, use an interactive browser view rather than Files Quick Look.</div></div>
 <div id="modalRoot" hidden></div><div id="contextMenu" class="context hidden"></div>
 <script src="/driving-outlook-data.js?v=1"></script>
-<script src="/manifest-core.js?v=rider-name-1"></script>
+<script src="/manifest-core.js?v=aup-1"></script>
 <script>
 'use strict';
 const STORE='serenity2_cloudflare_demo003_safe_v1';
@@ -942,9 +945,9 @@ function unresolvedPickups(){
   const groups=new Map();
   for(const trip of state.trips){
     if(isIgnored(trip)||trip.outcome||trip.status>=3)continue;
-    const trips=groups.get(trip.scheduled)??[];
+    const trips=groups.get(effectivePickup(trip))??[];
     trips.push(trip);
-    groups.set(trip.scheduled,trips);
+    groups.set(effectivePickup(trip),trips);
   }
   return new Map([...groups].filter(([,trips])=>trips.length>1));
 }
@@ -1563,6 +1566,26 @@ function pickupGuidanceMenu(t){
     closeModal();toast('Pickup reminder saved · Information only · Undo available');
   };
 }
+// Driver-confirmed pickup agreement is separate from the office assignment.
+function pickupAgreementBasis(t){return JSON.stringify([t.id,t.scheduled,t.pickupArea,t.dropArea,t.riderName||t.who,state.serviceDate??null]);}
+function agreedPickup(t){
+  const a=t?.agreedPickup;
+  return a&&Number.isInteger(a.minute)&&a.minute>=0&&a.minute<1440&&a.basis===pickupAgreementBasis(t)?a.minute:null;
+}
+function effectivePickup(t){return agreedPickup(t)??t.scheduled;}
+function aupMarkup(t){const a=agreedPickup(t);return a==null?'':'<div class="ride-office-time aup-time">Agreed pickup (AUP) <strong>'+fmt(a)+'</strong></div>';}
+function canAgreePickup(t){return !!t&&state.trips.includes(t)&&!isIgnored(t)&&!t.outcome&&t.status<2&&!Number.isFinite(t.actual?.['Arrived at Pickup']);}
+function savePickupAgreement(t,minute){
+  if(!canAgreePickup(t)||!(minute===null||Number.isInteger(minute)&&minute>=0&&minute<1440))return false;
+  const old=agreedPickup(t);
+  if(old===minute)return true;
+  routingProvider?.invalidate?.();
+  change(t.id+' · '+(minute===null?'Clear AUP (was '+fmt(old)+')':'AUP '+fmt(minute)+' · office '+fmt(t.scheduled)),()=>{
+    if(minute===null)delete t.agreedPickup;
+    else t.agreedPickup={minute,basis:pickupAgreementBasis(t),confirmedAt:state.clock};
+  });
+  return true;
+}
 function pickupLeadMinutes(t){
   // Explicit per-trip exceptions and actual timestamps may go beyond the normal limit.
   if(Number.isFinite(t?.earlyArrivalOverride)&&t.earlyArrivalOverride>=0&&t.earlyArrivalOverride<=180)return t.earlyArrivalOverride;
@@ -1570,19 +1593,19 @@ function pickupLeadMinutes(t){
   const saved=Number.isFinite(state.settings.early)?state.settings.early:10;
   return Math.max(0,Math.min(15,saved));
 }
-function planningDeparture(){
+function planningDeparture(override=null){
   const first=firstDayTrip();
   if(!first||!Number.isFinite(first.scheduled))return state.clock;
   const approach=connectionTo(first,null);
   const drive=approach.google||approach.sameStop?approach.minutes:Math.max(fallbackFirstDrive(),Number.isFinite(approach.minutes)?approach.minutes:0);
-  return Math.max(0,first.scheduled-pickupLeadMinutes(first)-drive);
+  return Math.max(0,(override??effectivePickup(first))-pickupLeadMinutes(first)-drive);
 }
 function enRoutePickupEta(trip,connection){
   const departed=trip.actual['En Route to Pickup'];
   if(connection.remaining)return connection.asOfMinute+connection.minutes;
   return Number.isFinite(departed)?departed+connection.minutes:null;
 }
-function project(clock=forecastTime(),leaveNowClock=clock,{skipPickupWait=false}={}){
+function project(clock=forecastTime(),leaveNowClock=clock,{skipPickupWait=false,pickupScenario=null}={}){
   const riding=currentRide();
   const result={};
   const live=usesDeviceTime();
@@ -1617,7 +1640,10 @@ function project(clock=forecastTime(),leaveNowClock=clock,{skipPickupWait=false}
     const arrival=atPickup?Math.max(cursor,actualPickup??clock):
       drivingToPickup?Math.max(cursor,pickupEta):
       combined?Math.max(earliestDeparture,previousDeparture+t.combinedApproach):cursor+connection.minutes;
-    const target=skipPickupWait?-Infinity:t.scheduled-pickupLeadMinutes(t);
+    const scenario=pickupScenario?.id===t.id?pickupScenario:null;
+    const agreement=scenario?scenario.mode==='agreed'?scenario.minute:null:agreedPickup(t);
+    const immediate=skipPickupWait||scenario?.mode==='immediate';
+    const target=immediate?-Infinity:(agreement??t.scheduled)-pickupLeadMinutes(t);
     const ride=rideLeg(t),drive=ride.minutes;
     const boarded=t.actual['On Board']??null;
     const driveStarted=t.actual['En Route to Drop-Off']??null;
@@ -1625,7 +1651,7 @@ function project(clock=forecastTime(),leaveNowClock=clock,{skipPickupWait=false}
     const plannedPickup=Math.max(arrival,target);
     // Until departure is logged, assume the passenger could leave at the current time.
     const anchor=activeRide?(driveStarted??(t.status===3?clock:boarded??clock)):
-      plannedPickup+boardingMinutes;
+      Math.max(plannedPickup+boardingMinutes,!immediate&&agreement!=null?agreement:-Infinity);
     const dropEta=activeRide&&ride.remaining?ride.asOfMinute+drive:anchor+drive;
     const ready=Math.max(clock,actualDrop??dropEta);
     const overdue=(liveServiceDay||skipPickupWait)&&t===riding&&actualDrop==null&&clock>=dropEta;
@@ -1757,7 +1783,7 @@ function leaveNowComparison(p, trip, dropoff=false){
 const pickupGraceMinutes=15;
 function plannedPickupOffset(trip,forecast){
   if(forecast?.conflict||!Number.isFinite(trip.scheduled)||!Number.isFinite(forecast?.pickup))return null;
-  return Math.round(forecast.pickup-trip.scheduled);
+  return Math.round(forecast.pickup-effectivePickup(trip));
 }
 function pickupTiming(delay,orderPending){
   let timing='unknown', shade=1, label='ETA unknown';
@@ -1785,7 +1811,7 @@ function pickupTimingMarkup({timing,shade,label}){
 function pickupDepartureEstimate(trip,forecast){
   const drive=forecast?.connection?.minutes;
   if(forecast?.conflict||forecast?.orderPending||forecast?.waitingForEta||!Number.isFinite(trip.scheduled)||!Number.isFinite(drive))return null;
-  const buffer=pickupLeadMinutes(trip),target=trip.scheduled-buffer;
+  const buffer=pickupLeadMinutes(trip),target=effectivePickup(trip)-buffer;
   return {leaveBy:Math.floor(target-drive),target,drive,buffer};
 }
 function continuousPickupBox(trip,forecast){
@@ -1800,16 +1826,59 @@ function continuousPickupBox(trip,forecast){
     '<small>'+details.filter(Boolean).join(' · ')+'</small></div>';
 }
 function alternativeRouteButton(trip){
-  return showLeaveNow&&!trip.outcome&&trip.status<2?'<button type="button" class="btn route-option-btn" data-route-options="'+esc(trip.id)+'" aria-label="Straight-through ETA options for '+esc(trip.id)+'">Straight-through ETA</button>':'';
+  return showLeaveNow&&canAgreePickup(trip)?'<button type="button" class="btn route-option-btn" data-route-options="'+esc(trip.id)+'" aria-label="Straight-through ETA and agreed pickup options for '+esc(trip.id)+'">Straight-through ETA ◇</button>':'';
+}
+function aupScenario(trip,mode,minute=null){
+  const now=currentTime();
+  let clock=forecastTime(now);
+  if(previewingServiceDay()&&firstDayTrip()===trip&&mode!=='immediate')clock=planningDeparture(mode==='agreed'?minute:trip.scheduled);
+  return project(clock,now,{pickupScenario:{id:trip.id,mode,minute}});
+}
+function aupScenarioTime(n){return Number.isFinite(n)?fmt(n)+(n>=1440?' (+'+Math.floor(n/1440)+'d)':''):'Unknown';}
+function aupComparisonMarkup(trip,minute){
+  const scenarios=[{label:'Office schedule',mode:'scheduled'},{label:'Earliest possible (not agreed)',mode:'immediate'}];
+  if(minute!==null)scenarios.splice(1,0,{label:'AUP '+fmt(minute),mode:'agreed',minute});
+  const remaining=routeOrder().filter(t=>!t.outcome&&t.status<6&&!isIgnored(t));
+  const start=remaining.indexOf(trip), rows=remaining.slice(Math.max(0,start));
+  const plans=scenarios.map(x=>({...x,forecast:aupScenario(trip,x.mode,x.minute??null)}));
+  // Only the selected ride's pickup wait is changed; all preceding rides and subsequent commitments remain.
+  const cells=(t,plan)=>{
+    const p=plan.forecast[t.id]??{};
+    const commitment=t===trip?(plan.mode==='agreed'?minute:t.scheduled):effectivePickup(t);
+    const delta=Number.isFinite(p.pickup)?Math.round(p.pickup-commitment):null;
+    const quality=p.waitingForEta||p.orderPending?' · Check order/ETA':p.pickupRough||p.dropRough?' · Estimate':'';
+    const next=rows[rows.indexOf(t)+1],np=next&&plan.forecast[next.id];
+    const gap=next&&next.status===0&&Number.isFinite(p.drop)&&Number.isFinite(p.ready)&&Number.isFinite(np?.pickup)&&Number.isFinite(np?.connection?.minutes)?
+      Math.floor(effectivePickup(next)-pickupLeadMinutes(next)-np.connection.minutes-p.ready):null;
+    const free=gap>0?' <br><small>'+gap+'m free before next drive</small>':'';
+    return '<td><strong>'+aupScenarioTime(p.pickup)+'</strong><br>Drop '+aupScenarioTime(p.drop)+'<br><small class="'+(delta>0?'aup-late':'')+'">'+(delta===null?'ETA unknown':delta>0?delta+'m late':delta===0?'On time':-delta+'m early')+quality+'</small>'+free+'</td>';
+  };
+  const home=plan=>aupScenarioTime(arrivalHomeEstimate(remaining,plan.forecast,forecastTime()));
+  return '<div class="aup-table-wrap"><table class="aup-table"><thead><tr><th>Run / pickup &amp; drop-off</th>'+plans.map(x=>'<th>'+esc(x.label)+'</th>').join('')+'</tr></thead><tbody>'+
+    rows.map(t=>'<tr><th>'+esc(t.id+' · '+dispatchFirstName(t))+'<br><small>Office '+fmt(t.scheduled)+(t!==trip&&agreedPickup(t)!=null?' · AUP '+fmt(agreedPickup(t)):'')+'</small></th>'+plans.map(x=>cells(t,x)).join('')+'</tr>').join('')+
+    '<tr><th>Projected home</th>'+plans.map(x=>'<td><strong>'+home(x)+'</strong></td>').join('')+'</tr></tbody></table></div>';
 }
 function openAlternativeRoute(trip){
-  if(!state.trips.includes(trip)||trip.outcome||trip.status>=2||!showLeaveNow)return;
-  const now=currentTime(),clock=forecastTime(now);
-  const straight=project(clock,now,{skipPickupWait:true})[trip.id],direct=project(clock,now)[trip.id];
-  modal('ETA options · '+trip.id,'<p>'+esc(dispatchFirstName(trip)||trip.kind)+'</p>'+continuousPickupBox(trip,straight)+
-    (Number.isFinite(straight?.drop)?'<p><strong>Est. drop-off '+fmt(straight.drop)+'</strong></p>':'')+
-    (!previewingServiceDay()?(trip.status===0?pendingTiming(trip,direct,true):leaveNowComparison(direct,trip)+leaveNowComparison(direct,trip,true)):'')+
-    '<p class="small muted">Planning comparison only. Does not change run order or request more Google routes.</p>');
+  if(!canAgreePickup(trip)||!showLeaveNow)return;
+  const saved=agreedPickup(trip);
+  const now=currentTime(),clock=forecastTime(now),straight=project(clock,now,{skipPickupWait:true})[trip.id],direct=project(clock,now)[trip.id];
+  modal('ETA options · '+trip.id,'<p><strong>'+esc(dispatchFirstName(trip)||trip.kind)+'</strong> · Office pickup '+fmt(trip.scheduled)+(saved==null?'':' · Saved AUP '+fmt(saved))+'</p>'+
+    '<details><summary>All riders ready immediately · original straight-through estimate</summary>'+continuousPickupBox(trip,straight)+(Number.isFinite(straight?.drop)?'<p>Estimated drop-off '+fmt(straight.drop)+'</p>':'')+(!previewingServiceDay()?(trip.status===0?pendingTiming(trip,direct,true):leaveNowComparison(direct,trip)+leaveNowComparison(direct,trip,true)):'')+'</details>'+
+    '<div class="field"><label for="aupTime">Customer-agreed pickup (AUP)</label><input id="aupTime" type="time" value="'+(saved==null?'':minutes24(saved))+'"></div>'+
+    '<p class="small muted">Enter the time the rider agreed to. Compare before saving. The earliest option assumes this rider is ready immediately; other rides retain their pickup targets. Run order, earlier rides and original office times stay unchanged.</p>'+
+    '<div id="aupComparison">'+aupComparisonMarkup(trip,saved)+'</div><p class="small muted">Uses saved drive estimates; traffic may change. Early-arrival buffer is protected for scheduled and agreed pickups. No extra routing requests.</p>'+
+    '<p id="aupFeedback" role="status" class="small"></p>',
+    '<button class="btn primary" id="aupApply" type="button">Confirm &amp; save AUP</button>'+
+    (saved==null?'':'<button class="btn" id="aupClear" type="button">Clear AUP</button>')+
+    '<button class="btn" id="closeModal" type="button">Close</button>');
+  const refresh=()=>{const minute=parse24($('aupTime').value);$('aupComparison').innerHTML=aupComparisonMarkup(trip,minute);$('aupFeedback').textContent='';$('aupApply').disabled=minute===null;};
+  $('aupTime').addEventListener('input',refresh);$('aupTime').addEventListener('change',refresh);
+  $('aupApply').disabled=saved===null;
+  $('aupApply').onclick=()=>{const minute=parse24($('aupTime').value);if(minute===null||!canAgreePickup(trip))return;
+    if(!confirm('Confirm the rider agreed to '+fmt(minute)+'? Office pickup stays '+fmt(trip.scheduled)+'.'))return;
+    if(savePickupAgreement(trip,minute)){closeModal();toast('AUP saved · Remaining day recalculated · Undo available');}
+  };
+  if($('aupClear'))$('aupClear').onclick=()=>{if(confirm('Return to the original office pickup?')&&savePickupAgreement(trip,null)){closeModal();toast('AUP cleared · Undo available');}};
 }
 function scheduledPickupBox(trip,forecast){
   const estimate=pickupDepartureEstimate(trip,forecast);
@@ -1826,7 +1895,7 @@ function scheduledPickupBox(trip,forecast){
       (note?'<small>'+note+'</small>':'')+'</div>';
   }
   return '<div class="ride-office-time ride-scheduled-pickup">Scheduled pickup <strong>'+fmt(trip.scheduled)+'</strong>'+
-    pickupTimingBadge(trip,forecast)+action+'</div>';
+    aupMarkup(trip)+pickupTimingBadge(trip,forecast)+action+'</div>';
 }
 function renderPickupOutlook(trips,forecasts){
   const upcoming=trips.filter(trip=>!trip.outcome&&trip.status<2&&trip.actual?.['Arrived at Pickup']==null)
@@ -1845,8 +1914,8 @@ function renderPickupOutlook(trips,forecasts){
     const isLate=offset>0;
     const eta=forecast?.pickup;
     const days=Number.isFinite(eta)?Math.floor(eta/1440):0;
-    const time=fmt(trip.scheduled);
-    const details=Number.isFinite(trip.scheduled)?'Scheduled '+time:'Pickup time missing';
+    const time=fmt(effectivePickup(trip));
+    const details=Number.isFinite(trip.scheduled)?(agreedPickup(trip)!=null?'AUP ':'Scheduled ')+time:'Pickup time missing';
     const estimate=isLate?' · ETA '+fmt(eta)+(days>0?' (+'+days+'d)':''):'';
     const context=forecast?.pickupOverdueSince!=null?' · Pickup ETA expired':forecast?.waitingForEta?' · Waiting on earlier run':
       isLate&&orderPending?' · Order pending':isLate&&forecast.pickupRough?' · Rough ETA':'';
@@ -1870,7 +1939,7 @@ function pendingTiming(t,p,compare){
   const cell=(time,label,note)=>'<td title="'+esc(label+' · '+fmt(time)+(note?' · '+note:''))+'">'+fmt(time)+
     (time>=1440?' (+'+Math.floor(time/1440)+'d)':'')+(note?'<span class="timing-detail">'+esc(note)+'</span>':'')+'</td>';
   const lead=pickupLeadMinutes(t);
-  const target=Number.isFinite(t.scheduled)?t.scheduled-lead:null;
+  const target=Number.isFinite(t.scheduled)?effectivePickup(t)-lead:null;
   const sameForecast=compare&&p.earliest!=null&&p.earliestDrop!=null&&
     Math.round(p.earliest)===Math.round(p.pickup)&&Math.round(p.earliestDrop)===Math.round(p.drop);
   const targetText=target==null?'':(lead?lead+' min early target':'Scheduled pickup target')+' · '+fmt(target);
@@ -1918,7 +1987,7 @@ function pickupText(t,p){
   if(t.actual['On Board']!=null)return 'On board '+fmt(p.pickup);
   if(p.pickupOverdueSince!=null)return 'Pickup ETA expired · Update ETAs';
   if(p.waitingForEta)return 'Waiting on earlier run';
-  if(t.status===1&&!p.conflict&&!p.orderPending)return 'En route · scheduled pickup unchanged';
+  if(t.status===1&&!p.conflict&&!p.orderPending)return agreedPickup(t)!=null?'En route · AUP '+fmt(agreedPickup(t)):'En route · scheduled pickup unchanged';
   return 'After preceding runs'+(p.conflict?' · If first':p.orderPending?' · Order pending':p.pickupRough?' · Rough':'');
 }
 function dropLabel(t,p){
@@ -1942,7 +2011,7 @@ function dropoffTimes(t,p,estimateLabel='Estimated Drop-Off Time'){
   return '<div class="dropoff-times"><strong>'+scheduled+'</strong><div class="dropoff-detail">'+warning+'</div>'+
     (time==null?'':'<div class="earliest-pickup">'+esc(estimateLabel)+' · '+fmt(time)+detail+'</div>')+'</div>';
 }
-function badge(t,p){if(t.outcome==='Completed'||t.status===6)return['Done','green'];if(t.outcome)return['Canceled','purple'];if(p?.conflict)return['Order pending','yellow'];if(p?.pickup==null)return['ETA unknown',''];let delay=p.pickup-t.scheduled;if(delay<=0)return[delay===0?'0 min':(-delay)+' min early',p.pickupRough?'':'green'];return['+'+delay+'m',t.kind==='Return'?'purple':delay<=pickupGraceMinutes?'yellow':'red']}
+function badge(t,p){if(t.outcome==='Completed'||t.status===6)return['Done','green'];if(t.outcome)return['Canceled','purple'];if(p?.conflict)return['Order pending','yellow'];if(p?.pickup==null)return['ETA unknown',''];let delay=p.pickup-effectivePickup(t);if(delay<=0)return[delay===0?'0 min':(-delay)+' min early',p.pickupRough?'':'green'];return['+'+delay+'m',t.kind==='Return'?'purple':delay<=pickupGraceMinutes?'yellow':'red']}
 function selectNextRun(){
   const next = nextUncontested();
   state.selected = next?.id ?? null;
@@ -2007,7 +2076,7 @@ function customerTimes(t,p,now){
   const drop=t.actual['Arrived at Drop-Off']??t.actual.Finished??p.drop;
   const dropDetail=p.overdueSince!=null?'Update ETAs or confirm arrival':p.pickupOverdueSince!=null?'Waiting on pickup ETA':
     p.waitingForEta?'Waiting on earlier run':p.dropRough?'Rough driving estimate':'Saved driving estimate';
-  return '<div class="customer-time-grid"><section class="customer-time"><h2>Pickup</h2><div class="customer-town">'+esc(cockpitTown(t,'pickup'))+'</div><div class="scheduled-time">'+fmt(t.scheduled)+'</div><div class="small muted">Scheduled pickup</div><div class="live-time">'+fmt(pickup)+'</div><div class="small">'+pickupLabel+'</div><div class="trip-detail small muted">'+pickupDetail+'</div>'+connectionLabel(p)+'</section>'+
+  return '<div class="customer-time-grid"><section class="customer-time"><h2>Pickup</h2><div class="customer-town">'+esc(cockpitTown(t,'pickup'))+'</div><div class="scheduled-time">'+fmt(t.scheduled)+'</div><div class="small muted">Scheduled pickup</div>'+aupMarkup(t)+'<div class="live-time">'+fmt(pickup)+'</div><div class="small">'+pickupLabel+'</div><div class="trip-detail small muted">'+pickupDetail+'</div>'+connectionLabel(p)+'</section>'+
     '<section class="customer-time"><h2>Drop-off</h2><div class="customer-town">'+esc(cockpitTown(t,'drop'))+'</div><div class="scheduled-time">'+fmt(t.scheduledDrop)+'</div><div class="small muted">Scheduled drop-off</div><div class="live-time">'+fmt(drop)+'</div><div class="small">'+(t.actual['Arrived at Drop-Off']!=null?'Actual arrival':t.actual.Finished!=null?'Run finished':p.overdueSince!=null?'Drop-off ETA expired':drop==null?'Drop-off ETA unavailable':'Live drop-off estimate')+'</div><div class="trip-detail small muted">'+dropDetail+'</div></section></div>'+
     '<details class="trip-detail"><summary class="small muted">Pickup and drop-off locations</summary><p>'+esc(t.pickupArea)+'</p><p>'+esc(t.dropArea)+'</p></details>';
 }
@@ -2244,15 +2313,15 @@ function renderBetweenRuns(next,dropTrip,clock,projected,origins){
   panel.hidden=!leg||next.status!==0;
   if(panel.hidden)return;
   const finished=dropTrip.actual.Finished;
-  const conflict=unresolvedPickups().has(next.scheduled);
-  const untilScheduled=next.scheduled-clock-leg.minutes;
+  const conflict=unresolvedPickups().has(effectivePickup(next));
+  const untilScheduled=effectivePickup(next)-clock-leg.minutes;
   const buffer=pickupLeadMinutes(next);
   const available=untilScheduled-buffer;
   const detail=conflict?'Using manifest order':untilScheduled<0?(-untilScheduled)+' min short before scheduled pickup':
     available<0?(-available)+' min short of early-arrival target':
     available+(leg.sameStop?(buffer?' min until early-arrival target':' min until scheduled pickup'):' min available before the drive');
   panel.innerHTML='<div class="paneltitle">BETWEEN RUNS</div><strong>'+esc(detail)+'</strong>'+
-    '<div class="small muted">Finished '+fmt(finished)+' · Next pickup '+fmt(next.scheduled)+
+    '<div class="small muted">Finished '+fmt(finished)+' · Next pickup '+fmt(effectivePickup(next))+(agreedPickup(next)!=null?' AUP':'')+
     (conflict?'':' · '+leg.minutes+' min drive'+(leg.rough?' (rough)':'')+
       (leg.fromDevice?' · iPad location':leg.sameStop?' · If still at last stop':' · From last logged stop')+
       (buffer?' · '+buffer+' min early-arrival buffer':''))+'</div>';
@@ -2609,15 +2678,15 @@ $('modeBadge').textContent=preview?'DAY PREVIEW · '+state.serviceDate:deviceMod
 const planningClock=$('planningClockTop');
 planningClock.textContent=preview?'Preview departure · '+fmt(now):deviceMode?'':'Simulation time · '+fmt(now);
 planningClock.hidden=!planningClock.textContent;
-renderEasternClock();renderWeather();$('mProgress').textContent=finished.length+' / '+(finished.length+unfinished.length);$('mRemaining').textContent=unfinished.length;$('mVariance').textContent=next&&proj[next.id].pickup!=null?((proj[next.id].pickup-next.scheduled)>0?'+':'')+(proj[next.id].pickup-next.scheduled)+' min':'—';$('mHome').textContent=fmt(home);renderShiftControl(now);
+renderEasternClock();renderWeather();$('mProgress').textContent=finished.length+' / '+(finished.length+unfinished.length);$('mRemaining').textContent=unfinished.length;$('mVariance').textContent=next&&proj[next.id].pickup!=null?((proj[next.id].pickup-effectivePickup(next))>0?'+':'')+(proj[next.id].pickup-effectivePickup(next))+' min':'—';$('mHome').textContent=fmt(home);renderShiftControl(now);
 $('leaveNowToggle').setAttribute('aria-pressed',String(showLeaveNow));
 $('leaveNowNote').hidden=!showLeaveNow;
 $('leaveNowNote').textContent=previewingServiceDay()?'Leave-now estimates are available on the service day.':
   'Each run has an optional ETA comparison button. It uses saved estimates without changing the schedule.';
 document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===rosterFilter);const count=state.trips.filter(t=>filterStatus(t)===b.dataset.filter).length;b.textContent=b.dataset.filter+(b.dataset.filter==='All'?'':(' · '+count))});$('roster').innerHTML=dispatchTrips.map(t=>{
 if(isIgnored(t))return '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;background:#e1e7ed;color:#182d3d;padding:12px;border-left:6px solid #863900"><strong style="flex:1 1 210px">'+esc(t.id)+' · '+esc(dispatchFirstName(t))+' · '+fmt(t.scheduled)+'<br>'+esc(t.pickupArea)+' → '+esc(t.dropArea)+'</strong><div>'+ignoreButton(t)+'<div>Tap to restore</div></div></div>';
-const firstName=dispatchFirstName(t),p=proj[t.id],pending=!t.outcome&&t.status===0,active=filterStatus(t)==='Active',b=badge(t,p),compare=false,variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-t.scheduled>0?'+':'')+(p.pickup-t.scheduled)+' min';return gapBar(t===next?nextGap:availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(active?'active-run':'')+(t.outcome||t.status===6?'done':'')+'" data-pickup-variance="'+esc(p.conflict||p.pickup==null?'unknown':p.pickup-t.scheduled>pickupGraceMinutes?(t.kind==='Return'?'purple':'red'):p.pickup>t.scheduled?'yellow':'green')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div class="run-index"><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div class="run-identity"><div class="name dispatch-rider-name">'+esc(firstName||t.kind)+(active?' <span class="active-run-label">Active</span>':'')+'</div>'+(firstName?'<div class="info">'+esc(t.kind)+'</div>':'')+pickupGuidance(t)+(!t.outcome&&t.status<6?'<div class="run-facts">'+(pending?scheduledPickupBox(t,p):'')+runMileageBox(t)+'</div>':'')+'</div>'+(pending?pendingTiming(t,p,compare):'<div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div><div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+(compare?leaveNowComparison(p,t):'')+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+(compare?leaveNowComparison(p,t,true):'')+pickupWaitForecast(t,p,now)+'</div>')+'<div class="run-actions">'+(pending?'':'<span class="tag run-variance '+b[1]+'">'+esc(variance)+'</span>')+dispatchStatus(t)+alternativeRouteButton(t)+notesReviewButton(t)+ignoreButton(t)+'</div></div>'}).join('');
-const sel=selected(),sp=sel&&proj[sel.id],handoff=sel&&state.handoff===sel.id;$('activePanel').innerHTML=sel?'<div class="paneltitle">'+(handoff?'NEXT RUN':'ACTIVE TRIP')+' <span class="muted small">· ◇ Hold for options</span></div><div class="statusline"><div><div class="rider-run-id">'+esc(sel.id)+'</div><div class="overview-run-name">'+esc(sel.who)+'</div><div class="small muted">'+esc(sel.kind)+' · '+rideStatus(sel)+'</div></div><span class="tag '+badge(sel,sp)[1]+'">'+badge(sel,sp)[0]+'</span></div><div class="two cockpit-time-summary"><div class="summary-pickup"><div class="muted micro">PICKUP</div>'+cockpitTownLabel(sel,'pickup')+'<strong>'+fmt(sel.scheduled)+'</strong><div class="micro muted">'+pickupText(sel,sp)+'</div>'+chainedPickupText(sel,sp)+connectionLabel(sp)+'</div><div class="summary-dropoff"><div class="muted micro">SCHEDULED DROP-OFF</div>'+cockpitTownLabel(sel,'drop')+dropoffTimes(sel,sp)+'<div class="micro muted">Drive '+(rideLeg(sel).google?rideLeg(sel).minutes+'m · Google traffic':sel.drive!=null?sel.drive+'m planned':sel.driveMiles!=null?legMinutes(null,sel.driveMiles)+'m rough at 30 mph':defaultRideMinutes+'m assumed')+'</div></div></div><div class="actions" style="margin-top:13px"><button class="btn primary big" id="openActiveTrip">Open Active Trip →</button>' +notesReviewButton(sel)+'</div>':'<div class="paneltitle">'+(unfinished.length?'Select a trip after confirming order':'No runs remaining')+'</div>';
+const firstName=dispatchFirstName(t),p=proj[t.id],pending=!t.outcome&&t.status===0,active=filterStatus(t)==='Active',b=badge(t,p),compare=false,variance=p.conflict?'Order pending':p.pickup==null?(t.outcome?'—':'ETA unknown'):(p.pickup-effectivePickup(t)>0?'+':'')+(p.pickup-effectivePickup(t))+' min';return gapBar(t===next?nextGap:availableGap(t,proj,clock,gapOrigins))+'<div class="trip '+(t.id===state.selected?'selected ':'')+(active?'active-run':'')+(t.outcome||t.status===6?'done':'')+'" data-pickup-variance="'+esc(p.conflict||p.pickup==null?'unknown':p.pickup-effectivePickup(t)>pickupGraceMinutes?(t.kind==='Return'?'purple':'red'):p.pickup>effectivePickup(t)?'yellow':'green')+'" data-trip="'+esc(t.id)+'" tabindex="0"><div class="run-index"><span class="tag">'+(state.trips.indexOf(t)+1)+'</span><div class="info">'+esc(t.id)+'</div></div><div class="run-identity"><div class="name dispatch-rider-name">'+esc(firstName||t.kind)+(active?' <span class="active-run-label">Active</span>':'')+'</div>'+(firstName?'<div class="info">'+esc(t.kind)+'</div>':'')+pickupGuidance(t)+(!t.outcome&&t.status<6?'<div class="run-facts">'+(pending?scheduledPickupBox(t,p):'')+runMileageBox(t)+'</div>':'')+'</div>'+(pending?pendingTiming(t,p,compare):'<div class="pickup-col">'+cockpitTownLabel(t,'pickup')+'<div class="t">'+fmt(t.scheduled)+'</div>'+aupMarkup(t)+'<div class="info">'+pickupText(t,p)+'</div>'+chainedPickupText(t,p)+(compare?leaveNowComparison(p,t):'')+connectionLabel(p)+'</div><div class="t dropoff-col">'+cockpitTownLabel(t,'drop')+dropoffTimes(t,p,'Estimated Drop-Off Time')+(compare?leaveNowComparison(p,t,true):'')+pickupWaitForecast(t,p,now)+'</div>')+'<div class="run-actions">'+(pending?'':'<span class="tag run-variance '+b[1]+'">'+esc(variance)+'</span>')+dispatchStatus(t)+alternativeRouteButton(t)+notesReviewButton(t)+ignoreButton(t)+'</div></div>'}).join('');
+const sel=selected(),sp=sel&&proj[sel.id],handoff=sel&&state.handoff===sel.id;$('activePanel').innerHTML=sel?'<div class="paneltitle">'+(handoff?'NEXT RUN':'ACTIVE TRIP')+' <span class="muted small">· ◇ Hold for options</span></div><div class="statusline"><div><div class="rider-run-id">'+esc(sel.id)+'</div><div class="overview-run-name">'+esc(sel.who)+'</div><div class="small muted">'+esc(sel.kind)+' · '+rideStatus(sel)+'</div></div><span class="tag '+badge(sel,sp)[1]+'">'+badge(sel,sp)[0]+'</span></div><div class="two cockpit-time-summary"><div class="summary-pickup"><div class="muted micro">PICKUP</div>'+cockpitTownLabel(sel,'pickup')+'<strong>'+fmt(sel.scheduled)+'</strong>'+aupMarkup(sel)+'<div class="micro muted">'+pickupText(sel,sp)+'</div>'+chainedPickupText(sel,sp)+connectionLabel(sp)+'</div><div class="summary-dropoff"><div class="muted micro">SCHEDULED DROP-OFF</div>'+cockpitTownLabel(sel,'drop')+dropoffTimes(sel,sp)+'<div class="micro muted">Drive '+(rideLeg(sel).google?rideLeg(sel).minutes+'m · Google traffic':sel.drive!=null?sel.drive+'m planned':sel.driveMiles!=null?legMinutes(null,sel.driveMiles)+'m rough at 30 mph':defaultRideMinutes+'m assumed')+'</div></div></div><div class="actions" style="margin-top:13px"><button class="btn primary big" id="openActiveTrip">Open Active Trip →</button>' +notesReviewButton(sel)+'</div>':'<div class="paneltitle">'+(unfinished.length?'Select a trip after confirming order':'No runs remaining')+'</div>';
 $('openActiveTrip')?.addEventListener('click',()=>openCustomerTab());
 const warnings=[];
 const possibleHeaderDuplicates=typeof ManifestImport!=='undefined'?ManifestImport.clippedHeaderDuplicates?.(state,localServiceDate())??[]:[];
@@ -2629,7 +2698,7 @@ $('pickupConflicts').hidden=!conflicts.length;
 $('pickupConflictSummary').textContent=conflicts.length+' schedule conflict'+(conflicts.length===1?'':'s')+' · Review';
 $('pickupConflictDetails').innerHTML=conflicts.map(line=>'<div>'+esc(line)+'</div>').join('');
 for(const t of unfinished){
-  const p=proj[t.id],v=p.pickup-t.scheduled;
+  const p=proj[t.id],v=p.pickup-effectivePickup(t);
   if(t.combinedApproach!=null&&!p.connection?.sameStop)warnings.push(t.id+' · '+t.combinedApproach+' min combined drive from the previous pickup via its drop-off');
   if(p.pickupOverdueSince!=null||p.overdueSince!=null)warnings.push(t.id+' · ETA expired · Update ETAs or confirm arrival');
   else if(!p.conflict&&!p.waitingForEta&&(p.pickup==null||p.drop==null))warnings.push(t.id+' · ETA incomplete · check drive times');
@@ -2641,7 +2710,7 @@ $('dayCounts').innerHTML=['Pending','Active','Completed','Canceled'].map(label=>
 if(!refreshOnly){
 const eventHTML=e=>'<div class="event">'+fmt(e.time)+' · '+esc(e.label)+'</div>';$('allEvents').innerHTML=state.events.slice().reverse().map(eventHTML).join('')||'<span class="muted small">No events yet.</span>';
 }
-const first=firstDayTrip()?.scheduled;
+const first=firstDayTrip()?effectivePickup(firstDayTrip()):null;
 const leaveGarage=first==null?null:planningDeparture();
 const homeStart=morningStartMode()==='home';
 const wake=leaveGarage==null?null:leaveGarage-(homeStart?0:(state.settings.garagePrep??7)+(state.settings.commute??7))-45;
@@ -2723,7 +2792,7 @@ function messageFor(t,type,language=t?.messageLanguage??'en',personalize=false,d
       'I expect to be about '+delayMinutes+' minute'+plural+' late for your pickup. Thanks for your patience.');
   }
   if(type==='confirm'){
-    const scheduled=es?fmt(t.scheduled).replace(' AM',' a. m.').replace(' PM',' p. m.'):fmt(t.scheduled);
+    const scheduled=es?fmt(effectivePickup(t)).replace(' AM',' a. m.').replace(' PM',' p. m.'):fmt(effectivePickup(t));
     const place=String(t.pickupArea??'').trim();
     return greeting+(es?
       'Solo quería confirmar que seguimos con su recogida a las '+scheduled+
@@ -2973,7 +3042,7 @@ document.querySelectorAll('[data-plan-ignore]').forEach(b=>{
   b.onpointerdown=e=>e.stopPropagation();
   b.onclick=e=>{e.stopPropagation();togglePlanRun(b.dataset.planIgnore)};
 });
-  document.querySelectorAll('[data-route-options]').forEach(b=>{b.onpointerdown=e=>e.stopPropagation();b.onclick=e=>{e.stopPropagation();openAlternativeRoute(state.trips.find(t=>t.id===b.dataset.routeOptions));};});
+  document.querySelectorAll('[data-route-options]').forEach(b=>{const open=()=>openAlternativeRoute(state.trips.find(t=>t.id===b.dataset.routeOptions));b.onpointerdown=e=>e.stopPropagation();b.addEventListener('contextmenu',e=>e.stopPropagation());b.onclick=e=>{e.stopPropagation();open();};installHold(b,open);});
   document.querySelectorAll('[data-review-run-notes]').forEach(button=>{
     button.onpointerdown=event=>event.stopPropagation();
     button.onclick=event=>{
@@ -3358,10 +3427,10 @@ setInterval(refreshLiveClock,15000);
     }
     const upcoming=remaining.filter(t=>t.status<2&&t.actual?.['Arrived at Pickup']==null);
     const next=upcoming[0];
-    const late=upcoming.slice(0,3).filter(t=>{const p=plan[t.id];return p&&!p.conflict&&!p.orderPending&&Number.isFinite(p.pickup)&&Number.isFinite(t.scheduled)&&p.pickup-t.scheduled>15;});
+    const late=upcoming.slice(0,3).filter(t=>{const p=plan[t.id];return p&&!p.conflict&&!p.orderPending&&Number.isFinite(p.pickup)&&Number.isFinite(t.scheduled)&&p.pickup-(typeof effectivePickup==='function'?effectivePickup(t):t.scheduled)>15;});
     for(const t of late){
       const p=plan[t.id];
-      lines.push(label(t)+': projected '+Math.round(p.pickup-t.scheduled)+' minutes late'+(p.pickupRough?' (rough estimate)':'')+'. Review the ETA and notify the rider/dispatch when safely parked, using a verified number.');
+      lines.push(label(t)+': projected '+Math.round(p.pickup-(typeof effectivePickup==='function'?effectivePickup(t):t.scheduled))+' minutes late'+(p.pickupRough?' (rough estimate)':'')+'. Review the ETA and notify the rider/dispatch when safely parked, using a verified number.');
     }
     if(next){
       const p=plan[next.id],drive=p?.connection?.minutes;
@@ -3370,9 +3439,9 @@ setInterval(refreshLiveClock,15000);
       }else if(p?.conflict||p?.orderPending||p?.waitingHandoff||conflicts.has(next.scheduled)){
         lines.push(label(next)+': pickup timing needs confirmation; no leave-by recommendation.');
       }else if(Number.isFinite(next.scheduled)&&Number.isFinite(drive)){
-        const target=next.scheduled-Math.max(10,pickupLeadMinutes(next));
+        const target=(typeof effectivePickup==='function'?effectivePickup(next):next.scheduled)-Math.max(10,pickupLeadMinutes(next));
         const leave=Math.floor(target-drive);
-        lines.push(label(next)+': scheduled pickup '+fmt(next.scheduled)+'. '+(leave<clock?'The protected early-arrival target may no longer be reachable. Check the current ETA.':'Aim to leave by '+fmt(leave)+' to protect the early-arrival buffer.')+(p.connection?.rough?' Drive estimate is rough.':''));
+        lines.push(label(next)+': '+(typeof agreedPickup==='function'&&agreedPickup(next)!=null?'agreed pickup '+fmt(agreedPickup(next)):'scheduled pickup '+fmt(next.scheduled))+'. '+(leave<clock?'The protected early-arrival target may no longer be reachable. Check the current ETA.':'Aim to leave by '+fmt(leave)+' to protect the early-arrival buffer.')+(p.connection?.rough?' Drive estimate is rough.':''));
       }else lines.push(label(next)+': pickup time or drive estimate is incomplete. Verify the missing information before planning a stop.');
       if(typeof messagePhone==='function'&&!messagePhone(next.phone)&&!messagePhone(next.manifestPhone))lines.push(label(next)+': no usable number on this manifest. Open Customer to check your saved contacts before calling.');
     }
@@ -3427,7 +3496,7 @@ setInterval(refreshLiveClock,15000);
       includes(drop ? trip.dropArea : trip.pickupArea) || includes(trip.dropArea)
     );
     if (!matches.length && /\b(late|behind)\b/.test(query)) {
-      matches = remaining.filter(trip => projected[trip.id]?.pickup > trip.scheduled);
+      matches = remaining.filter(trip => projected[trip.id]?.pickup > (typeof effectivePickup==='function'?effectivePickup(trip):trip.scheduled));
       if (!matches.length) return 'No pickups with a known ETA are currently projected late.';
     }
     if (!matches.length && /\bnext\b/.test(query)) {

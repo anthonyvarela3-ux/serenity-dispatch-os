@@ -302,7 +302,7 @@
         (t.riderReference||'')===(row.riderReference||''))t.manifestPhone=row.manifestPhone;
       if(Object.keys(patch).some(k=>t[k]!==patch[k])){
         t.manifestRevisions??=[];t.manifestRevisions.push({at:now,before:{scheduled:t.scheduled,scheduledDrop:t.scheduledDrop??null,pickupArea:t.pickupArea,dropArea:t.dropArea,kind:t.kind},after:clone(patch)});
-        if(t.scheduled!==patch.scheduled||(t.scheduledDrop??null)!==patch.scheduledDrop||oldRoute!==[patch.pickupArea,patch.dropArea].join('|')||t.kind!==patch.kind)scheduleChanged.add(t.id);
+        if(t.scheduled!==patch.scheduled||(t.scheduledDrop??null)!==patch.scheduledDrop||oldRoute!==[patch.pickupArea,patch.dropArea].join('|')||t.kind!==patch.kind){scheduleChanged.add(t.id);delete t.agreedPickup;}
         Object.assign(t,patch);
         if(oldRoute!==[t.pickupArea,t.dropArea].join('|')){t.drive=null;t.driveMiles=null;t.driveMilesEstimated=false;delete t.pickupTown;delete t.dropTown;}
         changes.updated.push(t.id);
