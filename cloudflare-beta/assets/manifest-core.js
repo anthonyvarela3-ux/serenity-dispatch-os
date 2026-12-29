@@ -2,7 +2,48 @@
   'use strict';
   const clone=x=>JSON.parse(JSON.stringify(x));
   const normalized=x=>String(x??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
-  const person=t=>t.riderName||t.who||'';
+  // OCR sometimes joins a dispatch badge to the right of a rider's name.
+  // Strip only recognized trailing labels, and only when a plausible full
+  // name remains. Never remove a name word solely because it looks unusual.
+  const badgeText='pending|tomorrow|tomorro|today|en route to (?:pickup|drop[ -]?off)|enroute to (?:pickup|drop[ -]?off)|arrived at (?:pu|pickup|drop[ -]?off)|on board|finished|finish run|completed|canceled (?:in advance|by office|by customer|at door)|cancelled (?:in advance|by office|by customer|at door)|no show|outbound|return|ambulatory|wheelchair';
+  const onlyBadges=new RegExp('^(?:[\\s•·|–—-]*(?:'+badgeText+'))+[\\s•·|–—-]*$','i');
+  const badgeSuffix=new RegExp('(?:\\s+|[•·|–—]\\s*)(?:'+badgeText+')$','i');
+  function cleanRiderName(value){
+    const original=String(value??'').replace(/\s+/g,' ').trim();
+    if(onlyBadges.test(original))return '';
+    let name=original;
+    for(;;){
+      if(!badgeSuffix.test(name))break;
+      const next=name.replace(badgeSuffix,'').replace(/[\s•·|–—]+$/u,'').replace(/\s+-$/,'').trim();
+      if(next===name)break;
+      const words=next.match(/[\p{L}][\p{L}\p{M}'’.-]*/gu)??[];
+      if(words.length<2||next.split(/\s+/).length<2)break;
+      name=next;
+    }
+    return name;
+  }
+  const person=t=>cleanRiderName(t.riderName||t.who||'');
+  const exactNameKey=value=>String(value??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+  function cleanSavedTripName(trip){
+    if(!trip||typeof trip!=='object')return trip;
+    const oldName=trip.riderName||trip.who||'';
+    const newName=cleanRiderName(oldName);
+    // An invalid status-only or empty saved name needs manual review; never
+    // erase the original record or substitute a different rider identity.
+    if(!newName)return trip;
+    if(trip.riderName&&newName!==oldName)trip.riderName=newName;
+    else if(!trip.riderName&&newName!==oldName)trip.who=newName;
+    const who=cleanRiderName(trip.who);
+    if(trip.who&&who!==trip.who)trip.who=who||newName.split(/\s+/)[0];
+    // Keep the already-verified attached contact bound to the same rider;
+    // a different snapshot identity is left alone for existing conflict checks.
+    if(newName!==oldName&&trip.customerDetails?.riderName===exactNameKey(oldName)){
+      trip.customerDetails.riderName=exactNameKey(newName);
+      const attachedName=cleanRiderName(trip.customerDetails.name);
+      if(attachedName&&exactNameKey(attachedName)===exactNameKey(newName))trip.customerDetails.name=attachedName;
+    }
+    return trip;
+  }
   const samePerson=(a,b)=>{
     if(a.riderReference&&b.riderReference)return a.riderReference===b.riderReference;
     const x=person(a).trim(),y=person(b).trim();
@@ -35,12 +76,12 @@
       // vehicle banner (e.g. just “No”). Treat it as a missing rider, not a name.
       // A lone unmatched row still requires explicit name review before saving.
       if(firstCard&&/^no[.\s]*$/i.test(line.replace(/^[^a-z]+/i,'')))return false;
-      return /[a-z]/i.test(line)&&!/[\d,:]/.test(line)&&!label.test(line)&&!dropLabel.test(line)&&
+      return /[a-z]/i.test(line)&&!/[\d,:]/.test(line)&&!label.test(line)&&!dropLabel.test(line)&&!!cleanRiderName(line)&&
       !/^(?:assigned|(?:[oq]\s+)?search|no (?:trips|vehicle(?: assigned)?)|routingbox|anthony$|pending$|outbound$|return$|back\b|chrome\b)/i.test(line.replace(/^[^a-z]+/i,''));}
     for(let i=0;i<lines.length;i++)if(label.test(lines[i])){
       // A clipped card has no rider line. Do not borrow a header or a name from another card.
       const name=i-1;
-      pick.push({index:i,nameIndex:name>=0&&nameLine(lines[name],pick.length===0)?name:i,name:name>=0&&nameLine(lines[name],pick.length===0)?lines[name]:'',match:lines[i].match(label)});
+      pick.push({index:i,nameIndex:name>=0&&nameLine(lines[name],pick.length===0)?name:i,name:name>=0&&nameLine(lines[name],pick.length===0)?cleanRiderName(lines[name]):'',match:lines[i].match(label)});
     }
     const rows=[],warnings=[];
     for(let n=0;n<pick.length;n++){
@@ -227,7 +268,7 @@
     return latest?{dropArea:latest.dropArea,serviceDate:latest.serviceDate,kind:latest.kind,
       ...(latest.evidence==='manifest'?{evidence:'manifest'}:{})}:null;
   }
-  function newTrip(row,id){const first=row.who||person(row).split(/\s+/)[0];return {id,who:/^[A-Z][A-Z']+$/.test(first)?first.slice(0,1)+first.slice(1).toLowerCase():first,riderName:person(row),scheduled:row.scheduled,scheduledDrop:row.scheduledDrop??null,
+  function newTrip(row,id){const first=cleanRiderName(row.who)||person(row).split(/\s+/)[0];return {id,who:/^[A-Z][A-Z']+$/.test(first)?first.slice(0,1)+first.slice(1).toLowerCase():first,riderName:person(row),scheduled:row.scheduled,scheduledDrop:row.scheduledDrop??null,
     pickupArea:row.pickupArea.trim(),dropArea:row.dropArea.trim(),kind:row.kind==='Return'?'Return':'Outbound',pickupNotice:row.pickupNotice||(row.dialysisReturn===true?'dialysis':'auto'),dialysisReturn:row.dialysisReturn===true,
     ...(row.riderReference?{riderReference:row.riderReference}:{}),
     ...(row.manifestPhone?{manifestPhone:row.manifestPhone}:{}),
@@ -326,6 +367,6 @@
     result.removed=day.trips.length-keep.length;
     return result;
   }
-  return {parse,time,validate,match,deduplicate,combineScreenshotRows,possibleDuplicate,isReturn,suggestReturnRider,completedRoutes,historicalDrop,savedCustomerRoute,merge,newTrip,locked,canReplaceUnstarted,clippedHeaderDuplicates,replaceUnstarted};
+  return {cleanRiderName,cleanSavedTripName,parse,time,validate,match,deduplicate,combineScreenshotRows,possibleDuplicate,isReturn,suggestReturnRider,completedRoutes,historicalDrop,savedCustomerRoute,merge,newTrip,locked,canReplaceUnstarted,clippedHeaderDuplicates,replaceUnstarted};
 });
 
