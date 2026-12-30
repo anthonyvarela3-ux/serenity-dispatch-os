@@ -1694,6 +1694,31 @@ run(`
 assert.match(routeOptionsFor('F-003'),/If driving straight through<small>Waiting on an earlier ETA/);
 console.log('Dispatch shows the straight-through pickup time and minutes early on demand, alongside the Scheduled pickup box, includes each preceding run and boarding, updates with the clock, and handles uncertain timing or order.');
 
+// A future-day preview with a real but sub-45-minute net window can improve a late pickup.
+{
+  run(`state=simulationDay();state.clockMode='device';state.serviceDate='2999-01-01';deviceTime=()=>'20:28';state.clock=1228;
+    state.trips=state.trips.slice(0,6);state.trips.forEach((t,i)=>Object.assign(t,{who:'Example '+(i+1),scheduled:[540,630,735,840,870,990][i],scheduledDrop:null,drive:35,driveMilesEstimated:true,reposition:[24,35,15,35,41,15][i],combinedApproach:null,pickupArea:'Public pickup '+i+', Bay Shore, NY',dropArea:'Public park '+i+', Islip, NY',status:0,actual:{},outcome:null}));
+    state.selected=state.trips[0].id;render()`);
+  check('previewingServiceDay()',true);
+  check('currentTime()',506);
+  check('project()["F-005"].pickup',913);
+  check('availableGap(state.trips[3],project(),forecastTime())',null); // Normal break-bar threshold stays 45 minutes.
+  const before=run('JSON.stringify(state)');
+  const possible=run('earlyPickupOpportunity(state.trips[4],project())');
+  assert.ok(possible,'43-minute projected delay has a feasible early-pickup opportunity despite a shorter-than-45-minute gap');
+  assert.equal(possible.prior.id,'F-004');
+  assert.equal(possible.gap.minutes,28);
+  assert.equal(possible.delay,43);
+  assert.equal(possible.newDelay,15);
+  assert.match(ids.pickupOutlook.innerHTML,/28 min available before F-004/);
+  assert.match(ids.pickupOutlook.innerHTML,/15 min late \(instead of 43 min\)/);
+  assert.match(ids.pickupOutlook.innerHTML,/data-review-aup="F-004"/);
+  check('JSON.stringify(state)',before);
+  // Evening device time is irrelevant to a next-day preview. Expired service-day gaps are not surfaced.
+  run('state.serviceDate=localServiceDate();deviceTime=()=>"13:50";render()');
+  check('earlyPickupOpportunity(state.trips[4],project())',null);
+}
+
 // Fictional schedule: a 40-minute earlier confirmed pickup prevents a later delay.
 {
   run(`state=simulationDay();state.clock=720;state.forecastClock=720;state.trips=state.trips.slice(0,3);
@@ -1710,8 +1735,8 @@ console.log('Dispatch shows the straight-through pickup time and minutes early o
   assert.match(ids.pickupOutlook.innerHTML,/Possible early-pickup opportunity/);
   assert.match(ids.pickupOutlook.innerHTML,/data-review-aup="F-002"/);
   assert.match(ids.pickupOutlook.innerHTML,/Confirm readiness with rider/);
-  // Expired, small, or uncertain gaps must not create a suggestion.
-  run('state.clock=770;state.forecastClock=770;render()');
+  // Expired or uncertain gaps must not create a suggestion.
+  run('state.clock=810;state.forecastClock=810;render()');
   check('earlyPickupOpportunity(state.trips[2],project())',null);
   run('state=JSON.parse('+JSON.stringify(before)+');render()');
   const originalPlan=run('project()');
