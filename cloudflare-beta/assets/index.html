@@ -1911,7 +1911,8 @@ function earlyPickupOpportunity(late,forecasts,clock=forecastTime()){
   if(!canAgreePickup(prior)||prior.status!==0||agreedPickup(prior)!==null)return null;
   const preceding=forecasts[prior.id];
   if(!Number.isFinite(preceding?.pickup)||!Number.isFinite(preceding?.drop)||preceding.orderPending||preceding.conflict||preceding.waitingForEta)return null;
-  const gap=availableGap(prior,forecasts,clock,origins);
+  // Unlike the normal break display, a shorter gap is useful if it reduces a later delay.
+  const gap=availableGap(prior,forecasts,clock,origins,0);
   const gapStart=gap&&forecasts[gap.previous];
   if(!gap||gap.projected&&!Number.isFinite(gapStart?.drop)||gapStart?.waitingForEta||gapStart?.orderPending)return null;
   const alternate=project(clock,clock,{pickupScenario:{id:prior.id,mode:'immediate'}});
@@ -2311,7 +2312,7 @@ function tripWaits(t){
   if(Number.isFinite(arrived)&&Number.isFinite(finished)&&finished>=arrived)waits.push('Drop-off handoff '+duration(finished-arrived));
   return waits.length?'<p class="small muted">'+waits.join(' · ')+'</p>':'';
 }
-function availableGap(next,projected,clock,origins=approachOrigins()){
+function availableGap(next,projected,clock,origins=approachOrigins(),minimumMinutes=45){
   if(next.outcome||next.status!==0)return null;
   const origin=origins.get(next.id);
   if(!origin)return null;
@@ -2326,7 +2327,7 @@ function availableGap(next,projected,clock,origins=approachOrigins()){
   const {leaveBy,drive,buffer}=estimate,leg=after.connection;
   const start=Math.max(clock,release);
   const minutes=Math.floor(leaveBy-start);
-  if(minutes<=45)return null;
+  if(minutes<=minimumMinutes)return null;
   return {previous:previous.id,next:next.id,minutes,start,leaveBy,drive,buffer,
     projected:actualRelease==null,confirmedLabel:atDoor?'From '+previous.outcome.toLowerCase()+' time':'From Finish Run',rough:leg.rough||!!before.dropRough,
     travelSource:leg.fromDevice?'From iPad location':actualRelease!=null?(leg.sameStop?'If still at last stop':'From last logged stop'):'',
